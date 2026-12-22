@@ -58,7 +58,7 @@ defineExpose({ open })
         <h2 :id="titleId">{{ choice ? tierLabel(choice) : '' }} routing</h2>
         <p class="routing-description">{{ kind === 'tier' ? 'Smart tier' : 'Named model' }} · Route selection and performance</p>
       </div>
-      <span class="connections-badge routing-ready small" :data-ready="choice?.available ? '' : undefined">{{ choice?.available ? 'Ready' : 'Unavailable' }}</span>
+      <button type="button" class="icon-button" aria-label="Close" title="Close" @click="shown = false"><Icon name="close" /></button>
     </div>
     <div ref="body" class="freemodels-routing-body">
       <div class="routing-metrics">
@@ -96,14 +96,14 @@ defineExpose({ open })
       <details v-if="strategyLines.length" ref="strategyDetails" class="routing-strategy">
         <summary>
           Routing strategy
-          <span class="row small muted">{{ strategyLines.length }} rule{{ strategyLines.length === 1 ? '' : 's' }} <Icon name="chevron" /></span>
+          <span class="small muted">{{ strategyLines.length }} rule{{ strategyLines.length === 1 ? '' : 's' }}</span>
         </summary>
         <ul><li v-for="(line, index) in strategyLines" :key="index">{{ line }}</li></ul>
       </details>
     </div>
     <div class="dialog-actions">
       <p class="routing-description">Smart routing skips cooled or unavailable routes.</p>
-      <button type="button" class="primary" autofocus @click="shown = false">Close</button>
+      <span class="connections-badge routing-ready small" :data-ready="choice?.available ? '' : undefined">{{ choice?.available ? 'Ready' : 'Unavailable' }}</span>
     </div>
   </AppDialog>
 </template>

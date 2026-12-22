@@ -1,10 +1,10 @@
 /* FreeModels routing dialog, evidence and status dialog bits. From ClaudeBridge web/connections.css. */
 .freemodels-routing-dialog { width: min(850px, 100%); overflow: hidden; padding: 20px; scrollbar-gutter: auto; }
 .freemodels-routing-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; }
-.freemodels-routing-dialog .routing-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.freemodels-routing-dialog .routing-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .freemodels-routing-dialog .routing-head h2 { font-size: 24px; font-weight: 650; letter-spacing: -.035em; margin: 0 0 5px; }
 .freemodels-routing-dialog .routing-description { font-size: 12px; color: var(--muted); line-height: 1.5; }
-.freemodels-routing-dialog .routing-ready { width: auto; padding: 5px 10px; margin-top: 4px; }
+.freemodels-routing-dialog .routing-ready { width: auto; flex: none; padding: 5px 10px; }
 .freemodels-routing-dialog .freemodels-routing-body { display: grid; align-content: start; min-width: 0; min-height: 0; gap: 14px; overflow-y: auto; overflow-wrap: anywhere; padding: 0 3px 2px; scrollbar-gutter: stable; }
 .freemodels-routing-dialog .routing-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .freemodels-routing-dialog .routing-metric { display: grid; gap: 6px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
@@ -29,14 +29,9 @@
 .freemodels-routing-dialog .routing-cooldown { grid-column: 1 / -1; display: block; color: var(--muted); font-size: 11px; padding-block-start: 7px; border-top: 1px solid var(--line); }
 .freemodels-routing-dialog .routing-catalog { display: grid; list-style: none; padding: 0; margin: 0; gap: 8px; }
 .freemodels-routing-dialog .routing-catalog li { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 11px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-wrap: anywhere; }
-.freemodels-routing-dialog .routing-strategy { padding: 0 14px; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
-.freemodels-routing-dialog .routing-strategy summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 650; list-style: none; }
-.freemodels-routing-dialog .routing-strategy summary::-webkit-details-marker { display: none; }
-.freemodels-routing-dialog .routing-strategy summary .icon { width: 14px; height: 14px; transition: transform .15s; }
-.freemodels-routing-dialog .routing-strategy[open] summary .icon { transform: rotate(90deg); }
-.freemodels-routing-dialog .routing-strategy ul { margin: 0 0 14px; padding-inline-start: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.freemodels-routing-dialog .dialog-actions { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
-.freemodels-routing-dialog .dialog-actions button { min-height: 44px; min-width: 90px; }
+.freemodels-routing-dialog .routing-strategy summary { justify-content: flex-start; font-size: 14px; }
+.freemodels-routing-dialog .routing-strategy ul { padding-inline-start: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.freemodels-routing-dialog .dialog-actions { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: nowrap; }
 @media (max-width: 700px) {
   .freemodels-routing-dialog { padding: 14px; gap: 12px; }
   .freemodels-routing-dialog .routing-route { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -50,5 +45,4 @@
   .freemodels-routing-dialog .routing-head h2 { font-size: 21px; }
   .freemodels-routing-dialog .routing-section { padding: 10px; }
   .freemodels-routing-dialog .routing-metric strong { font-size: 22px; }
-  .freemodels-routing-dialog .dialog-actions button { min-width: 100%; }
 }

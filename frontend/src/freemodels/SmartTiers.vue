@@ -20,8 +20,13 @@ const cards = computed(() => [...props.tiers]
 
 <template>
   <section class="connections-section status-block">
-    <h3>Smart tiers</h3>
-    <p class="status-caption">Choose a tier to inspect route priority and routing strategy.</p>
+    <div class="tiers-head">
+      <div>
+        <h3>Smart tiers</h3>
+        <p class="status-caption">Choose a tier to inspect route priority and routing strategy.</p>
+      </div>
+      <div class="row"><slot name="actions" /></div>
+    </div>
     <div class="freemodels-tiers smart-tier-list" :aria-busy="loading ? 'true' : undefined">
       <template v-if="!loaded && loading">
         <div v-for="n in 4" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">

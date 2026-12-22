@@ -87,7 +87,7 @@ defineExpose({ read })
     <section class="freemodels-benchmark-card">
       <h3>Route selection</h3>
       <p class="freemodels-benchmark-description">All eligible providers are included by default.</p>
-      <details class="freemodels-disclosure">
+      <details>
         <summary>Choose providers or routes (optional)</summary>
         <RouteSelect :data="data" :selected="selected" :off="off" :reload="reload" @changed="emit('changed', '')" />
       </details>

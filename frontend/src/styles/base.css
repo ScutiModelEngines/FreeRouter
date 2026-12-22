@@ -21,9 +21,18 @@ button:not(.icon-button):active:not(:disabled) { transform: scale(.97); }
 button:disabled, textarea:disabled { cursor: default; color: var(--muted); }
 :is(button, input, select, textarea):disabled:not([aria-busy=true]), [aria-disabled=true]:not([data-pressing]) { opacity: .5; cursor: not-allowed; }
 .menu button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A press never leaves a focus outline (ui/press-focus.ts); the keyboard brings it back. */
+:root { --focus: var(--accent); }
+:root[data-press] { --focus: transparent; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A dialog always shows which button Enter presses, also when a mouse press opened it. */
+dialog button[autofocus]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 select, input:not([type=checkbox]) { background: var(--surface); border: 1px solid var(--edge); padding: 6px 9px; }
 input::-ms-reveal, input::-ms-clear { display: none; }
+/* The focused text field is lighter. */
+input, textarea { transition: background-color .12s; }
+input:not([type=checkbox]):focus, textarea:focus { background: var(--hover); }
+.password-field:focus-within > .icon-button:hover { background: var(--pressed-bg); } /* still shows on the lighter field */
 
 .icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .icon-button { width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
@@ -116,3 +125,15 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
   .mode-switch:has(> button:last-child:hover) { --tab-offset: 100%; }
   .mode-switch button:hover:not(:disabled) { color: var(--text); }
 }
+
+/* Accordions: one boxed row with a chevron on the right that turns when open. */
+:root { interpolate-size: allow-keywords; }
+details { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+summary { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px; list-style: none; font-weight: 600; user-select: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 7px; height: 7px; margin-inline-start: auto; flex: none; border: solid var(--muted); border-width: 2px 2px 0 0; rotate: 45deg; transition: rotate .2s; }
+details[open] > summary::after { rotate: 135deg; }
+summary:focus-visible { outline-offset: -2px; } /* the box clips an outer outline */
+details > :not(summary) { margin: 12px 14px; }
+details::details-content { block-size: 0; overflow: clip; transition: block-size .2s, content-visibility .2s allow-discrete; }
+details[open]::details-content { block-size: auto; }
