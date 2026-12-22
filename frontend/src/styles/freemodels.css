@@ -65,8 +65,6 @@
 @keyframes freemodels-pulse { 50% { opacity: .45; } }
 .freemodels-tier-name { font-weight: 650; }
 .freemodels-status { container-type: inline-size; min-width: 0; }
-.freemodels-status .status-metric { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }
-.freemodels-status .status-metric strong { font-size: 22px; font-weight: 650; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .freemodels-status .status-caption { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .freemodels-status .status-block { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .freemodels-status .connections-section.status-block { padding: 14px; border: 1px solid var(--line); }

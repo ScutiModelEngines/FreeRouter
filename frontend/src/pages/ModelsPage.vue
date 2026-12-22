@@ -24,7 +24,9 @@ const totals = computed(() => statusTotals(tiers.value, named.value))
 const expired = computed(() => data.value?.expired_assignments ?? 0)
 const badge = computed(() => {
   if (!data.value) return error.value ? 'Status unavailable' : 'Loading…'
-  return tiers.value.length ? `${totals.value.ready} of ${totals.value.tiers} tiers ready` : 'No tier status'
+  if (!tiers.value.length) return 'No tier status'
+  const { ready, tiers: all, routes } = totals.value
+  return `${ready} of ${all} tiers ready · ${routes} route${routes === 1 ? '' : 's'}`
 })
 
 function refresh(event: Event) {
@@ -49,16 +51,10 @@ function refresh(event: Event) {
             </p>
           </MenuPopover>
         </template>
-        <span class="connections-badge small" :data-ready="data && totals.ready ? '' : undefined" role="status">{{ badge }}</span>
+        <span class="connections-badge tiers-badge small" :data-ready="data && totals.ready ? '' : undefined" role="status" title="Routes counted are qualified and outside cooldown">{{ badge }}</span>
         <button type="button" class="icon-button" aria-label="Refresh status" title="Refresh status" @click="refresh"><Icon name="retry" /></button>
       </template>
     </SmartTiers>
-
-    <div class="status-metric">
-      <span class="status-caption">Active tier routes</span>
-      <strong>{{ data ? totals.routes : '—' }}</strong>
-      <span class="status-caption">Qualified routes outside cooldown</span>
-    </div>
 
     <NamedModels :models="named" :loaded="!!data" :loading="loading" @open="dialog?.open($event, 'named')" @changed="load()" />
 
@@ -86,6 +82,7 @@ function refresh(event: Event) {
 <style scoped>
 /* .page is a grid with its own gap, so the panel's block margins would double it. */
 .page > :deep(.named-grid) { margin: 0; }
+.tiers-badge { width: auto; }
 .expired-note { max-width: 280px; margin: 0; padding: 6px 8px; line-height: 1.5; }
 .page :deep(.status-block > h3) { font-size: 16px; }
 .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
