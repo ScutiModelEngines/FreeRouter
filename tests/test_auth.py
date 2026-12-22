@@ -5,6 +5,7 @@ import pytest
 from starlette.requests import Request
 
 from freerouter import auth as auth_module
+from freerouter import admin_sessions as sessions_module
 from freerouter.auth import COOKIE, Auth
 from freerouter.errors import RouterError
 from freerouter.previews import MAX_PREVIEWS, Previews
@@ -67,13 +68,27 @@ async def test_session_ends_on_sign_out_expiry_and_foreign_origin(auth, monkeypa
     await refused(401, auth.require_admin(cookie("made-up")))
     await refused(401, auth.require_admin(request()))
 
-    now = auth_module.time.monotonic()
+    now = sessions_module.time.time()
     with monkeypatch.context() as patch:
-        patch.setattr(auth_module.time, "monotonic", lambda: now + auth_module.SESSION_TTL + 1)
+        patch.setattr(sessions_module.time, "time", lambda: now + auth_module.SESSION_TTL + 1)
         await refused(401, auth.require_admin(cookie(token)))
     token = await auth.sign_in(PASSWORD)
-    auth.sign_out(token)
+    await auth.sign_out(token)
     await refused(401, auth.require_admin(cookie(token)))
+
+
+async def test_sessions_survive_a_restart_until_sign_out_or_a_new_password(auth, tmp_path):
+    token = await auth.setup(auth.admin._issue_code(), PASSWORD)
+    assert token not in (tmp_path / "admin_sessions.json").read_text()
+    await Auth(tmp_path).require_admin(cookie(token))
+
+    other = await auth.sign_in(PASSWORD)
+    await auth.sign_out(token)
+    await refused(401, Auth(tmp_path).require_admin(cookie(token)))
+    await Auth(tmp_path).require_admin(cookie(other))
+
+    await auth.setup(auth.admin.reset_password(), PASSWORD)
+    await refused(401, Auth(tmp_path).require_admin(cookie(other)))
 
 
 async def test_client_keys(auth, tmp_path):

@@ -163,4 +163,4 @@ async def test_script_moves_only_after_a_typed_yes(site, tmp_path, monkeypatch, 
         assert printed.count("fr_") == 1
     else:
         assert code == 1 and site.sources.load() == [] and names == ["bridge"]
-    assert len(site.auth._sessions) == 1  # the script signed its own session out
+    assert len(site.auth._sessions._expires) == 1  # the script signed its own session out

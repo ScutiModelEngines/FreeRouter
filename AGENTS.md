@@ -24,7 +24,7 @@ Modules in `src/freerouter/`:
 - `pins.py` tool-call pins, `pinned.py` pinned named models, `live.py` current route per session.
 - `protocol*.py` Anthropic/chat translation; `tool_arguments.py` removes `<value#hex>` tags from tool inputs; `streaming.py`, `limits.py`, `errors.py`, `choices.py`, `views.py`.
 - `providers.py`, `sources.py`, `settings_db.py` - provider list, saved connections, encrypted settings.
-- `auth.py`, `web_request.py` - admin session, client keys, request checks.
+- `auth.py`, `web_request.py` - admin session, client keys, request checks. `admin_sessions.py` saves session digests so a restart keeps the sign-in.
 - `api/` - `/api/*`; `benchmark.py`, `benchmark_plan.py`, `probe.py` - custom benchmark; `previews.py`.
 - `fcc_admin.py` - `/admin/*` proxy to FreeClaudeCode; `freellmapi_admin.py` - FreeLLMAPI dashboard login.
 

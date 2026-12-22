@@ -53,7 +53,7 @@ def routes(auth: Auth) -> list[Route]:
     async def logout(request: Request) -> Response:
         require_ui(request)
         await auth.require_admin(request)
-        auth.sign_out(request.cookies.get(COOKIE))
+        await auth.sign_out(request.cookies.get(COOKIE))
         response = Response(status_code=204)
         response.delete_cookie(COOKIE, path="/")
         return response
