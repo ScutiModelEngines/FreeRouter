@@ -18,7 +18,3 @@ void load()
     <AutoProbe />
   </div>
 </template>
-
-<style scoped>
-.page :deep(.freemodels-benchmark-card h3) { font-size: 15px; }
-</style>

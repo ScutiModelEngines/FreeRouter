@@ -78,13 +78,10 @@ async function enable(row: RouteCandidate, event: Event) {
 
 <template>
   <fieldset class="freemodels-routes">
-    <legend>Routes</legend>
-    <div class="connections-actions row wrap">
-      <button ref="fetchButton" type="button" class="connections-button secondary" @click="fetchCatalog"><span ref="fetchLabel">Fetch catalog</span></button>
-      <label class="freemodels-route grow">
-        <input v-model="includeDisabled" type="checkbox" @change="reload(includeDisabled).catch(() => {})" />
-        <span class="freemodels-route-text">Include disabled routes (listed only; enable them in their service to test)</span>
-      </label>
+    <legend class="sr-only">Routes</legend>
+    <div class="row wrap">
+      <button ref="fetchButton" type="button" class="secondary" @click="fetchCatalog"><span ref="fetchLabel">Fetch catalog</span></button>
+      <label class="bench-check"><input v-model="includeDisabled" type="checkbox" @change="reload(includeDisabled).catch(() => {})" /> Include disabled routes (listed only; enable them in their service to test)</label>
     </div>
     <p v-if="needsLogin" class="small muted">To enable a disabled FreeLLMAPI route here, save the dashboard login on <RouterLink to="/connections">Connections</RouterLink>.</p>
     <p class="small error result-note" role="alert" :hidden="!error">{{ error }}</p>

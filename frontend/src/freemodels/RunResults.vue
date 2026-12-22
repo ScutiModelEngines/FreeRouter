@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { BenchmarkResult, BenchmarkSnapshot } from '../api/api'
+import { millis } from '../dashboard/util'
 import { benchmarkProgress } from '../lib/freemodels-ui'
+import { routerLabel } from './constants'
 
 const props = defineProps<{ snapshot: BenchmarkSnapshot | null; waiting: boolean; error: string }>()
 const statusLine = ref<HTMLParagraphElement>()
@@ -20,50 +22,53 @@ const status = computed(() => {
     + (snapshot.state === 'limited' ? '. Remaining routes were not tested.' : '')
 })
 
-function outcome(result: BenchmarkResult): string {
-  return result.rate_limited ? 'Limited' : result.requeued ? 'Requeued' : result.passed ? 'Passed' : 'Failed'
-}
-
-function details(result: BenchmarkResult): string {
-  return [
-    `${result.router} · ${result.model_id}`,
-    `tool call ${result.tool_call ? 'yes' : 'no'}`,
-    `tool result ${result.tool_result ? 'yes' : 'no'}`,
-    `${result.attempts} request${result.attempts === 1 ? '' : 's'}`,
-    result.first_ms != null ? `first ${Math.round(result.first_ms)} ms` : '',
-    result.total_ms != null ? `total ${Math.round(result.total_ms)} ms` : '',
-    result.rate_limited ? 'rate limited' : '',
-    result.requeued ? 'requeued' : '',
-    result.error ?? '',
-  ].filter(Boolean).join(' · ')
+function outcome(result: BenchmarkResult): { text: string; tone: string; dot: string } {
+  if (result.rate_limited) return { text: 'Limited', tone: 'muted', dot: '' }
+  if (result.requeued) return { text: 'Requeued', tone: 'muted', dot: '' }
+  return result.passed ? { text: 'Passed', tone: 'positive', dot: 'ok' } : { text: 'Failed', tone: 'error', dot: 'fail' }
 }
 
 defineExpose({ focus: () => statusLine.value?.focus() })
 </script>
 
 <template>
-  <section class="freemodels-benchmark-card">
-    <h3>Benchmark results</h3>
-    <p class="freemodels-benchmark-description">Tool call and tool result checks, per route.</p>
-    <div class="freemodels-benchmark-metrics">
-      <div class="freemodels-benchmark-stat" data-kind="tested"><strong>{{ progress.tested }}</strong><span>Routes tested</span></div>
-      <div class="freemodels-benchmark-stat" data-kind="passed"><strong>{{ progress.passed }}</strong><span>Passed</span></div>
-      <div class="freemodels-benchmark-stat" data-kind="failed"><strong>{{ progress.failed }}</strong><span>Failed</span></div>
-    </div>
-    <div class="row freemodels-run-indicator" :hidden="!status">
+  <section class="bench-panel" aria-labelledby="bench-results-title">
+    <header class="bench-head">
+      <div>
+        <h3 id="bench-results-title">Results</h3>
+        <p class="small muted">Each route must make a tool call and use the tool result.</p>
+      </div>
+      <p v-if="snapshot" class="bench-totals number">
+        <span><strong>{{ progress.tested }}</strong> tested</span>
+        <span class="positive"><strong>{{ progress.passed }}</strong> passed</span>
+        <span :class="progress.failed ? 'error' : 'muted'"><strong>{{ progress.failed }}</strong> failed</span>
+      </p>
+    </header>
+    <div class="row" :hidden="!status">
       <span class="spinner" aria-hidden="true" :hidden="!(progress.active || (waiting && !snapshot))" />
       <p ref="statusLine" class="small muted" role="status" tabindex="-1">{{ status }}</p>
     </div>
-    <progress v-if="progress.planned" class="freemodels-run-progress" aria-label="Benchmark routes tested"
+    <progress v-if="progress.planned" class="bench-progress" aria-label="Benchmark routes tested"
       :max="progress.planned" :value="progress.tested" />
-    <p class="small error result-note" role="alert" :hidden="!error">{{ error }}</p>
-    <p class="freemodels-benchmark-empty results-empty">Run a benchmark to see compatibility and response times.</p>
-    <ul class="freemodels-results" :hidden="!results.length">
-      <li v-for="(result, index) in results" :key="index" class="freemodels-result" :data-passed="result.passed ? '' : undefined"
-        :data-deferred="result.rate_limited || result.requeued ? '' : undefined">
-        <span class="freemodels-result-state">{{ outcome(result) }}</span>
-        <span class="small muted">{{ details(result) }}</span>
-      </li>
-    </ul>
+    <p class="small error" role="alert" :hidden="!error">{{ error }}</p>
+    <div v-if="results.length" class="table-wrap bench-table small" role="region" aria-label="Benchmark results" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Result</th><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Tool call</th><th scope="col">Tool result</th><th scope="col">Requests</th><th scope="col">First token</th><th scope="col">Total</th><th scope="col">Note</th></tr></thead>
+        <tbody>
+          <tr v-for="(result, index) in results" :key="index">
+            <td :class="outcome(result).tone"><span class="dot" :class="outcome(result).dot" /> {{ outcome(result).text }}</td>
+            <td>{{ routerLabel(result.router ?? '') }}</td>
+            <td>{{ result.model_id }}</td>
+            <td>{{ result.tool_call ? 'Yes' : 'No' }}</td>
+            <td>{{ result.tool_result ? 'Yes' : 'No' }}</td>
+            <td>{{ result.attempts }}</td>
+            <td>{{ millis(result.first_ms) }}</td>
+            <td>{{ millis(result.total_ms) }}</td>
+            <td class="bench-note">{{ result.error }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-else-if="!status && !error" class="small muted">No run yet.</p>
   </section>
 </template>

@@ -53,7 +53,7 @@ const refuse = (status: number, text: string) => async () => { throw new ApiErro
 test('every signed-in page renders the demo data without an error', async () => {
   const expected: Record<string, string> = {
     '/dashboard': 'Active cooldowns', '/dashboard/omniroute': 'Open in new tab', '/dashboard/openllm': 'Open openllm.sh',
-    '/models': 'Smart tiers', '/benchmark': 'Routing plan',
+    '/models': 'Smart tiers', '/benchmark': 'Run a benchmark',
     '/connections': 'FreeLLMAPI dashboard login', '/keys': 'New key',
   }
   for (const [path, text] of Object.entries(expected)) {

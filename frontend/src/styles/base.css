@@ -82,7 +82,7 @@ pre { padding: 8px 10px; background: var(--bg); border-radius: var(--radius); ma
 :is(p, li) code:not(pre code) { background: var(--code-bg); border-radius: var(--radius); padding: 2px 7px; font-size: .9em; }
 
 /* Scrollbars: keep the gutter, thumb only, no arrow buttons. */
-:is(pre, textarea, .menu-body, .connections-list, .freemodels-routing-dialog, .freemodels-route-list, .freemodels-excluded-list, .freemodels-routing-body, .shell-view) { scrollbar-gutter: stable; }
+:is(pre, textarea, .menu-body, .connections-list, .freemodels-routing-dialog, .freemodels-route-list, .freemodels-routing-body, .shell-view) { scrollbar-gutter: stable; }
 ::-webkit-scrollbar { width: var(--sb); height: var(--sb); }
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }

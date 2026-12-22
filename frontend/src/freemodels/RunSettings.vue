@@ -59,52 +59,32 @@ defineExpose({ read })
 </script>
 
 <template>
-  <div class="freemodels-benchmark-column">
-    <section class="freemodels-benchmark-card">
-      <h3>Run configuration</h3>
-      <p class="freemodels-benchmark-description">Choose the request budget and execution limits.</p>
-      <div class="connections-fields">
-        <div class="connections-field">
-          <label class="connections-label" :for="`${id}-cap`">Request cap (optional)</label>
-          <input :id="`${id}-cap`" ref="cap" type="number" name="max_requests" min="2" max="200" step="1" inputmode="numeric"
-            placeholder="All eligible routes" autocomplete="off" :aria-describedby="`${id}-cap-hint`" :aria-invalid="invalid === 'cap' || undefined" @input="onLimit" />
-          <span :id="`${id}-cap-hint`" class="connections-hint small muted">Leave blank to test all eligible routes, or enter 2 to 200.</span>
-        </div>
-        <div class="connections-field">
-          <label class="connections-label" :for="`${id}-timeout`">Timeout (seconds)</label>
-          <input :id="`${id}-timeout`" ref="timeout" type="number" name="timeout_seconds" min="1" max="600" step="1" inputmode="numeric"
-            value="60" autocomplete="off" :aria-describedby="`${id}-timeout-hint`" :aria-invalid="invalid === 'timeout' || undefined" @input="onLimit" />
-          <span :id="`${id}-timeout-hint`" class="connections-hint small muted">Per request. 1 to 600.</span>
-        </div>
-        <div class="connections-field">
-          <label class="connections-label" :for="`${id}-parallel`">Parallel routes</label>
-          <input :id="`${id}-parallel`" ref="parallel" type="number" name="parallel" min="1" max="16" step="1" inputmode="numeric"
-            value="4" autocomplete="off" :aria-describedby="`${id}-parallel-hint`" :aria-invalid="invalid === 'parallel' || undefined" @input="onLimit" />
-          <span :id="`${id}-parallel-hint`" class="connections-hint small muted">Routes tested at once. 1 to 16. A provider with one account still runs one at a time.</span>
-        </div>
-      </div>
-    </section>
-    <section class="freemodels-benchmark-card">
-      <h3>Route selection</h3>
-      <p class="freemodels-benchmark-description">All eligible providers are included by default.</p>
-      <details>
-        <summary>Choose providers or routes (optional)</summary>
-        <RouteSelect :data="data" :selected="selected" :off="off" :reload="reload" @changed="emit('changed', '')" />
-      </details>
-    </section>
-    <section class="freemodels-benchmark-card">
-      <h3>Pricing safety</h3>
-      <p class="freemodels-benchmark-description">Verified-free routes are the default.</p>
-      <div class="freemodels-pricing" role="group" aria-label="Pricing options">
-        <label class="freemodels-route">
-          <input v-model="pricing.assume" type="checkbox" @change="onPricing" />
-          <span class="freemodels-route-text">Benchmark assumed-free routes — may incur charges</span>
-        </label>
-        <label class="freemodels-route">
-          <input v-model="pricing.smart" type="checkbox" :disabled="!pricing.assume" @change="onPricing" />
-          <span class="freemodels-route-text">Allow passing assumed-free routes in Smart — may incur charges</span>
-        </label>
-      </div>
-    </section>
+  <div class="connections-fields">
+    <div class="connections-field">
+      <label class="connections-label" :for="`${id}-cap`">Request cap (optional)</label>
+      <input :id="`${id}-cap`" ref="cap" type="number" name="max_requests" min="2" max="200" step="1" inputmode="numeric"
+        placeholder="All eligible routes" autocomplete="off" :aria-describedby="`${id}-cap-hint`" :aria-invalid="invalid === 'cap' || undefined" @input="onLimit" />
+      <span :id="`${id}-cap-hint`" class="connections-hint small muted">2 to 200, or blank for every eligible route.</span>
+    </div>
+    <div class="connections-field">
+      <label class="connections-label" :for="`${id}-timeout`">Timeout (seconds)</label>
+      <input :id="`${id}-timeout`" ref="timeout" type="number" name="timeout_seconds" min="1" max="600" step="1" inputmode="numeric"
+        value="60" autocomplete="off" :aria-describedby="`${id}-timeout-hint`" :aria-invalid="invalid === 'timeout' || undefined" @input="onLimit" />
+      <span :id="`${id}-timeout-hint`" class="connections-hint small muted">Per request. 1 to 600.</span>
+    </div>
+    <div class="connections-field">
+      <label class="connections-label" :for="`${id}-parallel`">Parallel routes</label>
+      <input :id="`${id}-parallel`" ref="parallel" type="number" name="parallel" min="1" max="16" step="1" inputmode="numeric"
+        value="4" autocomplete="off" :aria-describedby="`${id}-parallel-hint`" :aria-invalid="invalid === 'parallel' || undefined" @input="onLimit" />
+      <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. A provider with one account runs one at a time.</span>
+    </div>
   </div>
+  <div class="bench-checks" role="group" aria-label="Pricing options">
+    <label class="bench-check"><input v-model="pricing.assume" type="checkbox" @change="onPricing" /> Benchmark assumed-free routes (may incur charges)</label>
+    <label class="bench-check"><input v-model="pricing.smart" type="checkbox" :disabled="!pricing.assume" @change="onPricing" /> Allow passing assumed-free routes in Smart (may incur charges)</label>
+  </div>
+  <details>
+    <summary>Choose providers or routes (optional)</summary>
+    <RouteSelect :data="data" :selected="selected" :off="off" :reload="reload" @changed="emit('changed', '')" />
+  </details>
 </template>

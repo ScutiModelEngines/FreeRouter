@@ -35,29 +35,33 @@ async function save() {
 </script>
 
 <template>
-  <section class="freemodels-benchmark-card" aria-labelledby="autoprobe-title">
-    <h3 id="autoprobe-title">Automatic probes</h3>
-    <p class="small muted">
-      Every 15 minutes FreeRouter tests one verified-free route that failed or was not tested lately, so it can come
-      back to Smart routing. One probe uses up to 2 requests.
-    </p>
+  <section class="bench-panel" aria-labelledby="autoprobe-title">
+    <header class="bench-head">
+      <div>
+        <h3 id="autoprobe-title">Automatic probes</h3>
+        <p class="small muted">
+          Every 15 minutes FreeRouter tests one verified-free route that failed or was not tested lately, so it can come
+          back to Smart routing. One probe uses up to 2 requests.
+        </p>
+      </div>
+      <p class="small muted number" role="status">
+        <template v-if="data">{{ data.used_today }} of {{ data.daily_requests }} requests used today (UTC)</template>
+        <template v-else-if="!error"><span class="spinner inline" /> Loading…</template>
+      </p>
+    </header>
     <p v-if="error" class="small error" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
-    <form class="row wrap" novalidate @submit.prevent="save" @input="dirty = true">
-      <label class="row"><input v-model="enabled" type="checkbox" :disabled="!data"> Run automatic probes</label>
+    <form class="bench-checks" novalidate @submit.prevent="save" @input="dirty = true">
+      <label class="bench-check"><input v-model="enabled" type="checkbox" :disabled="!data"> Run automatic probes</label>
       <label class="row">Daily request budget
         <input v-model.number="budget" class="budget" type="number" min="0" max="1000" inputmode="numeric" :disabled="!data"
           :aria-invalid="!!saveError" aria-describedby="budget-error">
       </label>
       <button ref="button" class="secondary" type="submit" :disabled="!data">Save</button>
-      <span class="small muted number" role="status">
-        <template v-if="data">{{ data.used_today }} of {{ data.daily_requests }} requests used today (UTC)</template>
-        <template v-else-if="!error"><span class="spinner inline" /> Loading…</template>
-      </span>
     </form>
-    <p id="budget-error" class="field-error" role="alert">{{ saveError }}</p>
+    <p id="budget-error" class="field-error" role="alert" :hidden="!saveError">{{ saveError }}</p>
     <template v-if="data">
       <p v-if="!data.results.length" class="small muted">No probe results since the last start.</p>
-      <div v-else class="table-wrap small" role="region" aria-label="Last probe results" tabindex="0">
+      <div v-else class="table-wrap bench-table small" role="region" aria-label="Last probe results" tabindex="0">
         <table>
           <thead><tr><th scope="col">Time</th><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Result</th><th scope="col">First token</th><th scope="col">Total</th></tr></thead>
           <tbody>
@@ -65,7 +69,7 @@ async function save() {
               <td>{{ when(row.at) }}</td>
               <td>{{ providerLabel(row.router) }}</td>
               <td>{{ row.model_id }}</td>
-              <td :class="row.passed ? 'positive' : 'error'">{{ row.passed ? 'Passed' : row.error || 'Failed' }}</td>
+              <td class="bench-note" :class="row.passed ? 'positive' : 'error'">{{ row.passed ? 'Passed' : row.error || 'Failed' }}</td>
               <td>{{ millis(row.first_ms) }}</td>
               <td>{{ millis(row.total_ms) }}</td>
             </tr>
@@ -78,7 +82,5 @@ async function save() {
 
 <style scoped>
 .budget { width: 96px; }
-td, th { white-space: nowrap; }
-td:nth-child(4) { white-space: normal; min-width: 200px; }
 .spinner.inline { display: inline-block; vertical-align: -2px; }
 </style>
