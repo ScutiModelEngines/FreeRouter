@@ -1,5 +1,4 @@
-/* .page is flex: 1 with min-height 0, which would lose the bottom padding once the view scrolls. */
-.page.dash { flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); }
+.page.dash { grid-template-columns: minmax(0, 1fr); }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; align-items: start; }
 .dash-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
 .dash-panels > *, .dash-grid > * { min-width: 0; align-content: start; }
