@@ -17,14 +17,11 @@ export function routingDetails(routes: RouteCandidate[]) {
   };
 }
 
-export function statusTotals(tiers: FreeModel[], models: FreeModel[]) {
-  const pinned = models.filter((model) => model.pinned);
+/** Tier routes outside cooldown, and all qualified tier routes. */
+export function routeTotals(tiers: FreeModel[]) {
   return {
-    ready: tiers.filter((tier) => tier.available).length,
-    tiers: tiers.length,
-    routes: tiers.reduce((total, tier) => total + activeTierRoutes(tier).length, 0),
-    pinnedReady: pinned.filter((model) => model.available).length,
-    pinned: pinned.length,
+    active: tiers.reduce((total, tier) => total + activeTierRoutes(tier).length, 0),
+    all: tiers.reduce((total, tier) => total + (tier.routes ?? []).length, 0),
   };
 }
 

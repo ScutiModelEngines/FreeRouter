@@ -7,7 +7,7 @@ import RoutingDialog from '../freemodels/RoutingDialog.vue'
 import SmartTiers from '../freemodels/SmartTiers.vue'
 import { routerLabel, sourceText } from '../freemodels/constants'
 import { useStatus } from '../freemodels/useStatus'
-import { statusTotals } from '../lib/freemodels-ui'
+import { routeTotals } from '../lib/freemodels-ui'
 import Icon from '../ui/Icon.vue'
 import MenuPopover from '../ui/MenuPopover.vue'
 import { press } from '../ui/usePress'
@@ -20,13 +20,13 @@ const warning = ref<HTMLButtonElement>()
 const dialog = ref<InstanceType<typeof RoutingDialog>>()
 const tiers = computed(() => data.value?.tiers ?? [])
 const named = computed(() => data.value?.named_models ?? [])
-const totals = computed(() => statusTotals(tiers.value, named.value))
+const totals = computed(() => routeTotals(tiers.value))
 const expired = computed(() => data.value?.expired_assignments ?? 0)
 const badge = computed(() => {
   if (!data.value) return error.value ? 'Status unavailable' : 'Loading…'
   if (!tiers.value.length) return 'No tier status'
-  const { ready, tiers: all, routes } = totals.value
-  return `${ready} of ${all} tiers ready · ${routes} route${routes === 1 ? '' : 's'}`
+  const { active, all } = totals.value
+  return `${active} / ${all} route${all === 1 ? '' : 's'}`
 })
 
 function refresh(event: Event) {
@@ -51,7 +51,7 @@ function refresh(event: Event) {
             </p>
           </MenuPopover>
         </template>
-        <span class="connections-badge tiers-badge small" :data-ready="data && totals.ready ? '' : undefined" role="status" title="Routes counted are qualified and outside cooldown">{{ badge }}</span>
+        <span class="connections-badge tiers-badge small" :data-ready="data && totals.active ? '' : undefined" role="status" title="Active routes out of all qualified routes. The rest are cooling down.">{{ badge }}</span>
         <button type="button" class="icon-button" aria-label="Refresh status" title="Refresh status" @click="refresh"><Icon name="retry" /></button>
       </template>
     </SmartTiers>
