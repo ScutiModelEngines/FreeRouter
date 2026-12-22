@@ -4,18 +4,17 @@ import type { FreeModel } from '../api/api'
 import Icon from '../ui/Icon.vue'
 import { TIER_LABELS, tierLabel } from './constants'
 
-const PAGE = 24
 const BATCH = 6
 
 const props = defineProps<{
   title: string; description: string; skeletons: number; empty: string
-  choices: FreeModel[]; loaded: boolean; loading: boolean; pinning: string
+  choices: FreeModel[]; size: number; loaded: boolean; loading: boolean; pinning: string; full: boolean
 }>()
 const emit = defineEmits<{ open: [choice: FreeModel]; pin: [choice: FreeModel, event: Event] }>()
 
 const page = ref(0)
-const pages = computed(() => Math.max(1, Math.ceil(props.choices.length / PAGE)))
-const onPage = computed(() => props.choices.slice(page.value * PAGE, (page.value + 1) * PAGE))
+const pages = computed(() => Math.max(1, Math.ceil(props.choices.length / props.size)))
+const onPage = computed(() => props.choices.slice(page.value * props.size, (page.value + 1) * props.size))
 watch(pages, (count) => { page.value = Math.min(page.value, count - 1) })
 
 // A page fills one batch per frame, so no single frame builds all of it.
@@ -64,9 +63,9 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
               </span>
             </span>
           </button>
-          <button class="icon-button freemodels-pin" type="button" :disabled="pinning === choice.id"
+          <button class="icon-button freemodels-pin" type="button" :disabled="pinning === choice.id || (full && !choice.pinned)"
             :aria-pressed="choice.pinned ? 'true' : 'false'" :aria-label="`${choice.pinned ? 'Unpin' : 'Pin'} ${tierLabel(choice)}`"
-            :title="choice.pinned ? 'Unpin' : 'Pin'" @click="emit('pin', choice, $event)">
+            :title="choice.pinned ? 'Unpin' : full ? 'Pin limit reached. Unpin one first.' : 'Pin'" @click="emit('pin', choice, $event)">
             <Icon name="pin" />
           </button>
         </div>

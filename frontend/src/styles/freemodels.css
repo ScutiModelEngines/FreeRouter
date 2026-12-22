@@ -91,8 +91,9 @@
 .freemodels-status .tier-primary { display: grid; gap: 3px; min-width: 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
 .freemodels-status .tier-primary strong { font-size: 12px; font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
 .freemodels-status .tier-link { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-block-start: auto; padding-block-start: 8px; border-top: 1px solid var(--line); color: var(--accent); font-size: 11px; }
-.freemodels-status .named-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-block-start: 14px; align-items: start; }
-.freemodels-status .freemodels-named-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.freemodels-status .named-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-block-start: 14px; align-items: start; }
+.freemodels-status .freemodels-named-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 8px; }
+.freemodels-status .freemodels-named-models > p { grid-column: 1 / -1; }
 .freemodels-status .freemodels-named-models .freemodels-tile { grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
 .freemodels-status .freemodels-named-models .freemodels-tier { grid-template-columns: 17px minmax(0, 1fr); border-color: transparent; padding: 8px 6px; min-height: 54px; gap: 10px; background: transparent; }
 .freemodels-status .freemodels-named-models .freemodels-tier:hover { background: var(--hover); }
@@ -103,7 +104,6 @@
 .freemodels-status .freemodels-named-models .freemodels-pin .icon { width: 17px; height: 17px; }
 @container (max-width: 730px) {
   .freemodels-status .smart-tier-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .freemodels-status .named-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 390px) {
   .freemodels-status .status-metrics { grid-template-columns: minmax(0, 1fr); }

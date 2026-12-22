@@ -86,6 +86,7 @@ export function fakeTransport(): Transport {
     async enableFreeModelsRoute() { return { result: 'enabled' } },
     async putFreeModelsPinned(id, pinned) {
       const model = named.find((item) => item.id === id)
+      if (pinned && named.filter((item) => item.pinned).length >= 20) throw new ApiError('Only 20 models can be pinned. Unpin one first.', 400)
       if (model) Object.assign(model, { pinned, group: pinned ? 1 : 2 })
       return choices()
     },

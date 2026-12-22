@@ -22,7 +22,7 @@ from starlette.routing import Route
 from ..auth import Auth
 from ..choices import TIERS, _SLUG
 from ..errors import RouterError
-from ..pinned import PinnedModels
+from ..pinned import MAX_PINNED, PinnedModels
 from ..pins import PinStore, _clean
 from ..providers import PROVIDERS
 from ..registry import Registry, connection_fingerprint, load_state
@@ -106,7 +106,7 @@ def _parse(body: dict) -> _Move:
         if not (isinstance(items, list) and len(items) <= 1000
                 and all(isinstance(item, str) and _SLUG.match(item) and item not in TIERS for item in items)):
             raise _bad("The pinned models are malformed.")
-        pinned = list(dict.fromkeys(items))
+        pinned = list(dict.fromkeys(items))[:MAX_PINNED]
 
     replace = body.get("replace", False)
     if type(replace) is not bool:

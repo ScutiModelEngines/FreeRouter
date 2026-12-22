@@ -10,6 +10,9 @@ from pathlib import Path
 import anyio
 
 from .choices import DEFAULT_PINNED, TIERS, _SLUG
+from .errors import RouterError
+
+MAX_PINNED = 20
 
 
 class PinnedModels:
@@ -54,6 +57,8 @@ class PinnedModels:
             items = await asyncio.to_thread(self._read_sync)
             items = [item for item in items if item != choice]
             if pinned:
+                if len(items) >= MAX_PINNED:
+                    raise RouterError(400, f"Only {MAX_PINNED} models can be pinned. Unpin one first.")
                 items.append(choice)
             await anyio.to_thread.run_sync(self._write_sync, items)
             return items

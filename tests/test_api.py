@@ -188,6 +188,10 @@ async def test_pins_and_the_freellmapi_switch(site):
     models = (await site.client.put("/api/freemodels/pinned", json=pin)).json()["models"]
     assert next(model for model in models if model["id"] == pin["id"])["pinned"] is True
     assert (await site.client.put("/api/freemodels/pinned", json={**pin, "id": "freemodels-light"})).status_code == 400
+    replies = [await site.client.put("/api/freemodels/pinned", json={**pin, "id": f"freemodels-extra-{i}"}) for i in range(20)]
+    assert replies[0].status_code == 200 and replies[-1].status_code == 400
+    models = (await site.client.put("/api/freemodels/pinned", json={**pin, "pinned": True})).json()["models"]
+    assert sum(model["pinned"] for model in models) == 20
 
     assert (await site.client.get("/api/freemodels/admin")).json() == {"admin_login": False}
     enable = {"router": "freellmapi", "model_id": "m1"}
