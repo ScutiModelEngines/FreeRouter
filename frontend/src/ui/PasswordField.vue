@@ -24,6 +24,8 @@ defineExpose({ focus: () => input.value?.focus() })
 
 <style scoped>
 .password-field { position: relative; display: block; flex: 1; min-width: 0; width: 100%; }
-.password-field > input[type] { width: 100%; padding-inline-end: 48px; }
-.password-field > .icon-button { position: absolute; inset-block: 0; inset-inline-end: 0; width: 44px; height: auto; }
+.password-field > input[type] { width: 100%; padding-inline-end: 40px; }
+.password-field > .icon-button { position: absolute; inset-block: 0; inset-inline-end: 4px; width: 28px; height: 28px; margin-block: auto; }
+/* A small hover box inside the field; the touch target stays larger. */
+.password-field > .icon-button::before { content: ""; position: absolute; inset: -8px -4px; }
 </style>
