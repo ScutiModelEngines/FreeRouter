@@ -10,6 +10,7 @@ const NAV = [
   {to: "/dashboard", label: "Dashboard", icon: "dashboard"},
   {to: "/models", label: "Models", icon: "models"},
   {to: "/benchmark", label: "Benchmark", icon: "benchmark"},
+  {to: "/sessions", label: "Sessions", icon: "clock"},
   {to: "/connections", label: "Connections", icon: "connections"},
   {to: "/keys", label: "Keys", icon: "keys"},
 ] as const
@@ -29,7 +30,7 @@ const crumbs = computed(() => {
   const metaTitle = typeof route.meta?.title === "string" ? route.meta.title : ""
   if (props.crumb) return [{label: "Dashboard"}, {label: props.crumb}]
   const item = NAV.find((entry) => isActive(entry.to))
-  if (item && route.path !== item.to && metaTitle) return [{label: item.label}, {label: metaTitle}]
+  if (item && route.path !== item.to && metaTitle && metaTitle !== item.label) return [{label: item.label}, {label: metaTitle}]
   if (item) return [{label: item.label}]
   return metaTitle ? [{label: metaTitle}] : []
 })

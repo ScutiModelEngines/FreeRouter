@@ -39,7 +39,7 @@
   .shell-mhead { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 16px; flex: none; background: var(--bg); }
   .shell-mhead .shell-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 20px; }
   .shell-mhead .icon-button { width: 44px; height: 44px; margin-inline-end: -8px; }
-  .shell-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); min-height: 64px; padding-block-end: env(safe-area-inset-bottom); background: var(--bg); }
+  .shell-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); min-height: 64px; padding-block-end: env(safe-area-inset-bottom); background: var(--bg); }
   .shell-tabs .shell-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; color: var(--muted); text-decoration: none; font-size: 12px; }
   .shell-tabs .shell-tab .icon { width: 24px; height: 24px; }
   .shell-tabs .shell-tab[aria-current="page"] { color: var(--accent); font-weight: 600; }

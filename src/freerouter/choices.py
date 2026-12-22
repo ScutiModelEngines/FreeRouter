@@ -58,11 +58,14 @@ def strategy_of(choice: str) -> str:
     return "balanced" if choice in TIERS else NAMED_STRATEGIES.get(choice, "reliable")
 
 
-def order_by_strategy(strategy: str, items: list, stats) -> list:
+def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
     """Order routes for one strategy. ``stats(item)`` returns
-    (success_rate, first_token_ms or inf, last_used_at, last_success_at); timestamps are 0 when never."""
+    (score, first_token_ms or inf, last_used_at, last_success_at[, plain success_rate]); timestamps are 0 when
+    never, and the score stands in for a missing plain rate. Order follows the score;
+    the balanced band compares the plain rate. ``prefer(item)`` marks the route that leads while it is in the band
+    (balanced only)."""
     def key(item):
-        rate, latency, used, ok = stats(item)
+        rate, latency, used, ok = stats(item)[:4]
         if strategy == "fastest":
             return (latency, -rate)
         if strategy == "sticky":
@@ -74,10 +77,16 @@ def order_by_strategy(strategy: str, items: list, stats) -> list:
     ordered = sorted(items, key=key)
     if strategy != "balanced" or len(ordered) < 2:
         return ordered
-    best_rate, best_latency = stats(ordered[0])[:2]
+
+    def plain(item):
+        values = stats(item)
+        return values[4] if len(values) > 4 else values[0]
+
+    best_rate, best_latency = plain(ordered[0]), stats(ordered[0])[1]
     limit = max(best_latency * 1.5, best_latency + 2000)
-    band = [item for item in ordered if stats(item)[0] >= best_rate - 0.1 and stats(item)[1] <= limit]
-    band.sort(key=lambda item: stats(item)[2])  # stable: equal use keeps the reliability order
+    band = [item for item in ordered if plain(item) >= best_rate - 0.1 and stats(item)[1] <= limit]
+    # stable: equal use keeps the reliability order
+    band.sort(key=lambda item: (not (prefer and prefer(item)), stats(item)[2]))
     return band + [item for item in ordered if item not in band]
 
 

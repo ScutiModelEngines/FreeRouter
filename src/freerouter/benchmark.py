@@ -67,6 +67,9 @@ class Benchmarks:
             Route("/api/freemodels/benchmark/{id}", delete, methods=["DELETE"]),
         ]
 
+    def running(self) -> bool:
+        return any(run.state == "running" for run in self._runs.values())
+
     async def shutdown(self) -> None:
         tasks: list[asyncio.Task] = []
         for run in self._runs.values():
@@ -154,7 +157,7 @@ class Benchmarks:
                 or selected[key].benchmark_only != original.benchmark_only
                 for key, original in preview["evidence"].items()):
             raise RouterError(400, "The benchmark preview is no longer valid; preview again.")
-        if any(run.state == "running" for run in self._runs.values()):
+        if self.running():
             raise RouterError(409, "A FreeModels benchmark is already running.")
         run_id = "bench_" + secrets.token_hex(8)
         run = BenchmarkRun(

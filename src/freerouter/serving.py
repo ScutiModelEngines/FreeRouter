@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import Callable
 from typing import Any
 
@@ -20,8 +19,10 @@ from .pinned import PinnedModels
 from .pins import PinStore
 from .protocol import to_chat, trailing_tool_results
 from .registry import TIERS, Registry, RouteEvidence, RouteKey
+from .serving_record import RecordedStream, Trace
+from .sessionlog import SessionLog
 from .serving_stream import Relay, Turn
-from .streaming import FrameStream, Opening
+from .streaming import Opening
 from .views import choices
 from .web_request import SESSION_ID, read_json, session_id
 
@@ -87,10 +88,24 @@ def _tool_ids(body: dict) -> list[str]:
     return ids
 
 
-def _builder(body: dict, mapping: dict[str, str]) -> Callable[[RouteEvidence], dict]:
-    def build(item: RouteEvidence) -> dict:
+def _has_images(body: dict) -> bool:
+    """An image in a user message or in one of its tool results."""
+    def found(content: Any) -> bool:
+        return isinstance(content, list) and any(
+            isinstance(block, dict) and (block.get("type") == "image"
+                                         or block.get("type") == "tool_result" and found(block.get("content")))
+            for block in content)
+
+    messages = body.get("messages")
+    return isinstance(messages, list) and any(
+        isinstance(message, dict) and message.get("role") == "user" and found(message.get("content"))
+        for message in messages)
+
+
+def _builder(body: dict, mapping: dict[str, str]) -> Callable[..., dict]:
+    def build(item: RouteEvidence, images: bool = True) -> dict:
         try:
-            return to_chat(body, model_id=item.key.model_id, upstream_tool_ids=mapping)
+            return to_chat(body, model_id=item.key.model_id, upstream_tool_ids=mapping, images=images)
         except RouterError:
             raise RouterError(400, "The FreeModels request contains unsupported or malformed messages or tools.",
                               final=True) from None
@@ -100,7 +115,9 @@ def _builder(body: dict, mapping: dict[str, str]) -> Callable[[RouteEvidence], d
 
 class Serving:
     def __init__(self, registry: Registry, gateway: Gateway, pins: PinStore, live: LiveRoutes,
-                 pinned: PinnedModels, auth: Auth, ping_interval: float = 15) -> None:
+                 pinned: PinnedModels, auth: Auth, ping_interval: float = 15,
+                 log: SessionLog | None = None) -> None:
+        self._log = log
         self._registry = registry
         self._pins = pins
         self._live = live
@@ -137,17 +154,32 @@ class Serving:
 
     async def messages(self, request: Request) -> Response:
         client = await self._auth.require_client(request)
+        session = session_id(request)
+        trace = Trace(self._log, str(client["id"]), session)
+        streaming = False
         try:
-            body = await read_json(request)
-        except RouterError as error:
-            error.final = True
+            try:
+                body = await read_json(request)
+            except RouterError as error:
+                error.final = True
+                raise
+            trace.body(body)
+            turn = await self._turn(body, _scope(client, session), trace)
+            if body.get("stream") is True:
+                response = await self._stream(turn)
+                streaming = True  # the stream records the turn when it ends
+                return response
+            response = await self._whole(request, turn)
+            trace.status = response.status_code
+            return response
+        except BaseException as error:
+            trace.failed(error)
             raise
-        turn = await self._turn(body, _scope(client, session_id(request)))
-        if body.get("stream") is True:
-            return await self._stream(turn)
-        return await self._whole(request, turn)
+        finally:
+            if not streaming:
+                trace.finish()
 
-    async def _turn(self, body: object, scope: str) -> Turn:
+    async def _turn(self, body: object, scope: str, trace: Trace) -> Turn:
         """Check the request and line up the routes to try."""
         if not isinstance(body, dict):
             raise RouterError(400, "The request body must be a JSON object.", final=True)
@@ -165,25 +197,25 @@ class Serving:
         except RouterError:
             raise RouterError(400, "Malformed tool result.", final=True) from None
         needed = _tool_ids(body)
-        records = await self._pins.get_many(scope, needed)
-        if any(item_id not in records for item_id in needed):
-            raise RouterError(400, "A tool call pin could not be recovered for this conversation.", final=True)
+        records = await self._pins.get_many(scope, needed)  # an ID without a pin goes upstream unchanged
         pinned_to = None
-        if trailing:
-            pin = records[trailing[0]]
+        pinned = [item_id for item_id in trailing if item_id in records]
+        if pinned:
+            pin = records[pinned[0]]
             route = RouteKey(**pin["route"])
             fingerprint = pin["connection_fingerprint"]
             if any(records[item_id]["route"] != pin["route"]
-                   or records[item_id]["connection_fingerprint"] != fingerprint for item_id in trailing[1:]):
+                   or records[item_id]["connection_fingerprint"] != fingerprint for item_id in pinned[1:]):
                 raise RouterError(400, "The tool results belong to different pinned routes.", final=True)
             pinned_to = (route, fingerprint)
-        eligible = await self._registry.eligible(tier)
+        prefer = self._live.answered_route(scope, body["model"])  # one steady route per session and tier
+        eligible = await self._registry.eligible(tier, prefer=prefer)
         # A smart tier with nothing left to try moves up: the routes of the tiers above it follow its own.
         tiers = (tier,)
         if tier in TIERS:
             tiers = TIERS[TIERS.index(tier):]
             for higher in tiers[1:]:
-                eligible.extend(await self._registry.eligible(higher))
+                eligible.extend(await self._registry.eligible(higher, prefer=prefer))
         # Routes known to have rejected a prompt this size go last, so a big request meets a larger window first.
         size = _estimate_tokens(body)
         try:
@@ -203,7 +235,7 @@ class Serving:
         candidates = eligible[:FAILOVER_ROUTES]
         build = _builder(body, {item_id: record["upstream_tool_id"] for item_id, record in records.items()})
         first_payload = build(candidates[0])
-        return Turn(body["model"], scope, candidates, build, first_payload, tiers, size, time.monotonic())
+        return Turn(body["model"], scope, candidates, build, first_payload, tiers, size, _has_images(body), trace)
 
     async def _stream(self, turn: Turn) -> Response:
         translator = turn.translator()
@@ -211,7 +243,7 @@ class Serving:
         try:
             if await opening.wait(self._relay.ping_interval):
                 opening.response()  # raises a failure that arrived before streaming started
-            return FrameStream(self._relay.frames(turn, translator, opening), opening)
+            return RecordedStream(self._relay.frames(turn, translator, opening), opening, turn.trace)
         except BaseException:
             with anyio.CancelScope(shield=True):
                 await opening.close()

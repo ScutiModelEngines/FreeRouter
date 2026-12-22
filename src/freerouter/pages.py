@@ -16,8 +16,9 @@ from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, R
 from .providers import PROVIDER_IDS
 
 _NOT_PAGES = ("/api", "/v1", "/admin")  # JSON 404 below these, never the page
-_ROUTES = {"/dashboard", "/models", "/benchmark", "/connections", "/keys", "/login", "/setup",
+_ROUTES = {"/dashboard", "/models", "/benchmark", "/connections", "/keys", "/login", "/setup", "/sessions",
            *(f"/dashboard/{provider_id}" for provider_id in PROVIDER_IDS)}
+_SESSION_PAGE = re.compile(r"/sessions/[A-Za-z0-9_-]+")  # one session, by its ID
 _INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)
 _HEAD = re.compile(r"<head[^>]*>")
 
@@ -64,6 +65,7 @@ class Pages:
         depth = (request.scope.get("raw_path") or path.encode()).split(b"?")[0].count(b"/") - 1
         base = f'<base href="{"../" * depth or "./"}">'
         page = _HEAD.sub(lambda head: head[0] + base, self._index, count=1)
-        return HTMLResponse(page, 200 if path.rstrip("/") in _ROUTES else 404,
+        address = path.rstrip("/")
+        return HTMLResponse(page, 200 if address in _ROUTES or _SESSION_PAGE.fullmatch(address) else 404,
                             headers={"cache-control": "no-store", "content-security-policy": self._policy,
                                      "x-content-type-options": "nosniff"})

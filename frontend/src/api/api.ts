@@ -26,6 +26,21 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
   const remove = <T>(path: string) => call<T>(path, { method: 'DELETE' })
 
   return {
+    getAutoProbe: (signal) => get('autoprobe', signal),
+    putAutoProbe: (enabled, dailyRequests) => put('autoprobe', { enabled, daily_requests: dailyRequests }),
+
+    listSessions: (filter, signal) => {
+      const query = new URLSearchParams(Object.entries(filter).filter(([, value]) => value)).toString()
+      return get('sessions' + (query && '?' + query), signal)
+    },
+    getSession: (id, signal) => get('sessions/' + part(id), signal),
+    labelTurn: (turnId, label, note) => put(`sessions/turns/${part(turnId)}/label`, { label, note }),
+    deleteSession: (id) => remove('sessions/' + part(id)),
+    // Relative, so the page's <base href> applies.
+    sessionsExportUrl: (labelledOnly) => 'api/sessions/export' + (labelledOnly ? '?labelled=1' : ''),
+    getSessionSettings: (signal) => get('sessions/settings', signal),
+    putSessionSettings: (limitGb) => put('sessions/settings', { limit_gb: limitGb }),
+
     getAuth: (signal) => get('auth', signal),
     setup: (code, password) => post('auth/setup', { code, password }),
     login: (password) => post('auth/login', { password }),

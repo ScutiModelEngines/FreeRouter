@@ -1,8 +1,10 @@
 """The moved wire code: chat stream, cooldowns and limit detection."""
+import json
+
 import pytest
 
 from freerouter.limits import DEFAULT_COOLDOWN, MAX_COOLDOWN, cooldown_until, is_exhaustion
-from freerouter.protocol import ChatStream
+from freerouter.protocol import ChatStream, to_chat
 
 NOW = 2_000_000_000.0
 
@@ -39,3 +41,21 @@ def test_cooldown_until(headers, body, wait):
 ])
 def test_is_exhaustion(status, body, expected):
     assert is_exhaustion(status, body) is expected
+
+
+def test_old_tool_ids_thinking_and_documents_no_longer_fail_a_request():
+    payload = to_chat({"messages": [
+        {"role": "assistant", "content": [{"type": "thinking", "thinking": "hm", "signature": "s"}]},
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_old", "name": "look", "input": {}}]},
+        {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "toolu_old", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}}]},
+            {"type": "document", "source": {"type": "text", "data": "the note"}},
+            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "QUJD"}}]},
+    ]}, model_id="m", upstream_tool_ids={})
+    messages = payload["messages"]
+    assert [message["role"] for message in messages] == ["assistant", "tool", "user"]
+    assert messages[0]["tool_calls"][0]["id"] == messages[1]["tool_call_id"] == "toolu_old"
+    text = json.dumps(messages)
+    assert "data:image/png;base64,QUJD" in text and "the note" in text and "document not supported" in text
+    assert "hm" not in text

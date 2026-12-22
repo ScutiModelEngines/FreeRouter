@@ -37,7 +37,7 @@ def _normalise_state(raw: object) -> dict:
                 continue
             kept = []
             for item in history[-_MAX_HISTORY:]:
-                if not isinstance(item, dict) or item.get("kind") not in ("probe", "chat", "learning", "import"):
+                if not isinstance(item, dict) or item.get("kind") not in ("probe", "chat", "timeout", "learning", "import"):
                     continue
                 at = _number(item.get("at"), non_negative=False)
                 if at is None or not isinstance(item.get("passed"), bool):

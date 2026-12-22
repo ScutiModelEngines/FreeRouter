@@ -13,23 +13,25 @@ from .state import _empty_state, _normalise_state, load_state
 
 
 class StoreMixin:
-    """Needs ``_dir``, ``_path``, ``_lock`` and ``discover``."""
+    """Needs ``_dir``, ``_path``, ``_lock``, ``_state``, ``_recent`` and ``discover``."""
 
     # ----- persistence -------------------------------------------------
 
     def _read_state_sync(self) -> dict:
         try:
             raw = json.loads(self._path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (FileNotFoundError, ValueError):
             return _empty_state()
         return _normalise_state(raw)
 
-    def _write_state_sync(self, state: dict) -> None:
+    def _write_state_sync(self, state: dict) -> dict:
+        """Write atomically and answer what is now on disk."""
         self._dir.mkdir(parents=True, exist_ok=True)
+        state = _normalise_state(state)
         fd, name = tempfile.mkstemp(dir=self._dir, prefix=self._path.name, suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as file:
-                json.dump(_normalise_state(state), file, ensure_ascii=False, separators=(",", ":"))
+                json.dump(state, file, ensure_ascii=False, separators=(",", ":"))
             os.replace(name, self._path)
         except BaseException:
             try:
@@ -37,17 +39,36 @@ class StoreMixin:
             except OSError:
                 pass
             raise
+        return state
+
+    async def _load(self) -> dict:
+        """The state in memory, read from disk the first time. Call with ``_lock`` held."""
+        if self._state is None:
+            self._state = await asyncio.to_thread(self._read_state_sync)
+        return self._state
 
     async def _snapshot(self) -> dict:
+        """The current state. Shared and replaced on each change: callers must not modify it."""
+        if self._state is not None:
+            return self._state
         async with self._lock:
-            return await asyncio.to_thread(self._read_state_sync)
+            try:
+                return await self._load()
+            except OSError:  # not cached, so the next call reads again
+                return _empty_state()
 
     async def _mutate(self, change):
-        async with self._lock:
-            state = await asyncio.to_thread(self._read_state_sync)
-            result = change(state)
-            await asyncio.to_thread(self._write_state_sync, state)
-            return result
+        async def commit():
+            async with self._lock:
+                # Each section is copied, so ``change`` must replace nested values and not edit them.
+                state = {name: dict(value) if isinstance(value, dict) else value
+                         for name, value in (await self._load()).items()}
+                result = change(state)
+                self._state = await asyncio.to_thread(self._write_state_sync, state)
+                return result
+
+        # A cancelled caller must not release the lock while the thread still writes.
+        return await asyncio.shield(commit())
 
     async def import_state(self, raw: object, fingerprints: dict[str, str]) -> None:
         """Replace the saved state with a moved one, old connection fingerprints mapped to new ones.
@@ -62,8 +83,11 @@ class StoreMixin:
             key_id: {**item, "connection_fingerprint": fingerprints[item["connection_fingerprint"]]}
             for key_id, item in state["evidence"].items() if item["connection_fingerprint"] in fingerprints
         }
-        async with self._lock:
-            await asyncio.to_thread(self._write_state_sync, state)
+        async def commit() -> None:
+            async with self._lock:
+                self._state = await asyncio.to_thread(self._write_state_sync, state)
+
+        await asyncio.shield(commit())
 
     # ----- evidence and observations ----------------------------------
 
@@ -100,6 +124,15 @@ class StoreMixin:
                           total_ms: float | None) -> None:
         await self._record(key, "chat", passed, first_ms, total_ms)
 
+    async def record_timeout(self, key: RouteKey, total_ms: float) -> None:
+        """An attempt that timed out: lowers the success rate, keeps the route in its tiers."""
+        await self._record(key, "timeout", False, None, total_ms)
+
+    async def observations(self, key: RouteKey) -> list[dict]:
+        """The ranking observations of the last 7 days (no learning runs), oldest first."""
+        history = (await self._snapshot())["local"].get(_key_id(key), [])
+        return sorted((dict(item) for item in self._recent(history, time.time())), key=lambda item: item["at"])
+
     async def _record(self, key: RouteKey, kind: str, passed: bool,
                       first_ms: float | None, total_ms: float | None) -> None:
         _validate_key(key)
@@ -113,13 +146,9 @@ class StoreMixin:
         now = time.time()
 
         def change(state: dict) -> None:
-            history = state["local"].setdefault(key_id, [])
-            history.append({
-                "kind": kind, "passed": passed, "first_ms": first,
-                "total_ms": total, "at": float(now),
-            })
-            if len(history) > _MAX_HISTORY:
-                del history[:-_MAX_HISTORY]
+            item = {"kind": kind, "passed": passed, "first_ms": first,
+                    "total_ms": total, "at": float(now)}
+            state["local"][key_id] = [*state["local"].get(key_id, []), item][-_MAX_HISTORY:]
 
         await self._mutate(change)
 

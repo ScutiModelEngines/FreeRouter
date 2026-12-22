@@ -4,7 +4,7 @@ Saved provider connections come from the ``load_sources`` callable. Discovery on
 catalog GET requests (never a generation request) and treats an unavailable or malformed
 answer as no routes.
 
-Operational state lives in one JSON file under ``data_dir``. It holds route
+Operational state lives in one JSON file under ``data_dir``, read once and kept in memory. It holds route
 keys, hashed connection fingerprints, timestamps, latency numbers and what ClaudeBridge
 imported earlier; it never holds API keys, prompts, tool arguments or tool
 results.
@@ -38,6 +38,7 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         self._dir = Path(data_dir)
         self._path = self._dir / _STATE_FILE
         self._lock = asyncio.Lock()
+        self._state: dict | None = None
         self._transport = transport
         self._load_sources = load_sources  # blocking: always called through asyncio.to_thread
         self._discovery_lock = asyncio.Lock()
@@ -117,7 +118,9 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         used, ok = self._usage(_key_id(key), history, now) if key else (0.0, 0.0)
         return {"first_token_ms": first if math.isfinite(first) else None, "last_used_at": used, "last_success_at": ok}
 
-    async def eligible(self, tier: str, *, for_probe: bool = False) -> list[RouteEvidence]:
+    async def eligible(self, tier: str, *, for_probe: bool = False,
+                       prefer: RouteKey | None = None) -> list[RouteEvidence]:
+        """Routes of a tier or named model, best first. ``prefer`` leads while it is in a tier's balanced band."""
         if choice_of_public(f"freemodels-{tier}") is None or (for_probe and tier not in TIERS):
             return []
         # The catalog is cached for a few seconds: a request (and each failover) must not refetch every router.
@@ -147,8 +150,12 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
             if math.isfinite(first):
                 self._first_token_ms[approval.key] = first
         found.sort(key=lambda item: item[0])  # a stable base order for ties
-        ordered = order_by_strategy(strategy_of(tier), [value for _, value in found], lambda item: stats[item.key])
-        return sorted(ordered, key=lambda item: item.assumed)  # verified-free routes stay ahead of assumed ones
+        ordered: list[RouteEvidence] = []
+        for assumed in (False, True):  # verified-free routes stay ahead of assumed ones
+            ordered += order_by_strategy(
+                strategy_of(tier), [value for _, value in found if value.assumed is assumed],
+                lambda item: stats[item.key], prefer=lambda item: item.key == prefer)
+        return ordered
 
 
 # Example (non-blocking usage):

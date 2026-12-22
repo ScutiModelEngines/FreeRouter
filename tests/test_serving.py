@@ -187,9 +187,11 @@ async def test_tool_result_goes_back_to_its_route_only_for_the_same_client(servi
     assert (await service.ask(messages=turn)).json()["content"][0]["text"] == "yes"
     host, payload = service.asked[0]
     assert host == "free.invalid" and "up_1" in json.dumps(payload) and "toolu_fm_1" not in json.dumps(payload)
-    for key, session in ((1, "s1"), (0, "s2")):
-        assert (await service.ask(key=key, session=session, messages=turn)).status_code == 400
-    assert len(service.asked) == 1
+    service.answers["omni.invalid"] = lambda _: sse({"content": "other"})
+    for key, session in ((1, "s1"), (0, "s2")):  # no pin of theirs: the ID goes as it is, to any route
+        assert (await service.ask(key=key, session=session, messages=turn)).status_code == 200
+    for host, payload in service.asked[1:]:
+        assert host == "omni.invalid" and "toolu_fm_1" in json.dumps(payload) and "up_1" not in json.dumps(payload)
 
 
 async def test_a_new_tool_call_is_pinned(service):
@@ -230,3 +232,59 @@ async def test_models_and_token_count(service):
     count = await service.client.post("/v1/messages/count_tokens", json=body, headers=service.headers())
     assert count.json()["input_tokens"] >= 100
     assert (await service.ask(model="gpt-x")).status_code == 400
+
+
+class Records:
+    def __init__(self):
+        self.saved = []
+
+    def record(self, record):
+        self.saved.append(record)
+
+
+@pytest.fixture
+async def recorded(tmp_path):
+    made = Service(tmp_path)
+    await made.qualify()
+    records = Records()
+    made.client = httpx.AsyncClient(transport=httpx.ASGITransport(Starlette(
+        routes=Serving(made.registry, Gateway(made.registry, lambda: SOURCES, made.http), made.pins, LiveRoutes(),
+                       PinnedModels(tmp_path), made.auth, ping_interval=0.05, log=records).routes(),
+        exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})),
+        base_url="http://box")
+    made.records = records.saved
+    yield made
+    await made.client.aclose()
+    await made.http.aclose()
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_each_request_is_recorded_once_with_its_attempts(recorded, stream):
+    async def late(_):
+        await asyncio.sleep(0.3)
+        return httpx.Response(500)
+    recorded.answers = {"omni.invalid": late, "free.invalid": lambda _: sse({"content": "ok"})}
+    assert (await recorded.ask(stream=stream)).status_code == 200
+    record, = recorded.records
+    assert record.status == 200 and record.session_id == "s1" and record.response["content"][0]["text"] == "ok"
+    assert [(item.router, item.outcome) for item in record.attempts] == [("omniroute", "error"),
+                                                                        ("freellmapi", "answered")]
+    answered = (await recorded.registry.eligible("light"))[-1].key
+    seen = (await recorded.registry.observations(answered))[-1]
+    assert seen["total_ms"] < 250  # the failed route's time is not charged to this one
+    assert (await recorded.ask(model="nope")).status_code == 400
+    assert len(recorded.records) == 2 and recorded.records[-1].status == 400
+
+
+async def test_images_are_dropped_only_after_every_route_refused_them(recorded):
+    def text_only(request):
+        if "image_url" in request.content.decode():
+            return httpx.Response(400, json={})
+        return sse({"content": "seen"})
+    recorded.answers = {"omni.invalid": text_only, "free.invalid": text_only}
+    image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}}
+    answer = await recorded.ask(messages=[{"role": "user", "content": [{"type": "text", "text": "look"}, image]}])
+    assert answer.status_code == 200 and answer.json()["content"][0]["text"] == "seen"
+    assert [host for host, _ in recorded.asked] == ["omni.invalid", "free.invalid", "omni.invalid"]
+    assert "image not supported" in json.dumps(recorded.asked[-1][1])
+    assert len(await recorded.registry.eligible("light")) == 2  # refusing an image rests no route

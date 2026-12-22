@@ -138,3 +138,37 @@ def test_named_models_and_strategies():
     assert order("reliable") == ["steady", "slow", "twin", "quick"]
     assert order("fastest")[0] == "quick"
     assert order("balanced")[:2] == ["twin", "steady"]
+
+
+async def test_few_passes_rank_below_many_and_a_timeout_keeps_the_route(tmp_path):
+    rows = [{"id": f"provider/org/{name}:free", "owned_by": "provider", "free": True, "tier": "light"}
+            for name in ("new", "proven")]
+    registry = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    for row in rows:
+        await give_tier(registry, "omniroute", row["id"])
+    new, proven = (RouteKey("omniroute", row["id"], "provider") for row in rows)
+    for _ in range(20):
+        await registry.record_chat(proven, passed=True, first_ms=100, total_ms=200)
+    await registry.record_chat(new, passed=True, first_ms=100, total_ms=200)
+    assert (await registry.eligible("light", prefer=None))[0].key in (new, proven)
+    await registry.record_timeout(new, 30000)
+    assert new in [item.key for item in await registry.eligible("light")]
+    assert (await registry.observations(new))[-1]["kind"] == "timeout"
+    reread = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    assert (await reread.observations(new))[-1]["kind"] == "timeout"
+
+
+async def test_a_session_keeps_its_route_only_while_it_is_among_the_best(tmp_path):
+    rows = [{"id": f"provider/org/{name}:free", "owned_by": "provider", "free": True, "tier": "light"}
+            for name in ("one", "two")]
+    registry = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    for row in rows:
+        await give_tier(registry, "omniroute", row["id"])
+    one, two = (RouteKey("omniroute", row["id"], "provider") for row in rows)
+    registry.note_pick(two)  # used last, so it would go second
+    assert [item.key for item in await registry.eligible("light")] == [one, two]
+    assert [item.key for item in await registry.eligible("light", prefer=two)] == [two, one]
+    for _ in range(3):
+        await registry.record_chat(two, passed=False, first_ms=None, total_ms=1)
+    await registry.record_chat(two, passed=True, first_ms=None, total_ms=1500)
+    assert [item.key for item in await registry.eligible("light", prefer=two)] == [one, two]

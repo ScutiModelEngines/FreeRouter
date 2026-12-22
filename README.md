@@ -47,6 +47,22 @@ The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `f
 
 `run.bat` option 9 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
 
+## How Smart routing behaves
+
+- A tier orders its routes by recent success, counted so that a few passes do not beat many, and lets equal routes take turns.
+- A session stays on the route that last answered it while that route is among the best.
+- A limit, error or timeout before the answer starts moves the request to the next route.
+- Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
+- **Automatic probes** (Benchmark page) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
+
+## Session records
+
+Every `/v1/messages` request from a signed-in client is recorded with its full text: prompts, code, tool output, the answer, and which routes were tried. A request refused by the client key's rate limit is not recorded. The **Sessions** page shows the records, lets you label a turn `good`, `bad` or `wrong model`, deletes a session and downloads JSONL.
+
+- Strings that look like keys or passwords are masked first. Masking is best effort, so a secret can stay in a record.
+- Records are in `data/sessions.db`, which is **not encrypted**. Anyone with the admin password or the server's disk can read them.
+- The size limit is 20 GB by default. Over it, the oldest sessions without a label are deleted first.
+
 ## Update the server
 
 - `run.bat` option U replaces FreeRouter's own code (`src/`, `frontend/`, `Dockerfile`, the lock files), rebuilds the image and restarts only that container. If the build fails, the old code comes back and the old container keeps running.

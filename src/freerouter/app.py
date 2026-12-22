@@ -16,7 +16,10 @@ from starlette.routing import Route, request_response
 
 from . import fcc_admin
 from .api import account, connections, freemodels, move, overview
+from .api import autoprobe as autoprobe_api
+from .api import sessions as sessions_api
 from .auth import Auth
+from .autoprobe import AutoProbe
 from .benchmark import Benchmarks
 from .errors import RouterError
 from .gateway import Gateway
@@ -28,6 +31,7 @@ from .previews import Previews
 from .registry import Registry
 from .serving import Serving
 from .serving_stream import log_failure
+from .sessionlog import SessionLog, SessionStore
 from .settings_db import SecretKeyError, SettingsDb
 from .sources import SourceStore
 
@@ -104,7 +108,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
               ping_interval: float = 15, web_dir: Path | str | None = None) -> Starlette:
     """`transport` fakes every upstream in tests. `web_dir` defaults to ./web, the built UI."""
     data_dir = Path(data_dir)
-    sources = SourceStore(SettingsDb(data_dir))  # first: it creates the data folder
+    settings = SettingsDb(data_dir)  # first: it creates the data folder; shared by every store
+    sources = SourceStore(settings)
     auth = Auth(data_dir)
     http = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(30, read=600, write=60),
                              follow_redirects=False, trust_env=False)
@@ -114,18 +119,28 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     pinned = PinnedModels(data_dir)
     previews = Previews()
     benchmarks = Benchmarks(registry, gateway, previews)
-    serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval)
+    records = SessionStore(data_dir)
+    session_log = SessionLog(records, settings)
+    autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)
+    serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log)
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
         await auth.admin.log_setup_code(log)  # logs a code only while no password is set
+        await session_log.start()
+        if transport is None:  # a test transport never starts the probe loop
+            await autoprobe.start()
         try:
             yield
         finally:
             try:
+                await autoprobe.stop()  # probes use the client and the log
                 await benchmarks.shutdown()  # its runs still use the client
             finally:
-                await http.aclose()
+                try:
+                    await session_log.stop()  # drains the records written above
+                finally:
+                    await http.aclose()
 
     app = Starlette(
         routes=[
@@ -139,6 +154,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *benchmarks.routes(auth),
             *move.routes(auth, sources, registry, pins, pinned),
             *fcc_admin.routes(auth, http, FCC_ADMIN),
+            *autoprobe_api.routes(auth, autoprobe),
+            *sessions_api.routes(auth, records, session_log, settings),
         ],
         middleware=[Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,

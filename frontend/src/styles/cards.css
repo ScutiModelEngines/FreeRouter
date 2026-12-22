@@ -71,7 +71,7 @@
 
 /* Tables: plain rows, horizontal scroller when wider than the page. */
 .dash .connections-card { border: 1px solid var(--line); background: var(--bg); }
-.table-wrap { min-width: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.table-wrap { min-width: 0; overflow-x: scroll; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 th { color: var(--muted); font-size: 12px; font-weight: 600; }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject } from 'vue'
 import { transportKey } from '../api/api'
+import AutoProbe from '../freemodels/AutoProbe.vue'
 import BenchmarkRun from '../freemodels/BenchmarkRun.vue'
 import { useStatus } from '../freemodels/useStatus'
 
@@ -17,6 +18,7 @@ void load()
     </div>
     <p v-if="error" class="small error" role="alert">{{ error }}</p>
     <BenchmarkRun :data="data" :reload="reload" />
+    <AutoProbe />
   </div>
 </template>
 

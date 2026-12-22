@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import math
+import time
 
 from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label, choice_of_public, matches,
                       order_by_strategy, order_models, public_id, row_choice, strategy_of)
 from .pinned import PinnedModels
-from .registry import TIERS, Registry, public_model_id
+from .registry import TIERS, Registry, RouteKey, public_model_id
 from .sources import SourceStore
 
 SMART_ROUTING_STRATEGY = [
@@ -69,16 +70,35 @@ async def choices(registry: Registry, pinned: PinnedModels) -> dict:
     return {"models": models_from_rows(rows, await pinned.get()), "tiers": tiers_from_rows(rows)}
 
 
-def _stats(route: dict) -> tuple:
+def _route_id(route: dict) -> tuple:
+    return route["router"], route["model_id"], route["upstream_id"]
+
+
+async def _scores(registry: Registry, rows: list[dict]) -> dict[tuple, float]:
+    """The smoothed success rate the router orders by; the shown rate stays the plain fraction."""
+    now = time.time()
+    scores = {}
+    for row in rows:
+        if row["qualified"] and row["upstream_id"]:
+            history = await registry.observations(RouteKey(*_route_id(row)))
+            scores[_route_id(row)] = registry._score(history, now)
+    return scores
+
+
+def _stats(route: dict, score: float) -> tuple:
     latency = route["first_token_ms"] if route["first_token_ms"] is not None else route["median_latency_ms"]
-    return (route["recent_success_rate"], latency if latency is not None else math.inf,
-            route["last_used_at"], route["last_success_at"])
+    return (score, latency if latency is not None else math.inf,
+            route["last_used_at"], route["last_success_at"], route["recent_success_rate"])
 
 
-def _sorted_routes(routes: list[dict], choice: str) -> list[dict]:
+def _sorted_routes(routes: list[dict], choice: str, scores: dict[tuple, float]) -> list[dict]:
     """The same order the router uses: the choice's strategy, verified ahead of assumed, cooled last."""
-    routes = sorted(routes, key=lambda route: (route["router"], route["model_id"], route["upstream_id"] or ""))
-    return sorted(order_by_strategy(strategy_of(choice), routes, _stats),
+    def stats(route: dict) -> tuple:
+        return _stats(route, scores.get(_route_id(route), 0.5))  # 0.5: the score without observations
+
+    routes = sorted(routes, key=lambda route: (-stats(route)[0], stats(route)[1], route["router"],
+                                               route["model_id"], route["upstream_id"] or ""))
+    return sorted(order_by_strategy(strategy_of(choice), routes, stats),
                   key=lambda route: (route["cooled"], route["assumed"]))
 
 
@@ -117,11 +137,12 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
             status = "Not qualified for Smart"
         named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status})
     tiers = tiers_from_rows(rows)
+    scores = await _scores(registry, rows)
     for tier in tiers:
         choice = choice_of_public(tier["id"])
-        tier["routes"] = _sorted_routes(tier_routes[choice], choice)
+        tier["routes"] = _sorted_routes(tier_routes[choice], choice, scores)
     for choice, model in named.items():
-        model["smart_routes"] = _sorted_routes(model["smart_routes"], choice)
+        model["smart_routes"] = _sorted_routes(model["smart_routes"], choice, scores)
         model["strategy"] = [STRATEGY_TEXT[strategy_of(choice)]]
     counts = {source.name: [0, 0] for source in await asyncio.to_thread(sources.load)}
     for row in rows:

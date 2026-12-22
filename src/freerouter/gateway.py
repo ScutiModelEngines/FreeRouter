@@ -24,6 +24,11 @@ TEXT_ONLY_ATTEMPT_TIMEOUT = 120.0  # OpenCode sends the whole answer at once
 _USER_AGENT = f"freerouter/{version('freerouter')}"
 
 
+def timed_out(error: BaseException) -> bool:
+    """True when a timeout raised the error; Python keeps the cause in __context__, also after `from None`."""
+    return isinstance(error.__context__, (TimeoutError, httpx.TimeoutException))
+
+
 class Gateway:
     def __init__(self, registry: Registry, load_sources: Callable[[], list[Source]],
                  http: httpx.AsyncClient) -> None:
@@ -101,17 +106,21 @@ class Gateway:
             return ATTEMPT_TIMEOUT
         return min(ATTEMPT_TIMEOUT, max(MIN_ATTEMPT_TIMEOUT, 3 * hint / 1000))
 
-    async def record_failure(self, route: RouteKey, error: RouterError, started: float | None) -> None:
-        """A limit or a dropped connection only rests the route for a while; failing the evidence would keep it out of
-        every tier until a later probe passes. Refused credentials do fail it."""
+    async def record_failure(self, route: RouteKey, error: RouterError, started: float | None,
+                             *, rest_rejected: bool = True) -> None:
+        """A timeout is counted against the route. A limit or a dropped connection only rests the route for a while;
+        failing the evidence would keep it out of every tier until a later probe passes. Refused credentials do fail it.
+        `rest_rejected` is false for a request with images: rejecting those says nothing about the route."""
+        elapsed = None if started is None else max(0.0, (time.monotonic() - started) * 1000.0)
+        if elapsed is not None and timed_out(error):
+            await self.record_timeout(route, elapsed)
         until = getattr(error, "cooldown_until", None)
         if until is not None:
             await self._apply_cooldown(route, until)
-        elif error.status == 502 or (getattr(error, "route_rejected", False)
+        elif error.status == 502 or (rest_rejected and getattr(error, "route_rejected", False)
                                      and not getattr(error, "context_limit", False)):
             await self._apply_cooldown(route, time.time() + TRANSIENT_COOLDOWN)
         elif error.status in (401, 403):
-            elapsed = None if started is None else max(0.0, (time.monotonic() - started) * 1000.0)
             await self.record_chat(route, False, None, elapsed)
 
     async def _apply_cooldown(self, route: RouteKey, until: float) -> None:
@@ -125,6 +134,12 @@ class Gateway:
         """Never fails the request it describes."""
         try:
             await self._registry.record_chat(route, passed=passed, first_ms=first_ms, total_ms=total_ms)
+        except Exception:
+            pass
+
+    async def record_timeout(self, route: RouteKey, total_ms: float) -> None:
+        try:
+            await self._registry.record_timeout(route, total_ms)
         except Exception:
             pass
 

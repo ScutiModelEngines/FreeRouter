@@ -1,0 +1,51 @@
+"""Automatic probes: only due, verified-free routes, inside the daily budget."""
+import httpx
+from seed import give_tier
+
+from freerouter import autoprobe
+from freerouter.registry import Registry
+from freerouter.settings_db import SettingsDb
+from freerouter.sources import Source
+
+SOURCES = [Source("omniroute", "https://omni.invalid", "mock-key"),
+           Source("freellmapi", "https://free.invalid", "mock-key")]
+VERIFIED, ASSUMED = "provider/org/alpha:free", "beta"
+
+
+def upstream(request):
+    if request.url.path == "/api/combos":
+        return httpx.Response(200, json={"combos": [], "total": 0})
+    row = ({"id": VERIFIED, "owned_by": "provider", "free": True} if request.url.host == "omni.invalid"
+           else {"id": ASSUMED, "owned_by": "gateway", "available": True})
+    return httpx.Response(200, json={"data": [row]})
+
+
+async def test_only_a_failed_verified_route_is_probed_until_the_budget_ends(tmp_path, monkeypatch):
+    registry = Registry(tmp_path, lambda: SOURCES, httpx.MockTransport(upstream))
+    await give_tier(registry, "omniroute", VERIFIED)
+    await give_tier(registry, "freellmapi", ASSUMED, assumed=True)
+    probed, running = [], [False]
+
+    async def probe(registry, gateway, run, evidence):
+        probed.append(evidence.key.model_id)
+        run.attempted = 2
+        return {"model_id": evidence.key.model_id, "passed": True}
+
+    monkeypatch.setattr(autoprobe, "probe_route", probe)
+    settings = SettingsDb(tmp_path)
+    probes = autoprobe.AutoProbe(registry, None, settings, lambda: running[0])
+    assert await probes.run_once() is None  # both passed just now
+
+    for evidence in await registry.eligible("light"):
+        await registry.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
+    monkeypatch.setattr(autoprobe, "FAILED_AGE", -1)
+    running[0] = True
+    assert await probes.run_once() is None  # a manual benchmark has priority
+    running[0] = False
+    await probes.configure(True, 3)
+    assert (await probes.run_once())["passed"] and probed == [VERIFIED]
+    assert await probes.run_once() is None  # one request left is not enough
+    status = probes.status()
+    assert status["used_today"] == 2 and status["results"][0]["model_id"] == VERIFIED
+    await probes.configure(False, 100)
+    assert await probes.run_once() is None

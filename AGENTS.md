@@ -19,6 +19,8 @@ Modules in `src/freerouter/`:
 - `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
 - `serving.py`, `serving_stream.py` - `/v1` routes, failover and the streamed answer. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over.
 - `gateway.py` - calls to a provider. `registry/` - discovery, tiers, evidence, history, cooldowns, imports.
+- `serving_record.py` builds the one record of each request; `sessionlog/` masks, queues and stores it in `sessions.db`.
+- `autoprobe.py` probes failed or long-untested verified-free routes.
 - `pins.py` tool-call pins, `pinned.py` pinned named models, `live.py` current route per session.
 - `protocol*.py` Anthropic/chat translation; `streaming.py`, `limits.py`, `errors.py`, `choices.py`, `views.py`.
 - `providers.py`, `sources.py`, `settings_db.py` - provider list, saved connections, encrypted settings.
@@ -27,7 +29,7 @@ Modules in `src/freerouter/`:
 - `fcc_admin.py` - `/admin/*` proxy to FreeClaudeCode; `freellmapi_admin.py` - FreeLLMAPI dashboard login.
 
 ## Rules
-- No log line holds a key, header, prompt, tool input or answer text. Keep uvicorn's access log off.
+- No log line holds a key, header, prompt, tool input or answer text. Keep uvicorn's access log off. Conversation text is kept only in `sessions.db`, masked.
 - Never read or print `.env`, `data/`, `.data/` or a provider's `data/` folder.
 - Settings and secrets that change at run time live in `settings.db`, edited in the UI. A missing or wrong `secret.key` never overwrites them.
 - `/v1/*` needs a client key; `/api/*` needs the admin session (changing calls also `X-FreeRouter-UI: 1`); `/health` needs nothing.
@@ -40,6 +42,8 @@ Modules in `src/freerouter/`:
 
 ## Routing notes
 - Public IDs are `freemodels-light|standard|heavy|extreme` and named models (`choices.py`). Do not rename them.
+- `Registry` keeps the state in memory after the first read. Code that writes `freemodels_registry.json` itself must set `registry._state = None` (`api/move.py`).
+- A tool ID without a pin is sent upstream unchanged.
 - State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and key: changing one drops them.
 - Pins and live routes are per client key and session.

@@ -58,7 +58,43 @@ export interface BenchmarkPreview {
   max_generation_requests: number
 }
 
+export interface ProbeResult {
+  router: string; model_id: string; upstream_id?: string | null; passed: boolean; error?: string | null
+  first_ms: number | null; total_ms: number | null; at: number
+}
+export interface AutoProbeStatus { enabled: boolean; daily_requests: number; used_today: number; results: ProbeResult[] }
+
+export type TurnLabel = 'good' | 'bad' | 'wrong_model'
+export interface SessionRow {
+  id: string; client: string; session_id: string; started_at: number; last_at: number
+  turns: number; errors: number; models: string[]; labels: Record<TurnLabel, number>
+}
+export interface SessionList { sessions: SessionRow[]; next: string | null }
+export interface SessionFilter { cursor?: string; label?: string; provider?: string }
+export interface SessionAttempt { router: string; model_id: string; upstream_id: string; outcome: string; ms: number }
+export interface SessionTurn {
+  id: string; at: number; public_model: string; status: number; error: string | null
+  attempts: SessionAttempt[]; reported_model: string | null; first_ms: number | null; total_ms: number
+  usage: Record<string, unknown> | null; label: TurnLabel | null; note: string | null
+  /** Recorded as sent, so any JSON value. */
+  new_messages: unknown[]; system: unknown; tools: string[]; response: unknown
+}
+export interface SessionDetail extends SessionRow { items: SessionTurn[] }
+export interface SessionSettings { limit_gb: number; used_bytes: number; dropped: number }
+
 export interface Transport {
+  getAutoProbe(signal?: AbortSignal): Promise<AutoProbeStatus>
+  putAutoProbe(enabled: boolean, dailyRequests: number): Promise<AutoProbeStatus>
+
+  listSessions(filter: SessionFilter, signal?: AbortSignal): Promise<SessionList>
+  getSession(id: string, signal?: AbortSignal): Promise<SessionDetail>
+  labelTurn(turnId: string, label: TurnLabel | null, note: string): Promise<void>
+  deleteSession(id: string): Promise<void>
+  /** The address of the JSONL download. */
+  sessionsExportUrl(labelledOnly: boolean): string
+  getSessionSettings(signal?: AbortSignal): Promise<SessionSettings>
+  putSessionSettings(limitGb: number): Promise<SessionSettings>
+
   getAuth(signal?: AbortSignal): Promise<AuthState>
   setup(code: string, password: string): Promise<void>
   login(password: string): Promise<void>

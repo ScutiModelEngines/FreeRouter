@@ -15,8 +15,10 @@ class LiveRoutes:
     def __init__(self) -> None:
         self._routes: dict[str, dict] = {}
         self._answered: dict[str, deque] = {}  # per session: the routes whose answers arrived, newest last
+        self._last: dict[tuple[str, str], RouteKey] = {}  # (session, public model): the route that last answered
 
-    def note(self, scope: str, route: RouteKey, answered: bool = False, speed: float | None = None) -> None:
+    def note(self, scope: str, route: RouteKey, answered: bool = False, speed: float | None = None,
+             public_model: str | None = None) -> None:
         """Remember the route a session's request is trying now, or that just answered it."""
         if not scope:
             return
@@ -31,9 +33,15 @@ class LiveRoutes:
         else:
             self._routes.pop(scope, None)
             self._routes[scope] = info
-        for table in (self._routes, self._answered):
+        if answered and public_model:
+            self._last.pop((scope, public_model), None)
+            self._last[scope, public_model] = route
+        for table in (self._routes, self._answered, self._last):
             while len(table) > MAX_ROUTE_SESSIONS:
                 table.pop(next(iter(table)))
+
+    def answered_route(self, scope: str, public_model: str) -> RouteKey | None:
+        return self._last.get((scope, public_model))
 
     def view(self, scope: str) -> dict:
         return {"route": self._routes.get(scope), "answered": list(self._answered.get(scope, ()))}

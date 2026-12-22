@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+import time
 
 import httpx
 import pytest
@@ -155,3 +156,31 @@ def test_missing_build_is_a_message(tmp_path):
         assert client.get("/health").status_code == 200
         page = client.get("/dashboard")
         assert page.status_code in (500, 503) and page.text
+
+
+def test_a_chat_shows_up_in_sessions_and_probes_can_be_turned_off(site):
+    set_up(site)
+    key = site.post("/api/clients", json={"name": "bridge"}, headers=UI).json()["token"]
+    body = {"model": "nope", "messages": [{"role": "user", "content": "password=hunter2hunter2"}]}
+    assert site.post("/v1/messages", json=body, headers={"x-api-key": key}).status_code == 400
+    for _ in range(100):
+        rows = site.get("/api/sessions").json()["sessions"]
+        if rows:
+            break
+        time.sleep(0.02)
+    detail = site.get(f"/api/sessions/{rows[0]['id']}")
+    assert detail.status_code == 200 and "hunter2" not in detail.text
+    item = detail.json()["items"][0]
+    label = f"/api/sessions/turns/{item['id']}/label"
+    assert site.put(label, json={"label": "bad"}).status_code == 403  # no UI header
+    assert site.put(label, json={"label": "bad", "note": "x"}, headers=UI).status_code == 204
+    export = site.get("/api/sessions/export?labelled=1")
+    assert export.headers["content-disposition"].startswith("attachment") and '"label":"bad"' in export.text
+    assert site.get("/api/sessions/settings").json()["limit_gb"] == 20
+    assert site.put("/api/sessions/settings", json={"limit_gb": 0}, headers=UI).status_code == 400
+    assert site.delete(f"/api/sessions/{rows[0]['id']}", headers=UI).status_code == 204
+    assert site.get(f"/api/sessions/{rows[0]['id']}").status_code == 404
+    page = site.get("/sessions/0af3")
+    assert page.status_code == 200 and '<base href="../">' in page.text
+    off = site.put("/api/autoprobe", json={"enabled": False, "daily_requests": 10}, headers=UI)
+    assert off.json() == {"enabled": False, "daily_requests": 10, "used_today": 0, "results": []}

@@ -1,5 +1,6 @@
 // The demo transport of ?fake=1: no server calls; changes last until the page reloads.
 import * as demo from './fake-data'
+import { fakeRecords } from './fake-sessions'
 import { ApiError } from './http'
 import type { BenchmarkResult, BenchmarkRoute, BenchmarkSnapshot, FreeModels, FreeModelsChoices, RouteCandidate, Transport } from './types'
 
@@ -42,6 +43,8 @@ export function fakeTransport(): Transport {
   const run = (id: string) => find(runs.get(id), 'Unknown benchmark.')
 
   return {
+    ...fakeRecords(),
+
     async getAuth() { return { setup: false, signed_in: signedIn } },
     async setup() { signedIn = true },
     async login() { signedIn = true },

@@ -1,0 +1,129 @@
+"""Probes stale or failing verified-free routes by itself, within a daily request budget."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import secrets
+import time
+from collections.abc import Callable
+
+from .gateway import Gateway
+from .probe import BenchmarkRun, probe_route
+from .registry import TIERS, Registry, RouteEvidence
+from .settings_db import SettingsDb
+
+INTERVAL = 900.0  # seconds between probes: one route each
+FAILED_AGE = 3600.0
+STALE_AGE = 6 * 24 * 3600.0
+TIMEOUT = 120  # OpenCode sends the whole answer at once
+PROBE_REQUESTS = 2
+DEFAULT_DAILY_REQUESTS = 100
+MAX_RESULTS = 20
+
+_ENABLED = "autoprobe.enabled"
+_DAILY = "autoprobe.daily_requests"
+_USED = "autoprobe.used"  # YYYY-MM-DD:count, the day in UTC
+
+log = logging.getLogger("uvicorn.error")
+
+
+class AutoProbe:
+    def __init__(self, registry: Registry, gateway: Gateway, settings: SettingsDb,
+                 busy: Callable[[], bool]) -> None:
+        self._registry = registry
+        self._gateway = gateway
+        self._settings = settings
+        self._busy = busy  # a manual benchmark is running
+        self._results: tuple[dict, ...] = ()  # newest first; replaced, so status() may read it from a thread
+        self._task: asyncio.Task | None = None
+
+    async def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        task, self._task = self._task, None
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    def status(self) -> dict:
+        """Blocking (reads the settings): call off the event loop."""
+        return {"enabled": self._enabled(), "daily_requests": self._daily_requests(),
+                "used_today": self._used(_today()), "results": [dict(row) for row in self._results]}
+
+    async def configure(self, enabled: bool, daily_requests: int) -> None:
+        await asyncio.to_thread(self._settings.update,
+                                {_ENABLED: "1" if enabled else "0", _DAILY: str(daily_requests)})
+
+    async def run_once(self) -> dict | None:
+        """One cycle: probes the oldest due route. None when nothing may or needs to be probed."""
+        day = _today()
+        if self._busy() or not await asyncio.to_thread(self._allowed, day):
+            return None
+        evidence = await self._next_route()
+        if evidence is None or self._busy():
+            return None
+        # Counted before sending, so a restart in the middle of a probe cannot exceed the budget.
+        used = await asyncio.to_thread(self._used, day)
+        await self._save_used(day, used + PROBE_REQUESTS)
+        run = BenchmarkRun(id="auto_" + secrets.token_hex(8), routes=[evidence],
+                           max_requests=PROBE_REQUESTS, timeout_seconds=TIMEOUT, parallel=1)
+        result = await probe_route(self._registry, self._gateway, run, evidence)
+        await self._save_used(day, used + run.attempted)  # a failed first request leaves the second unused
+        if result is not None:
+            result = {**result, "at": time.time()}
+            self._results = (result, *self._results)[:MAX_RESULTS]
+        return result
+
+    async def _loop(self) -> None:
+        while True:
+            await asyncio.sleep(INTERVAL)
+            try:
+                await self.run_once()
+            except Exception as error:  # the text may quote a header or an answer: log the type only
+                log.error("Automatic probe failed: %s", type(error).__name__)
+
+    async def _next_route(self) -> RouteEvidence | None:
+        routes: dict = {}
+        for tier in TIERS:
+            for evidence in await self._registry.eligible(tier, for_probe=True):
+                if not evidence.assumed and not evidence.benchmark_only:  # probing must never cause a charge
+                    routes[evidence.key] = evidence
+        now = time.time()
+        due: list[tuple[float, RouteEvidence]] = []
+        for key, evidence in routes.items():
+            history = await self._registry.observations(key)
+            last = history[-1] if history else None
+            at = last["at"] if last else 0.0
+            if now - at > STALE_AGE or (last and not last["passed"] and now - at > FAILED_AGE):
+                due.append((at, evidence))
+        return min(due, key=lambda item: item[0])[1] if due else None
+
+    def _enabled(self) -> bool:
+        return self._settings.get(_ENABLED) != "0"
+
+    def _daily_requests(self) -> int:
+        value = self._settings.get(_DAILY)
+        return int(value) if value and value.isdecimal() else DEFAULT_DAILY_REQUESTS
+
+    def _used(self, day: str) -> int:
+        saved, _, count = (self._settings.get(_USED) or "").partition(":")
+        return int(count) if saved == day and count.isdecimal() else 0
+
+    def _allowed(self, day: str) -> bool:
+        return self._enabled() and self._used(day) + PROBE_REQUESTS <= self._daily_requests()
+
+    async def _save_used(self, day: str, count: int) -> None:
+        await asyncio.to_thread(self._settings.set, _USED, f"{day}:{count}")
+
+
+def _today() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+# Example (non-blocking usage):
+#   probes = AutoProbe(registry, gateway, settings, benchmarks.running)
+#   await probes.start()
+#   ...
+#   await probes.stop()

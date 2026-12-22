@@ -182,6 +182,8 @@ def routes(auth: Auth, sources: SourceStore, registry: Registry, pins: PinStore,
             try:
                 async with file_lock:
                     await anyio.to_thread.run_sync(_put_back, path, data)
+                    if name == "registry":
+                        registry._state = None  # read the restored file again, not the copy in memory
             except OSError:
                 complete = False
         return complete

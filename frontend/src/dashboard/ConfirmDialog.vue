@@ -32,8 +32,8 @@ async function confirm() {
     <p><slot /></p>
     <p class="field-error" role="alert">{{ error }}</p>
     <div class="dialog-actions">
-      <button class="secondary" type="button" data-close autofocus :disabled="busy" @click="emit('update:open', false)">Cancel</button>
-      <button class="error" type="button" :aria-disabled="busy || undefined" :aria-busy="busy" @click="confirm">{{ action }}</button>
+      <button class="secondary" type="button" data-close :disabled="busy" @click="emit('update:open', false)">Cancel</button>
+      <button class="error" type="button" autofocus :aria-disabled="busy || undefined" :aria-busy="busy" @click="confirm">{{ action }}</button>
     </div>
   </AppDialog>
 </template>

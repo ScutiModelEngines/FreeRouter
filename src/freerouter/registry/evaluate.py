@@ -40,7 +40,8 @@ class EvaluateMixin:
 
     @staticmethod
     def _recent_success(history: list[dict], now: float) -> bool:
-        recent = EvaluateMixin._recent(history, now)
+        # A timeout says the route was slow once, not that it stopped working.
+        recent = [item for item in EvaluateMixin._recent(history, now) if item["kind"] != "timeout"]
         return bool(recent and recent[-1]["passed"])
 
     @staticmethod
@@ -56,9 +57,15 @@ class EvaluateMixin:
             statistics.median(latencies) if latencies else math.inf)
 
     @staticmethod
+    def _score(history: list[dict], now: float) -> float:
+        """Smoothed success rate, so 99 of 100 ranks above 1 of 1."""
+        recent = EvaluateMixin._recent(history, now)
+        return (sum(item["passed"] for item in recent) + 1) / (len(recent) + 2)
+
+    @staticmethod
     def _rank_key(key: RouteKey, history: list[dict], now: float) -> tuple:
-        last_passed, success_rate, latency = EvaluateMixin._recent_stats(history, now)
-        return (0 if last_passed else 1, -success_rate, latency,
+        last_passed, _, latency = EvaluateMixin._recent_stats(history, now)
+        return (0 if last_passed else 1, -EvaluateMixin._score(history, now), latency,
                 key.router, key.model_id, key.upstream_id)
 
     @staticmethod
@@ -74,11 +81,13 @@ class EvaluateMixin:
         ok = max((item["at"] for item in chats if item["passed"]), default=0.0)
         return max(used, self._picked.get(key_id, 0.0)), ok
 
-    def route_stats(self, key: RouteKey, history: list[dict], now: float) -> tuple[float, float, float, float]:
-        """(success rate, first-token median ms, last used, last answered) for order_by_strategy."""
+    def route_stats(self, key: RouteKey, history: list[dict],
+                    now: float) -> tuple[float, float, float, float, float]:
+        """(score, first-token median ms, last used, last answered, plain success rate) for order_by_strategy."""
         _, rate, latency = self._recent_stats(history, now)
         first = self._first_token_median(history, now)
-        return (rate, first if math.isfinite(first) else latency, *self._usage(_key_id(key), history, now))
+        return (self._score(history, now), first if math.isfinite(first) else latency,
+                *self._usage(_key_id(key), history, now), rate)
 
     def note_pick(self, key: RouteKey) -> None:
         """Remember that a request just chose this route."""
