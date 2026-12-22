@@ -116,7 +116,8 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
     def _row_usage(self, key: RouteKey | None, history: list[dict], now: float) -> dict:
         first = self._first_token_median(history, now)
         used, ok = self._usage(_key_id(key), history, now) if key else (0.0, 0.0)
-        return {"first_token_ms": first if math.isfinite(first) else None, "last_used_at": used, "last_success_at": ok}
+        return {"first_token_ms": first if math.isfinite(first) else None, "last_used_at": used, "last_success_at": ok,
+                "tokens_per_s": self._speed_median(history, now)}
 
     async def eligible(self, tier: str, *, for_probe: bool = False,
                        prefer: RouteKey | None = None) -> list[RouteEvidence]:

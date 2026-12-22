@@ -130,10 +130,11 @@ class Gateway:
             pass
 
     async def record_chat(self, route: RouteKey, passed: bool, first_ms: float | None,
-                          total_ms: float | None) -> None:
+                          total_ms: float | None, speed: float | None = None) -> None:
         """Never fails the request it describes."""
         try:
-            await self._registry.record_chat(route, passed=passed, first_ms=first_ms, total_ms=total_ms)
+            await self._registry.record_chat(route, passed=passed, first_ms=first_ms, total_ms=total_ms,
+                                             speed=speed)
         except Exception:
             pass
 

@@ -22,7 +22,7 @@ Modules in `src/freerouter/`:
 - `serving_record.py` builds the one record of each request; `sessionlog/` masks, queues and stores it in `sessions.db`.
 - `autoprobe.py` probes failed or long-untested verified-free routes.
 - `pins.py` tool-call pins, `pinned.py` pinned named models, `live.py` current route per session.
-- `protocol*.py` Anthropic/chat translation; `streaming.py`, `limits.py`, `errors.py`, `choices.py`, `views.py`.
+- `protocol*.py` Anthropic/chat translation; `tool_arguments.py` removes `<value#hex>` tags from tool inputs; `streaming.py`, `limits.py`, `errors.py`, `choices.py`, `views.py`.
 - `providers.py`, `sources.py`, `settings_db.py` - provider list, saved connections, encrypted settings.
 - `auth.py`, `web_request.py` - admin session, client keys, request checks.
 - `api/` - `/api/*`; `benchmark.py`, `benchmark_plan.py`, `probe.py` - custom benchmark; `previews.py`.
@@ -44,6 +44,7 @@ Modules in `src/freerouter/`:
 - Public IDs are `freemodels-light|standard|heavy|extreme` and named models (`choices.py`). Do not rename them.
 - `Registry` keeps the state in memory after the first read. Code that writes `freemodels_registry.json` itself must set `registry._state = None` (`api/move.py`).
 - A tool ID without a pin is sent upstream unchanged.
+- A tier drops a route from its first choices when it writes at under half the best measured tok/s (answers of 100+ tokens).
 - State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and key: changing one drops them.
 - Pins and live routes are per client key and session.

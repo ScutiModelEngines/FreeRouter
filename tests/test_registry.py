@@ -172,3 +172,18 @@ async def test_a_session_keeps_its_route_only_while_it_is_among_the_best(tmp_pat
         await registry.record_chat(two, passed=False, first_ms=None, total_ms=1)
     await registry.record_chat(two, passed=True, first_ms=None, total_ms=1500)
     assert [item.key for item in await registry.eligible("light", prefer=two)] == [one, two]
+
+
+async def test_a_tier_passes_over_a_route_that_writes_slowly(tmp_path):
+    rows = [{"id": f"provider/org/{name}:free", "owned_by": "provider", "free": True, "tier": "light"}
+            for name in ("slow", "fast")]
+    registry = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    for row in rows:
+        await give_tier(registry, "omniroute", row["id"])
+    slow, fast = (RouteKey("omniroute", row["id"], "provider") for row in rows)
+    await registry.record_chat(slow, passed=True, first_ms=100, total_ms=9000, speed=27.0)
+    await registry.record_chat(fast, passed=True, first_ms=100, total_ms=2000, speed=120.0)
+    registry.note_pick(fast)  # used last, so only its speed can put it first
+    assert [item.key for item in await registry.eligible("light", prefer=slow)] == [fast, slow]
+    reread = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    assert (await reread.observations(slow))[-1]["tps"] == 27.0

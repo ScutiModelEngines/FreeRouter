@@ -26,6 +26,7 @@ from .streaming import Opening, error_frame, event_frame, ping_frame, with_idle_
 
 PIN_TTL = 24 * 3600.0
 MIN_SPEED_SPAN_MS = 500  # shorter streams (whole-part routes such as OpenCode) give no honest rate
+MIN_RANKED_TOKENS = 100  # shorter answers are too noisy to rank a route by
 
 log = logging.getLogger("uvicorn.error")
 
@@ -249,7 +250,10 @@ class Relay:
         total_ms = elapsed_ms(turn.started)
         turn.trace.attempt_ended("answered")
         turn.trace.status = 200
-        await self._gateway.record_chat(route, True, first_ms, total_ms)
-        self._live.note(turn.scope, route, answered=True, speed=tokens_per_second(message, first_ms, total_ms),
+        speed = tokens_per_second(message, first_ms, total_ms)
+        tokens = (message.get("usage") or {}).get("output_tokens") or 0
+        await self._gateway.record_chat(route, True, first_ms, total_ms,
+                                        speed if tokens >= MIN_RANKED_TOKENS else None)
+        self._live.note(turn.scope, route, answered=True, speed=speed,
                         public_model=turn.public_model)
         _log_success(message)

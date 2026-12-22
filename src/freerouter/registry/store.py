@@ -121,8 +121,8 @@ class StoreMixin:
         await self._record(key, "learning" if benchmark_only else "probe", passed, first_ms, total_ms)
 
     async def record_chat(self, key: RouteKey, *, passed: bool, first_ms: float | None,
-                          total_ms: float | None) -> None:
-        await self._record(key, "chat", passed, first_ms, total_ms)
+                          total_ms: float | None, speed: float | None = None) -> None:
+        await self._record(key, "chat", passed, first_ms, total_ms, speed)
 
     async def record_timeout(self, key: RouteKey, total_ms: float) -> None:
         """An attempt that timed out: lowers the success rate, keeps the route in its tiers."""
@@ -134,7 +134,7 @@ class StoreMixin:
         return sorted((dict(item) for item in self._recent(history, time.time())), key=lambda item: item["at"])
 
     async def _record(self, key: RouteKey, kind: str, passed: bool,
-                      first_ms: float | None, total_ms: float | None) -> None:
+                      first_ms: float | None, total_ms: float | None, speed: float | None = None) -> None:
         _validate_key(key)
         if not isinstance(passed, bool):
             raise ValueError("passed must be true or false.")
@@ -148,6 +148,8 @@ class StoreMixin:
         def change(state: dict) -> None:
             item = {"kind": kind, "passed": passed, "first_ms": first,
                     "total_ms": total, "at": float(now)}
+            if speed:
+                item["tps"] = speed
             state["local"][key_id] = [*state["local"].get(key_id, []), item][-_MAX_HISTORY:]
 
         await self._mutate(change)

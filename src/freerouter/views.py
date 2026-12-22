@@ -29,7 +29,7 @@ SMART_NAMED_STRATEGY = [
     "A route with a known first-token time gets three times that (10 to 30 s) to start before the next one is tried.",
 ]
 _SMART_FIELDS = ("router", "model_id", "upstream_id", "pricing", "assumed", "recent_success_rate",
-                 "median_latency_ms", "first_token_ms", "last_used_at", "last_success_at", "cooled",
+                 "median_latency_ms", "first_token_ms", "tokens_per_s", "last_used_at", "last_success_at", "cooled",
                  "cooldown_until")
 
 
@@ -88,7 +88,7 @@ async def _scores(registry: Registry, rows: list[dict]) -> dict[tuple, float]:
 def _stats(route: dict, score: float) -> tuple:
     latency = route["first_token_ms"] if route["first_token_ms"] is not None else route["median_latency_ms"]
     return (score, latency if latency is not None else math.inf,
-            route["last_used_at"], route["last_success_at"], route["recent_success_rate"])
+            route["last_used_at"], route["last_success_at"], route["recent_success_rate"], route["tokens_per_s"])
 
 
 def _sorted_routes(routes: list[dict], choice: str, scores: dict[tuple, float]) -> list[dict]:

@@ -44,8 +44,9 @@ NAMED_STRATEGIES = {
     "gpt-6-2-sol": "fastest",
 }
 STRATEGY_TEXT = {
-    "balanced": "Balanced: routes within 10% success and 1.5x first-token time of the best take turns, "
-                "least recently used first; slower or less reliable routes follow as fallbacks.",
+    "balanced": "Balanced: routes within 10% success and 1.5x first-token time of the best "
+                "and at least half the best output speed take turns, least recently used first; "
+                "the others follow as fallbacks.",
     "fastest": "Fastest: the route with the shortest median time to first token goes first.",
     "reliable": "Reliable: the route with the highest recent success rate goes first, then the faster one.",
     "sticky": "Sticky: the route that last answered goes first, so the upstream prompt cache stays warm.",
@@ -60,8 +61,8 @@ def strategy_of(choice: str) -> str:
 
 def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
     """Order routes for one strategy. ``stats(item)`` returns
-    (score, first_token_ms or inf, last_used_at, last_success_at[, plain success_rate]); timestamps are 0 when
-    never, and the score stands in for a missing plain rate. Order follows the score;
+    (score, first_token_ms or inf, last_used_at, last_success_at[, plain success_rate[, output tok/s]]); timestamps
+    and speed are 0 when never or unknown, and the score stands in for a missing plain rate. Order follows the score;
     the balanced band compares the plain rate. ``prefer(item)`` marks the route that leads while it is in the band
     (balanced only)."""
     def key(item):
@@ -85,6 +86,13 @@ def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
     best_rate, best_latency = plain(ordered[0]), stats(ordered[0])[1]
     limit = max(best_latency * 1.5, best_latency + 2000)
     band = [item for item in ordered if plain(item) >= best_rate - 0.1 and stats(item)[1] <= limit]
+    def speed(item):
+        values = stats(item)
+        return values[5] if len(values) > 5 else 0.0
+
+    # A route that starts quickly but writes at under half the best speed only stays as a fallback.
+    floor = max(map(speed, band)) / 2
+    band = [item for item in band if not speed(item) or speed(item) >= floor]
     # stable: equal use keeps the reliability order
     band.sort(key=lambda item: (not (prefer and prefer(item)), stats(item)[2]))
     return band + [item for item in ordered if item not in band]

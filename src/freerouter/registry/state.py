@@ -46,6 +46,7 @@ def _normalise_state(raw: object) -> dict:
                     "kind": item["kind"], "passed": item["passed"],
                     "first_ms": _number(item.get("first_ms")),
                     "total_ms": _number(item.get("total_ms")), "at": float(at),
+                    **({"tps": tps} if (tps := _number(item.get("tps"))) else {}),
                 })
             if kept:
                 state["local"][key_id] = kept

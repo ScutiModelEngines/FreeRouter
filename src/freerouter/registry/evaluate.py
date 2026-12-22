@@ -74,6 +74,12 @@ class EvaluateMixin:
                   if item["passed"] and item.get("first_ms") is not None]
         return statistics.median(values) if values else math.inf
 
+    @staticmethod
+    def _speed_median(history: list[dict], now: float) -> float:
+        """Median output tok/s of recent answers; 0 when never measured."""
+        values = [item["tps"] for item in EvaluateMixin._recent(history, now) if item.get("tps")]
+        return statistics.median(values) if values else 0.0
+
     def _usage(self, key_id: str, history: list[dict], now: float) -> tuple[float, float]:
         """(last used, last answered) Unix times from chat history and in-memory picks; 0 when never."""
         chats = [item for item in self._recent(history, now) if item["kind"] == "chat"]
@@ -82,12 +88,13 @@ class EvaluateMixin:
         return max(used, self._picked.get(key_id, 0.0)), ok
 
     def route_stats(self, key: RouteKey, history: list[dict],
-                    now: float) -> tuple[float, float, float, float, float]:
-        """(score, first-token median ms, last used, last answered, plain success rate) for order_by_strategy."""
+                    now: float) -> tuple[float, float, float, float, float, float]:
+        """(score, first-token median ms, last used, last answered, plain success rate,
+        output tok/s) for order_by_strategy."""
         _, rate, latency = self._recent_stats(history, now)
         first = self._first_token_median(history, now)
         return (self._score(history, now), first if math.isfinite(first) else latency,
-                *self._usage(_key_id(key), history, now), rate)
+                *self._usage(_key_id(key), history, now), rate, self._speed_median(history, now))
 
     def note_pick(self, key: RouteKey) -> None:
         """Remember that a request just chose this route."""

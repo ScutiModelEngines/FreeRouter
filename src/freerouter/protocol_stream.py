@@ -6,6 +6,7 @@ import uuid
 from typing import Any, Callable
 
 from .errors import RouterError, upstream_error
+from .tool_arguments import ArgumentCleaner
 
 FINISH_REASONS = {"stop": "end_turn", "length": "max_tokens", "tool_calls": "tool_use",
                   "function_call": "tool_use", "content_filter": "refusal"}
@@ -14,7 +15,7 @@ INVALID_ARGUMENTS = "The model stream returned invalid tool arguments."
 
 
 class _ToolCall:
-    __slots__ = ("index", "upstream_id", "public_id", "name", "arguments", "block_index", "started_seq", "closed")
+    __slots__ = ("index", "upstream_id", "public_id", "name", "arguments", "block_index", "started_seq", "closed", "cleaner")
 
     def __init__(self, index: int) -> None:
         self.index = index
@@ -25,6 +26,7 @@ class _ToolCall:
         self.block_index: int | None = None
         self.started_seq = -1
         self.closed = False
+        self.cleaner = ArgumentCleaner()
 
 
 class ChatStream:
@@ -256,6 +258,7 @@ class ChatStream:
             return []
         if call.block_index is None or call.public_id is None or not call.name:
             raise RouterError(502, "The model stream sent an incomplete tool call.")
+        events = self._add_arguments(call, call.cleaner.flush())
         raw = "".join(call.arguments)
         if not raw.strip():
             value: dict[str, Any] = {}
@@ -271,7 +274,17 @@ class ChatStream:
         call.closed = True
         if call in self._active:
             self._active.remove(call)
-        return [{"type": "content_block_stop", "index": call.block_index}]
+        return events + [{"type": "content_block_stop", "index": call.block_index}]
+
+    @staticmethod
+    def _add_arguments(call: _ToolCall, text: str) -> list[dict[str, Any]]:
+        if not text:
+            return []
+        call.arguments.append(text)
+        if call.block_index is None:
+            return []  # sent when the call starts
+        return [{"type": "content_block_delta", "index": call.block_index,
+                 "delta": {"type": "input_json_delta", "partial_json": text}}]
 
     def _tool_delta(self, item: Any, seq: int, chunk_indices: set[int]) -> list[dict[str, Any]]:
         if not isinstance(item, dict):
@@ -314,11 +327,7 @@ class ChatStream:
             if arguments is not None:
                 if not isinstance(arguments, str):
                     raise RouterError(502, "The model stream sent malformed tool arguments.")
-                if arguments:
-                    call.arguments.append(arguments)
-                    if call.block_index is not None:
-                        events.append({"type": "content_block_delta", "index": call.block_index,
-                                       "delta": {"type": "input_json_delta", "partial_json": arguments}})
+                events += self._add_arguments(call, call.cleaner.feed(arguments))
         if call.block_index is None and call.upstream_id is not None and call.name:
             events += self._start_call(call, seq, chunk_indices)
         return events

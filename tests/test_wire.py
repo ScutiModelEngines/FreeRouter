@@ -59,3 +59,23 @@ def test_old_tool_ids_thinking_and_documents_no_longer_fail_a_request():
     text = json.dumps(messages)
     assert "data:image/png;base64,QUJD" in text and "the note" in text and "document not supported" in text
     assert "hm" not in text
+
+
+@pytest.mark.parametrize("size", [1, 7, 1000])
+def test_value_tags_are_removed_from_tool_inputs(size):
+    tag = "<value#5df1d3bf>"
+    raw = json.dumps({"command": tag + "ls", "list": [tag + "a", "b <value#5df1d3bf>"],
+                      "text": 'x = {"k": "<value#5df1d3bf>"}', "n": 1})
+    stream = ChatStream("freemodels-standard", new_tool_id=lambda _: "toolu_1")
+    events = []
+    for start in range(0, len(raw), size):
+        call = {"index": 0, "function": {"arguments": raw[start:start + size]}}
+        if not start:
+            call = {**call, "id": "c1", "function": {**call["function"], "name": "Bash"}}
+        events += stream.feed({"choices": [{"delta": {"tool_calls": [call]}}]})
+    events += stream.feed({"choices": [{"delta": {}, "finish_reason": "tool_calls"}]})
+    events += stream.finish()
+    clean = {"command": "ls", "list": ["a", "b <value#5df1d3bf>"], "text": 'x = {"k": "<value#5df1d3bf>"}', "n": 1}
+    assert stream.result()["content"][0]["input"] == clean
+    sent = "".join(e["delta"]["partial_json"] for e in events if e.get("delta", {}).get("type") == "input_json_delta")
+    assert json.loads(sent) == clean
