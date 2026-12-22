@@ -10,7 +10,7 @@ const { data: connections, error, restart } = usePoll((signal) => api.listConnec
 
 <template>
   <div class="page dash">
-    <h2>Connections</h2>
+    <h2 class="sr-only">Connections</h2>
     <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
     <div v-if="connections" class="dash-grid">
       <ConnectionCard v-for="connection in connections" :key="connection.id" :connection="connection" @changed="restart()" />

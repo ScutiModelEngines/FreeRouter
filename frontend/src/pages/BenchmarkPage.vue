@@ -12,10 +12,7 @@ void load()
 
 <template>
   <div class="page freemodels-card">
-    <div>
-      <h2>Benchmark</h2>
-      <p class="small muted">Test tool compatibility and qualify free routes for Smart routing.</p>
-    </div>
+    <h2 class="sr-only">Benchmark</h2>
     <p v-if="error" class="small error" role="alert">{{ error }}</p>
     <BenchmarkRun :data="data" :reload="reload" />
     <AutoProbe />

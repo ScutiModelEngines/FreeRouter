@@ -9,5 +9,8 @@
 .dash-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dash-notice { min-height: 22px; color: var(--error); }
 .dash-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.dash-head.end { justify-content: flex-end; }
+.dash { position: relative; }
+.dash-notice.float { position: absolute; inset: 2px 16px auto auto; margin: 0; }
 a.secondary { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--edge); border-radius: var(--radius); color: var(--text); text-decoration: none; }
 .field-error { color: var(--error); font-size: 12px; overflow-wrap: anywhere; }

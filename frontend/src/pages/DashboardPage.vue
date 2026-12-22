@@ -14,13 +14,11 @@ const { data, error, restart } = usePoll(async (signal) => {
 
 <template>
   <div class="page dash">
-    <div class="dash-head">
-      <h2>Providers</h2>
-      <!-- Always laid out, so a failed refresh moves nothing. -->
-      <p class="dash-notice small" role="status">
-        <template v-if="error">{{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}</template>
-      </p>
-    </div>
+    <h2 class="sr-only">Providers</h2>
+    <!-- Out of the flow, so a failed refresh moves nothing. -->
+    <p class="dash-notice float small" role="status">
+      <template v-if="error">{{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}</template>
+    </p>
     <template v-if="data">
       <div class="dash-grid">
         <ProviderTile v-for="provider in data.overview.providers" :key="provider.id" :provider="provider" />

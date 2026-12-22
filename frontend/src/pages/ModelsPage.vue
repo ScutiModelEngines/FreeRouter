@@ -38,10 +38,7 @@ function refresh(event: Event) {
 <template>
   <div class="page freemodels-card freemodels-status">
     <div class="status-intro">
-      <div>
-        <h2>Models</h2>
-        <p class="small muted">Review available Smart tiers and manage named models.</p>
-      </div>
+      <h2 class="sr-only">Models</h2>
       <div class="row">
         <span class="connections-badge small" :data-ready="data && totals.ready ? '' : undefined" role="status">{{ badge }}</span>
         <button type="button" class="icon-button" aria-label="Refresh status" title="Refresh status" @click="refresh"><Icon name="retry" /></button>
@@ -89,6 +86,7 @@ function refresh(event: Event) {
 <style scoped>
 /* .page is a grid with its own gap, so the panel's block margins would double it. */
 .page > .status-intro, .page > .status-metrics, .page > :deep(.named-grid) { margin: 0; }
+.page > .status-intro { justify-content: flex-end; }
 .page :deep(.status-block > h3) { font-size: 16px; }
 .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 </style>

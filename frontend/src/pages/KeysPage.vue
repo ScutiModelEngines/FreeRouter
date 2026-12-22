@@ -25,8 +25,8 @@ async function revoke() {
 
 <template>
   <div class="page dash">
-    <div class="dash-head">
-      <h2>Client keys</h2>
+    <div class="dash-head end">
+      <h2 class="sr-only">Client keys</h2>
       <button class="primary" type="button" @click="creating = true">New key</button>
     </div>
     <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>

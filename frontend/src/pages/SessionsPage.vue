@@ -68,7 +68,7 @@ const labelText = (row: SessionRow) => LABELS.filter(([value]) => row.labels[val
 
 <template>
   <div class="page dash">
-    <h2>Sessions</h2>
+    <h2 class="sr-only">Sessions</h2>
     <RecordSettings />
     <div class="split" :class="{ open: selected }">
       <section class="list" aria-label="Session list">

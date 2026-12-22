@@ -38,7 +38,7 @@ const retry = () => press(retryButton.value!, async () => {
   <div v-else class="page-fill">
     <div class="dash-head bar">
       <h2 class="row">
-        {{ providerLabel(id) }}
+        <span class="sr-only">{{ providerLabel(id) }}</span>
         <span v-if="provider" class="row muted small"><span class="dot" :class="health(provider.healthy).dot" aria-hidden="true" />{{ health(provider.healthy).text }}</span>
       </h2>
       <a v-if="address" class="secondary" :href="address" target="_blank" rel="noopener noreferrer"><Icon name="external" />Open in new tab</a>

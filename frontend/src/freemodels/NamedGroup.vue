@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref, watch } from 'vue'
+import type { FreeModel } from '../api/api'
+import Icon from '../ui/Icon.vue'
+import { TIER_LABELS, tierLabel } from './constants'
+
+const PAGE = 24
+const BATCH = 6
+
+const props = defineProps<{
+  title: string; description: string; skeletons: number; empty: string
+  choices: FreeModel[]; loaded: boolean; loading: boolean; pinning: string
+}>()
+const emit = defineEmits<{ open: [choice: FreeModel]; pin: [choice: FreeModel, event: Event] }>()
+
+const page = ref(0)
+const pages = computed(() => Math.max(1, Math.ceil(props.choices.length / PAGE)))
+const onPage = computed(() => props.choices.slice(page.value * PAGE, (page.value + 1) * PAGE))
+watch(pages, (count) => { page.value = Math.min(page.value, count - 1) })
+
+// A page fills one batch per frame, so no single frame builds all of it.
+const shown = ref(BATCH)
+let frame = 0
+function fill() {
+  cancelAnimationFrame(frame)
+  if (shown.value >= onPage.value.length) return
+  frame = requestAnimationFrame(() => {
+    shown.value += BATCH
+    fill()
+  })
+}
+watch(() => onPage.value.length, fill, { immediate: true })
+onUnmounted(() => cancelAnimationFrame(frame))
+
+function go(step: number) {
+  page.value += step
+  shown.value = BATCH
+  fill()
+}
+
+const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS ? 't-' + choice.tier : 'plug')
+</script>
+
+<template>
+  <section class="connections-section status-block">
+    <h3>{{ title }}</h3>
+    <p class="status-caption">{{ description }}</p>
+    <div class="freemodels-tiers freemodels-named-models" :aria-busy="loading ? 'true' : undefined">
+      <template v-if="!loaded && loading">
+        <div v-for="n in skeletons" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
+          <span class="freemodels-skeleton-icon" /><span class="freemodels-skeleton-name" />
+        </div>
+      </template>
+      <template v-else-if="loaded">
+        <div v-for="choice in onPage.slice(0, shown)" :key="choice.id" class="freemodels-tile">
+          <button class="freemodels-tier freemodels-tier-button" type="button" :data-available="choice.available ? '' : undefined"
+            aria-haspopup="dialog" @click="emit('open', choice)">
+            <Icon :name="glyph(choice)" extra="freemodels-tier-icon" />
+            <span class="freemodels-tier-copy">
+              <span class="freemodels-tier-name">{{ tierLabel(choice) }}</span>
+              <span class="named-meta">
+                <span class="tier-status">{{ choice.available ? 'Ready' : 'Unavailable' }}</span>
+                <span>{{ choice.tier ? TIER_LABELS[choice.tier] ?? choice.tier : 'Unassigned' }}</span>
+              </span>
+            </span>
+          </button>
+          <button class="icon-button freemodels-pin" type="button" :disabled="pinning === choice.id"
+            :aria-pressed="choice.pinned ? 'true' : 'false'" :aria-label="`${choice.pinned ? 'Unpin' : 'Pin'} ${tierLabel(choice)}`"
+            :title="choice.pinned ? 'Unpin' : 'Pin'" @click="emit('pin', choice, $event)">
+            <Icon name="pin" />
+          </button>
+        </div>
+        <div v-for="n in Math.max(0, onPage.length - shown)" :key="'pending' + n" class="freemodels-tier freemodels-skeleton pending" aria-hidden="true" />
+        <p v-if="!choices.length" class="small muted">{{ empty }}</p>
+      </template>
+    </div>
+    <nav v-if="loaded && pages > 1" class="pager" :aria-label="`${title} pages`">
+      <button class="secondary" type="button" :disabled="page === 0" @click="go(-1)">Previous</button>
+      <span class="small muted" role="status">Page {{ page + 1 }} of {{ pages }} · {{ choices.length }} models</span>
+      <button class="secondary" type="button" :disabled="page >= pages - 1" @click="go(1)">Next</button>
+    </nav>
+  </section>
+</template>
+
+<style scoped>
+.pending { min-height: 62px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 10px; }
+</style>
