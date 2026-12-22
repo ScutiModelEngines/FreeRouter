@@ -17,9 +17,9 @@ const MAX_PINNED = 20 // the server enforces it, see pinned.py
 const full = computed(() => props.models.filter((item) => item.pinned).length >= MAX_PINNED)
 
 const groups = computed(() => [
-  { title: 'Pinned named models', description: `Quick access in your chat model picker. ${MAX_PINNED} at most.`, skeletons: 4, size: 10,
+  { title: 'Pinned named models', description: `Quick access in your chat model picker. ${MAX_PINNED} at most.`, size: 10,
     choices: props.models.filter((item) => item.pinned), empty: 'No pinned named model. Pin one from the list of other models.' },
-  { title: 'Other named models', description: 'Inspect routing or pin a model for quick access.', skeletons: 2, size: 20,
+  { title: 'Other named models', description: 'Inspect routing or pin a model for quick access.', size: 20,
     choices: props.models.filter((item) => !item.pinned), empty: 'Every named model is pinned.' },
 ])
 
