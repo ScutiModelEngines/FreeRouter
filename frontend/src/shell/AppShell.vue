@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue"
+import {computed, ref, watch} from "vue"
 import {useRoute} from "vue-router"
 import Icon from "../ui/Icon.vue"
 
@@ -17,10 +17,7 @@ const NAV = [
 
 const route = useRoute()
 const collapsed = ref(localStorage.getItem("freerouter.sidebar") === "collapsed")
-const rail = ref<HTMLElement>()
-const mark = ref<HTMLElement>()
 const tip = ref<{text: string; top: number} | null>(null)
-let observer: ResizeObserver | undefined
 
 function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + "/")
@@ -41,20 +38,6 @@ function toggle() {
   tip.value = null
 }
 
-function placeMark() {
-  const node = mark.value
-  const active = rail.value?.querySelector<HTMLElement>('[aria-current="page"]')
-  if (!node) return
-  if (!active) {
-    node.style.opacity = "0"
-    return
-  }
-  const bar = rail.value!.getBoundingClientRect()
-  const box = active.getBoundingClientRect()
-  node.style.transform = `translateY(${box.top - bar.top + (box.height - 24) / 2}px)`
-  node.style.opacity = "1"
-}
-
 function showTip(target: EventTarget | null, text: string) {
   const host = (target as HTMLElement | null)?.closest<HTMLElement>(".shell-nav")
   if (!collapsed.value || !host) return
@@ -63,18 +46,7 @@ function showTip(target: EventTarget | null, text: string) {
 }
 function hideTip() { tip.value = null }
 
-watch(() => route.path, () => { tip.value = null; void nextTick(placeMark) })
-watch(collapsed, () => void nextTick(placeMark))
-onMounted(() => {
-  void nextTick(placeMark)
-  observer = new ResizeObserver(placeMark)
-  if (rail.value) observer.observe(rail.value)
-  window.addEventListener("resize", placeMark)
-})
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener("resize", placeMark)
-})
+watch(() => route.path, () => { tip.value = null })
 </script>
 
 <template>
@@ -90,8 +62,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="shell-body">
-      <nav ref="rail" class="shell-rail" aria-label="Main">
-        <span ref="mark" class="shell-mark" aria-hidden="true" />
+      <nav class="shell-rail" aria-label="Main">
         <RouterLink v-for="item in NAV" :key="item.to" :to="item.to" class="shell-nav"
           :aria-current="isActive(item.to) ? 'page' : undefined"
           @mouseenter="showTip($event.currentTarget, item.label)" @mouseleave="hideTip" @focus="showTip($event.currentTarget, item.label)" @blur="hideTip">

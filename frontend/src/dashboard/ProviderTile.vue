@@ -24,6 +24,6 @@ defineProps<{ provider: OverviewProvider }>()
 
 <style scoped>
 .tile { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; }
-.tile:hover { border-color: var(--accent); }
+.tile:hover { background: var(--hover); }
 .tile:active { background: var(--pressed-bg); }
 </style>

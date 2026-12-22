@@ -16,7 +16,7 @@
 .menu button { display: block; position: relative; z-index: 1; text-align: left; width: 100%; }
 .menu button[aria-pressed=true] { color: var(--accent); }
 .menu button:is(:hover, :active):not(:disabled) { background: transparent; }
-.menu-indicator { position: absolute; inset-inline: 0; top: 0; height: 0; border-left: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); pointer-events: none; opacity: 0; transition: transform 120ms ease, height 120ms ease, opacity 90ms ease; }
+.menu-indicator { position: absolute; inset-inline: 0; top: 0; height: 0; border-radius: var(--radius); background: var(--surface); pointer-events: none; opacity: 0; transition: transform 120ms ease, height 120ms ease, opacity 90ms ease; }
 .menu > .menu-indicator { inset-inline: 4px; }
 .menu-indicator.visible { opacity: 1; }
 .menu-group.has-divider { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
@@ -32,4 +32,5 @@
 .dropdown-button > .icon:last-child { margin-inline-start: auto; width: 13px; height: 13px; }
 .dropdown-button .icon:not(:last-child) { width: 14px; height: 14px; }
 .fields .row .dropdown-button { flex: 1; }
-.dropdown-button:hover:not(:disabled) { border-left: 2px solid var(--accent); padding-left: 11px; }
+.dropdown-button:hover:not(:disabled) { background: var(--hover); }
+@media (max-width: 767px) { .menu button, .dropdown-button { min-height: 44px; } }

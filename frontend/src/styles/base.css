@@ -26,16 +26,16 @@ select, input:not([type=checkbox]) { background: var(--surface); border: 1px sol
 input::-ms-reveal, input::-ms-clear { display: none; }
 
 .icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-.icon-button { width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
+.icon-button { width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
 .icon-button[aria-expanded=true], .icon-button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
 .icon-button:disabled { background: transparent; }
 .modal-close { color: var(--error); }
 .modal-close:hover:not(:disabled) { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
 .icon-button.error:hover:not(:disabled) { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
 
-.primary { color: var(--accent-ink); background: var(--accent); border-color: transparent; font-weight: 650; }
-.primary:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent-hover); }
-.primary:active:not(:disabled) { background: var(--accent-active); }
+.primary { color: var(--primary-ink); background: var(--primary); border-color: transparent; font-weight: 650; }
+.primary:hover:not(:disabled) { color: var(--primary-ink); background: var(--primary-hover); }
+.primary:active:not(:disabled) { background: var(--primary-active); }
 .primary:disabled { color: var(--muted); background: var(--disabled-bg); }
 .secondary { border-color: var(--edge); background: var(--surface); }
 .secondary:hover:not(:disabled) { border-color: var(--muted); background: var(--hover); }
@@ -43,18 +43,14 @@ input::-ms-reveal, input::-ms-clear { display: none; }
 .secondary:disabled { border-color: var(--line); background: transparent; color: var(--muted); }
 .secondary.error { color: var(--error); border-color: color-mix(in srgb, var(--error) 55%, var(--edge)); }
 .secondary.error:hover:not(:disabled) { color: var(--error); border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
-.primary:not(.icon-button), .secondary:not(.icon-button), button.error:not(.icon-button) { padding: 8px 14px; min-height: 36px; }
+.primary:not(.icon-button), .secondary:not(.icon-button), button.error:not(.icon-button) { padding: 5px 12px; min-height: 32px; }
 /* A labelled primary button is a pill; every other button keeps --radius. */
 .primary:not(.icon-button) { border-radius: 999px; }
-/* The dropdown's hover line on every outlined, error and icon button: the left edge turns into a curved accent line (red on error buttons). Padding gives the 1px back, so nothing shifts. */
-:is(.secondary, .icon-button, button.error):not(.primary):hover:not(:disabled) { border-left: 2px solid var(--accent); }
-:is(.secondary, button.error):not(.primary, .icon-button):hover:not(:disabled) { padding-left: 13px; }
-:is(.error, .modal-close):is(.secondary, .icon-button, button):hover:not(:disabled) { border-left-color: var(--error); }
 button.error:not(.icon-button):not(.secondary) { border-color: color-mix(in srgb, var(--error) 55%, var(--edge)); }
 button.error:not(.icon-button):not(.secondary):hover:not(:disabled) { color: var(--error); border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
-.icon-button.primary { color: var(--accent-ink); background: var(--accent); }
-.icon-button.primary:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent-hover); }
-.icon-button.primary:active:not(:disabled) { background: var(--accent-active); }
+.icon-button.primary { color: var(--primary-ink); background: var(--primary); }
+.icon-button.primary:hover:not(:disabled) { color: var(--primary-ink); background: var(--primary-hover); }
+.icon-button.primary:active:not(:disabled) { background: var(--primary-active); }
 .icon-button.primary:disabled { color: var(--muted); background: var(--disabled-bg); }
 
 .muted { color: var(--muted); }
@@ -111,15 +107,12 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
 
 /* Sliding two-way mode switch (from the chat start panel). */
 .mode-switch { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
-.mode-switch::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 50%; border-bottom: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); pointer-events: none; transform: translateX(var(--tab-offset, 0%)); transition: transform 180ms ease; }
+.mode-switch::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 50%; border-radius: var(--radius); background: var(--surface); pointer-events: none; transform: translateX(var(--tab-offset, 0%)); transition: transform 180ms ease; }
 .mode-switch:has(> button:last-child[aria-pressed=true]) { --tab-offset: 100%; }
-.mode-switch button, .mode-switch button:is(:hover, :active):not(:disabled) { position: relative; min-height: 36px; padding: 6px 8px; border-radius: var(--radius); border-color: transparent; background: transparent; color: var(--muted); }
+.mode-switch button, .mode-switch button:is(:hover, :active):not(:disabled) { position: relative; min-height: 32px; padding: 4px 8px; border-radius: var(--radius); border-color: transparent; background: transparent; color: var(--muted); }
 .mode-switch button[aria-pressed=true], .mode-switch button[aria-pressed=true]:is(:hover, :active):not(:disabled) { color: var(--text); font-weight: 700; }
 @media (hover: hover) {
   .mode-switch:has(> button:first-child:hover) { --tab-offset: 0%; }
   .mode-switch:has(> button:last-child:hover) { --tab-offset: 100%; }
   .mode-switch button:hover:not(:disabled) { color: var(--text); }
 }
-
-/* Every other text button gets the same curved left line on hover (margin-left: -1px keeps its box and text where they were). */
-:is(dialog, .connections-card) button:not(.primary, .icon-button, .secondary, .error, .dropdown-button, .menu button, .mode-switch button, .connections-item, .connections-toggle, .connections-update):hover:not(:disabled) { border-left: 2px solid var(--accent); margin-left: -1px; }

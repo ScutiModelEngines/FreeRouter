@@ -114,9 +114,9 @@ const labelText = (row: SessionRow) => LABELS.filter(([value]) => row.labels[val
 .list { position: sticky; top: 0; display: grid; gap: 8px; align-content: start; min-width: 0; max-height: calc(var(--view-height) - 90px); overflow-y: auto; scrollbar-gutter: stable; padding: 2px; }
 .detail { display: grid; gap: 12px; align-content: start; min-width: 0; }
 ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-ul a { display: grid; gap: 2px; padding: 10px 12px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; background: var(--panel); border-left: 2px solid transparent; }
+ul a { display: grid; gap: 2px; padding: 10px 12px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; background: var(--panel); }
 ul a:hover { background: var(--hover); }
-ul a[aria-current=page] { background: var(--accent-soft); border-left-color: var(--accent); }
+ul a[aria-current=page] { background: var(--accent-soft); font-weight: 700; }
 .skeletons { display: grid; gap: 4px; }
 .skeleton { height: 62px; border-radius: var(--radius); background: var(--panel); animation: pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .45; } }

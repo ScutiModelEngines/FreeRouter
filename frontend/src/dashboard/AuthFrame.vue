@@ -32,7 +32,7 @@ defineProps<{ heading: string; working: boolean; step: string }>()
 .card { grid-column: 1; grid-row: 1; justify-self: center; display: grid; gap: 16px; width: 100%; max-width: 400px; padding: 32px; border-radius: var(--radius); background: var(--panel); }
 .card h1 { margin: 0; font-size: 32px; line-height: 1.2; }
 .side { grid-column: 2; grid-row: 1; display: grid; justify-items: end; gap: 16px; min-width: 0; }
-.title { font: 600 64px/1.1 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+.title { font-size: 64px; font-weight: 600; line-height: 1.1; }
 .art { width: 100%; max-height: 50vh; fill: var(--surface); stroke: var(--accent); stroke-width: 2; pointer-events: none; }
 .art path { fill: none; }
 .hub { animation: pulse 3s ease-in-out infinite; }

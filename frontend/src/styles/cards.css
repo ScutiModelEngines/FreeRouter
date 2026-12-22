@@ -22,13 +22,13 @@
 .connections-name { display: block; color: var(--text); }
 .connections-icon { display: block; color: var(--muted); }
 .connections-item[data-ready] .connections-icon { color: var(--accent); }
-.connections-indicator { position: absolute; inset-inline: 8px; top: 0; height: 0; border-left: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); pointer-events: none; opacity: 0; transition: transform 120ms ease, height 120ms ease, opacity 90ms ease; }
+.connections-indicator { position: absolute; inset-inline: 8px; top: 0; height: 0; border-radius: var(--radius); background: var(--surface); pointer-events: none; opacity: 0; transition: transform 120ms ease, height 120ms ease, opacity 90ms ease; }
 .connections-indicator.visible { opacity: 1; }
 
-.connections-card { display: grid; gap: 18px; padding: 22px 24px; border-radius: var(--radius); background: var(--panel); }
+.connections-card { display: grid; gap: 18px; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .connections-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .connections-titles { display: grid; gap: 2px; min-width: 0; }
-.connections-card h3 { font-size: 18px; line-height: 1.25; }
+.connections-card h3 { font-size: 15px; line-height: 1.25; }
 .connections-badge { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 11rem; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted); white-space: nowrap; }
 .connections-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .connections-badge[data-ready] { border-color: color-mix(in srgb, var(--positive) 40%, var(--line)); background: color-mix(in srgb, var(--positive) 10%, transparent); color: var(--positive); }
@@ -50,7 +50,7 @@
 .connections-fields.pair .wide { grid-column: 1 / -1; }
 .connections-field { display: grid; gap: 5px; min-width: 0; align-content: start; }
 .connections-label { font-size: 12px; font-weight: 600; color: var(--text); }
-.connections-field input, .connections-field select, .connections-field textarea { width: 100%; min-width: 0; padding: 8px 12px; }
+.connections-field input, .connections-field select, .connections-field textarea { width: 100%; min-width: 0; padding: 6px 10px; }
 .connections-field textarea { background: var(--surface); border: 1px solid var(--edge); resize: vertical; font: inherit; line-height: 1.45; }
 .connections-hint { margin: 0; line-height: 1.45; }
 .connections-section > h4:has(+ .connections-hint) { margin-block-end: -8px; }
@@ -66,14 +66,13 @@
 .connections-toolbar [hidden] { display: none; }
 .connections-group { display: flex; gap: 2px; }
 .connections-group:not(:has(> :not([hidden]))) { display: none; }
-.connections-toolbar .connections-button.primary { background: var(--accent); color: var(--bg); }
-.connections-card .connections-button { min-height: 44px; }
+.connections-toolbar .connections-button.primary { background: var(--primary); color: var(--primary-ink); }
+.connections-card .connections-button { min-height: 32px; }
 
 /* Tables: plain rows, horizontal scroller when wider than the page. */
-.dash .connections-card { border: 1px solid var(--line); background: var(--bg); }
 .table-wrap { min-width: 0; overflow-x: scroll; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 th { color: var(--muted); font-size: 12px; font-weight: 600; }
 tr:last-child td { border-bottom: 0; }
 
@@ -89,9 +88,9 @@ tr:last-child td { border-bottom: 0; }
   .connections-list { position: static; display: flex; gap: 4px; overflow-x: auto; padding: 6px; scroll-snap-type: x proximity; }
   .connections-item { flex: 0 0 auto; min-width: 150px; min-height: 44px; scroll-snap-align: start; }
   .connections-indicator, .connections-gap { display: none; }
-  .connections-item[aria-current] { background: var(--surface); border-left-color: var(--accent); }
+  .connections-item[aria-current] { background: var(--surface); }
   .connections-card { padding: 16px; gap: 16px; }
-  .connections-actions button, .connections-item { min-height: 44px; }
+  .connections-actions button, .connections-item, .connections-card .connections-button { min-height: 44px; }
   .connections-remove { margin-inline-start: 0; }
   .connections-fields.pair { grid-template-columns: minmax(0, 1fr); }
   .connections-field :is(input, select, textarea) { font-size: 16px; }

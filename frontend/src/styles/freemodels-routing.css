@@ -8,7 +8,7 @@
 .freemodels-routing-dialog .freemodels-routing-body { display: grid; align-content: start; min-width: 0; min-height: 0; gap: 14px; overflow-y: auto; overflow-wrap: anywhere; padding: 0 3px 2px; scrollbar-gutter: stable; }
 .freemodels-routing-dialog .routing-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .freemodels-routing-dialog .routing-metric { display: grid; gap: 6px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
-.freemodels-routing-dialog .routing-metric strong { font-size: 25px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
+.freemodels-routing-dialog .routing-metric strong { font-size: 22px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
 .freemodels-routing-dialog .routing-metric:first-child strong { color: var(--positive); }
 .freemodels-routing-dialog .routing-section { display: grid; gap: 10px; padding: 14px; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
 .freemodels-routing-dialog .routing-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

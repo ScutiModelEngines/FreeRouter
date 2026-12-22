@@ -31,10 +31,10 @@ dialog[open][data-closing]::backdrop { animation: modal-backdrop-off 300ms ease-
 }
 dialog h2 { margin-bottom: 8px; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.dialog-actions button:not(.icon-button) { min-height: 36px; padding: 8px 14px; }
+.dialog-actions button:not(.icon-button) { min-height: 32px; padding: 5px 12px; }
 .fields { display: grid; gap: 8px; }
 .fields label { display: grid; gap: 3px; }
 .fields input, .fields select { width: 100%; }
 .fields .row input, .fields .row select { flex: 1; min-width: 0; }
-.fields input, .fields select { padding: 8px 12px; }
+.fields input, .fields select { padding: 6px 10px; }
 .result-note { margin-top: 8px; color: var(--muted); }
