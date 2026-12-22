@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
 import { request, UnauthorizedError } from './http'
 import type { RequestOptions } from './http'
-import type { Transport } from './types'
+import type { BenchmarkSummary, Transport } from './types'
 
 export { ApiError, UnauthorizedError } from './http'
 export type * from './types'
@@ -71,6 +71,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
         timeout_seconds: timeoutSeconds,
         ...options,
       }, signal),
+    listFreeModelsBenchmarks: async (signal) => (await get<{ runs: BenchmarkSummary[] }>('freemodels/benchmark', signal)).runs,
     startFreeModelsBenchmark: (previewId) => post('freemodels/benchmark', { preview_id: previewId }),
     getFreeModelsBenchmark: (id, signal) => get('freemodels/benchmark/' + part(id), signal),
     cancelFreeModelsBenchmark: (id) => remove('freemodels/benchmark/' + part(id)),

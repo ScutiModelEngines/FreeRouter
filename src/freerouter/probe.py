@@ -30,6 +30,8 @@ class BenchmarkRun:
     parallel: int = BENCHMARK_PARALLEL
     allow_assumed_smart: bool = False
     full_sweep: bool = False
+    started_at: float = field(default_factory=time.time)
+    finished_at: float | None = None
     resume_at: float | None = None
     state: str = "running"
     attempted: int = 0
@@ -40,7 +42,7 @@ class BenchmarkRun:
     def snapshot(self) -> dict:
         return {"id": self.id, "state": self.state, "attempted": self.attempted,
                 "max_requests": self.max_requests, "planned_routes": len(self.routes),
-                "parallel": self.parallel,
+                "parallel": self.parallel, "started_at": self.started_at, "finished_at": self.finished_at,
                 "resume_at": self.resume_at, "results": [dict(item) for item in self.results]}
 
     def request_cancel(self) -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import logging
 import secrets
 import time
 from collections import deque
@@ -12,6 +13,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from .auth import Auth
+from .benchmark_log import BenchmarkLog
 from .benchmark_plan import routing_plan, validate_routes
 from .errors import RouterError
 from .gateway import Gateway
@@ -30,12 +32,16 @@ MAX_RUNS = 32
 _ROUTE_FIELDS = ("router", "model_id", "upstream_id")
 _NO_STORE = {"cache-control": "no-store"}
 
+log = logging.getLogger("uvicorn.error")
+
 
 class Benchmarks:
-    def __init__(self, registry: Registry, gateway: Gateway, previews: Previews) -> None:
+    def __init__(self, registry: Registry, gateway: Gateway, previews: Previews,
+                 history: BenchmarkLog) -> None:
         self._registry = registry
         self._gateway = gateway
         self._previews = previews
+        self._history = history
         self._runs: dict[str, BenchmarkRun] = {}
 
     def routes(self, auth: Auth) -> list[Route]:
@@ -51,7 +57,16 @@ class Benchmarks:
 
         async def get(request: Request) -> Response:
             await auth.require_admin(request)
-            return JSONResponse(self._run(request).snapshot(), headers=_NO_STORE)
+            run_id = request.path_params["id"]
+            run = self._runs.get(run_id)
+            snapshot = run.snapshot() if run else await asyncio.to_thread(self._history.get, run_id)
+            if snapshot is None:
+                raise RouterError(404, "Unknown benchmark.")
+            return JSONResponse(snapshot, headers=_NO_STORE)
+
+        async def history(request: Request) -> Response:
+            await auth.require_admin(request)
+            return JSONResponse({"runs": await asyncio.to_thread(self._history.list)}, headers=_NO_STORE)
 
         async def delete(request: Request) -> Response:
             await auth.require_admin(request)
@@ -63,6 +78,7 @@ class Benchmarks:
         return [
             Route("/api/freemodels/benchmark/preview", preview, methods=["POST"]),
             Route("/api/freemodels/benchmark", start, methods=["POST"]),
+            Route("/api/freemodels/benchmark", history),
             Route("/api/freemodels/benchmark/{id}", get),
             Route("/api/freemodels/benchmark/{id}", delete, methods=["DELETE"]),
         ]
@@ -266,3 +282,8 @@ class Benchmarks:
             if active:
                 await asyncio.gather(*active, return_exceptions=True)
             run.resume_at = None
+            run.finished_at = time.time()
+            try:
+                await asyncio.to_thread(self._history.save, run.snapshot())
+            except Exception as error:
+                log.error("Benchmark history was not saved: %s", type(error).__name__)

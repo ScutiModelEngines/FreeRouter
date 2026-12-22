@@ -26,7 +26,7 @@ You need Docker Compose 2.24 or newer, and the `OpenCodeService` folder beside t
 
 3. Read the setup code with `docker compose logs freerouter`, open `http://<host>:29659/setup` and set the admin password.
 4. On **Connections**, save the key of each provider. The addresses are already right.
-5. On **Benchmark**, test the routes. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one under "Add route evidence" on **Models**, which lasts at most seven days. A tier is ready once it has a tested route.
+5. On **Benchmark**, choose the routes under Setup, preview and start the run under Plan, and watch it under Results. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one under "Add route evidence" on **Models**, which lasts at most seven days. A tier is ready once it has a tested route.
 6. On **Keys**, create a client key. It is shown once.
 
 If you already use FreeModels in ClaudeBridge, skip steps 4 to 6 and see [Move from ClaudeBridge](#move-from-claudebridge).
@@ -53,7 +53,7 @@ The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `f
 - A session stays on the route that last answered it while that route is among the best.
 - A limit, error or timeout before the answer starts moves the request to the next route.
 - Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
-- **Automatic probes** (Benchmark page) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
+- **Automatic probes** (Benchmark page, History) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
 
 ## Session records
 

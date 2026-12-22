@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import type { BenchmarkResult, BenchmarkSnapshot } from '../api/api'
 import { millis } from '../dashboard/util'
 import { benchmarkProgress } from '../lib/freemodels-ui'
 import { routerLabel } from './constants'
 
-const props = defineProps<{ snapshot: BenchmarkSnapshot | null; waiting: boolean; error: string }>()
+const props = defineProps<{ title: string; snapshot: BenchmarkSnapshot | null; waiting: boolean; error: string }>()
+const id = useId()
 const statusLine = ref<HTMLParagraphElement>()
 
 const progress = computed(() => benchmarkProgress(props.snapshot ?? {}))
@@ -32,18 +33,19 @@ defineExpose({ focus: () => statusLine.value?.focus() })
 </script>
 
 <template>
-  <section class="bench-panel" aria-labelledby="bench-results-title">
+  <section class="bench-panel" :aria-labelledby="id">
     <header class="bench-head">
       <div>
-        <h3 id="bench-results-title">Results</h3>
+        <h3 :id="id">{{ title }}</h3>
         <p class="small muted">Each route must make a tool call and use the tool result.</p>
       </div>
-      <p v-if="snapshot" class="bench-totals number">
-        <span><strong>{{ progress.tested }}</strong> tested</span>
-        <span class="positive"><strong>{{ progress.passed }}</strong> passed</span>
-        <span :class="progress.failed ? 'error' : 'muted'"><strong>{{ progress.failed }}</strong> failed</span>
-      </p>
+      <slot />
     </header>
+    <p v-if="snapshot" class="bench-totals number">
+      <span><strong>{{ progress.tested }}</strong> tested</span>
+      <span class="positive"><strong>{{ progress.passed }}</strong> passed</span>
+      <span :class="progress.failed ? 'error' : 'muted'"><strong>{{ progress.failed }}</strong> failed</span>
+    </p>
     <div class="row" :hidden="!status">
       <span class="spinner" aria-hidden="true" :hidden="!(progress.active || (waiting && !snapshot))" />
       <p ref="statusLine" class="small muted" role="status" tabindex="-1">{{ status }}</p>
@@ -69,6 +71,6 @@ defineExpose({ focus: () => statusLine.value?.focus() })
         </tbody>
       </table>
     </div>
-    <p v-else-if="!status && !error" class="small muted">No run yet.</p>
+    <p v-else-if="!status && !error" class="small muted"><slot name="empty" /></p>
   </section>
 </template>

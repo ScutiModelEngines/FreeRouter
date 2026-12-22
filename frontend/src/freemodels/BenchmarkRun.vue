@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { transportKey } from '../api/api'
 import type { FreeModels } from '../api/api'
 import { press } from '../ui/usePress'
 import { errorText, ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
 import { buildPreview, type PlanView } from './preview'
+import RouteSelect from './RouteSelect.vue'
 import RunResults from './RunResults.vue'
 import RunSettings from './RunSettings.vue'
 import { useBenchmarkRun } from './useBenchmarkRun'
 
-const props = defineProps<{ data: FreeModels | null; reload: (includeDisabled?: boolean) => Promise<void> }>()
+const props = defineProps<{ step: string; data: FreeModels | null; reload: (includeDisabled?: boolean) => Promise<void> }>()
+
+const STEPS = [['setup', 'Setup', '/benchmark'], ['plan', 'Plan', '/benchmark/plan'], ['results', 'Results', '/benchmark/results']] as const
 
 const api = inject(transportKey)!
+const router = useRouter()
 const selected = reactive(new Map<string, SelectedRoute>())
 /** Providers switched off here are skipped when no routes are picked by hand. */
 const off = reactive(new Set<string>())
@@ -92,7 +97,7 @@ async function start() {
   invalidate()
   if (!result.ok) plan.error = errorText(result.error)
   else {
-    // Start is hidden during a run; the focus and the view move to its progress.
+    await router.push('/benchmark/results')
     await nextTick()
     results.value?.focus()
   }
@@ -111,64 +116,83 @@ async function cancel() {
 </script>
 
 <template>
-  <section class="bench-panel" aria-labelledby="bench-run-title">
-    <header class="bench-head">
-      <div>
-        <h3 id="bench-run-title">Run a benchmark</h3>
-        <p class="small muted">Preview the plan, then start. Only verified-free routes are tested unless you allow more.</p>
-      </div>
-      <div class="bench-actions row wrap">
-        <button ref="previewButton" class="secondary" type="button" @click="preview"><span ref="previewLabel">Preview routing plan</span></button>
-        <button ref="startButton" class="primary" type="button" :hidden="running || cancelBusy" :disabled="!canStart"
-          :title="canStart ? undefined : 'Preview the routing plan first'" @click="start"><span ref="startLabel">Start benchmark</span></button>
-        <button ref="cancelButton" class="secondary error" type="button" :hidden="!running && !cancelBusy"
-          :aria-busy="cancelBusy" @click="cancel"><span ref="cancelLabel">Cancel run</span></button>
-      </div>
-    </header>
-    <RunSettings ref="settings" :data="data" :selected="selected" :off="off" :reload="reload" @changed="invalidate" />
-    <p class="small error" role="alert" :hidden="!plan.error">{{ plan.error }}</p>
-    <p class="small muted" role="status" :hidden="!plan.message">{{ plan.message }}</p>
-    <div v-if="plan.view" class="bench-plan">
-      <h4>Routing plan</h4>
-      <p role="status">{{ plan.view.headline }}</p>
-      <p v-if="plan.view.warning" class="small error">{{ plan.view.warning }}</p>
-      <p class="small muted">{{ plan.view.notes.join(' ') }}</p>
-      <ul v-if="plan.view.coverage.length" class="bench-coverage small" aria-label="Tier coverage">
-        <li v-for="tier in plan.view.coverage" :key="tier.id">
-          <span class="dot" :class="{ ok: tier.status !== 'No eligible route' }" />
-          <span><strong>{{ tier.label }}</strong> <span class="muted">{{ tier.status }}<template v-if="tier.status === 'No eligible route' && tier.reasons.length">. {{ tier.reasons.join(' ') }}</template></span></span>
-        </li>
-      </ul>
-      <div v-if="plan.view.routes.length" class="table-wrap bench-table small" role="region" aria-label="Scheduled routes" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Pricing</th><th scope="col">Use</th></tr></thead>
-          <tbody>
-            <tr v-for="(row, index) in plan.view.routes" :key="index">
-              <td>{{ routerLabel(row.router) }}</td>
-              <td>{{ row.model }}</td>
-              <td>{{ row.pricing }}<template v-if="row.href"> · <a :href="row.href" target="_blank" rel="noopener noreferrer">OpenRouter pricing, {{ row.checked }}</a></template></td>
-              <td>{{ row.use }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <details v-if="plan.view.excluded.length">
-        <summary>Excluded routes ({{ plan.view.excluded.length }})</summary>
-        <ul class="bench-reasons small muted">
-          <li v-for="[reason, count] in plan.view.reasons" :key="reason">{{ count }} × {{ reason }}</li>
+  <div class="bench-run">
+    <nav class="bench-steps" aria-label="Benchmark steps">
+      <RouterLink v-for="[id, label, to] in STEPS" :key="id" :to="to" :aria-current="step === id ? 'step' : undefined">
+        {{ label }}<span v-if="id === 'results' && running" class="spinner" role="img" aria-label="Running" />
+      </RouterLink>
+    </nav>
+    <section class="bench-panel" aria-labelledby="bench-setup-title" :hidden="step !== 'setup'">
+      <header class="bench-head">
+        <div>
+          <h3 id="bench-setup-title">Providers and routes</h3>
+          <p class="small muted">Every provider is included. Turn some off, or pick single routes to test only those.</p>
+        </div>
+        <RouterLink class="primary" to="/benchmark/plan">Continue to plan</RouterLink>
+      </header>
+      <RouteSelect :data="data" :selected="selected" :off="off" :reload="reload" @changed="invalidate('Routes changed. Preview again before starting.')" />
+    </section>
+    <section class="bench-panel" aria-labelledby="bench-plan-title" :hidden="step !== 'plan'">
+      <header class="bench-head">
+        <div>
+          <h3 id="bench-plan-title">Settings and routing plan</h3>
+          <p class="small muted">Preview the plan, then start. Only verified-free routes are tested unless you allow more.</p>
+        </div>
+        <div class="bench-actions row wrap">
+          <button ref="previewButton" class="secondary" type="button" @click="preview"><span ref="previewLabel">Preview routing plan</span></button>
+          <button ref="startButton" class="primary" type="button" :disabled="!canStart"
+            :title="canStart ? undefined : running ? 'A run is already active' : 'Preview the routing plan first'" @click="start"><span ref="startLabel">Start benchmark</span></button>
+        </div>
+      </header>
+      <RunSettings ref="settings" @changed="invalidate" />
+      <p class="small error" role="alert" :hidden="!plan.error">{{ plan.error }}</p>
+      <p class="small muted" role="status" :hidden="!plan.message">{{ plan.message }}</p>
+      <div v-if="plan.view" class="bench-plan">
+        <h4>Routing plan</h4>
+        <p role="status">{{ plan.view.headline }}</p>
+        <p v-if="plan.view.warning" class="small error">{{ plan.view.warning }}</p>
+        <p class="small muted">{{ plan.view.notes.join(' ') }}</p>
+        <ul v-if="plan.view.coverage.length" class="bench-coverage small" aria-label="Tier coverage">
+          <li v-for="tier in plan.view.coverage" :key="tier.id">
+            <span class="dot" :class="{ ok: tier.status !== 'No eligible route' }" />
+            <span><strong>{{ tier.label }}</strong> <span class="muted">{{ tier.status }}<template v-if="tier.status === 'No eligible route' && tier.reasons.length">. {{ tier.reasons.join(' ') }}</template></span></span>
+          </li>
         </ul>
-        <div class="table-wrap bench-table small" role="region" aria-label="Excluded routes" tabindex="0">
+        <div v-if="plan.view.routes.length" class="table-wrap bench-table small" role="region" aria-label="Scheduled routes" tabindex="0">
           <table>
-            <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Reason</th></tr></thead>
+            <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Pricing</th><th scope="col">Use</th></tr></thead>
             <tbody>
-              <tr v-for="(row, index) in plan.view.excluded" :key="index">
-                <td>{{ routerLabel(row.router) }}</td><td>{{ row.model_id }}</td><td class="bench-note">{{ row.reason }}</td>
+              <tr v-for="(row, index) in plan.view.routes" :key="index">
+                <td>{{ routerLabel(row.router) }}</td>
+                <td>{{ row.model }}</td>
+                <td>{{ row.pricing }}<template v-if="row.href"> · <a :href="row.href" target="_blank" rel="noopener noreferrer">OpenRouter pricing, {{ row.checked }}</a></template></td>
+                <td>{{ row.use }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </details>
-    </div>
-  </section>
-  <RunResults ref="results" :snapshot="snapshot" :waiting="running" :error="runError" />
+        <details v-if="plan.view.excluded.length">
+          <summary>Excluded routes ({{ plan.view.excluded.length }})</summary>
+          <ul class="bench-reasons small muted">
+            <li v-for="[reason, count] in plan.view.reasons" :key="reason">{{ count }} × {{ reason }}</li>
+          </ul>
+          <div class="table-wrap bench-table small" role="region" aria-label="Excluded routes" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Reason</th></tr></thead>
+              <tbody>
+                <tr v-for="(row, index) in plan.view.excluded" :key="index">
+                  <td>{{ routerLabel(row.router) }}</td><td>{{ row.model_id }}</td><td class="bench-note">{{ row.reason }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+    <RunResults ref="results" title="Live results" :hidden="step !== 'results'" :snapshot="snapshot" :waiting="running" :error="runError">
+      <button ref="cancelButton" class="secondary error" type="button" :hidden="!running && !cancelBusy"
+        :aria-busy="cancelBusy" @click="cancel"><span ref="cancelLabel">Cancel run</span></button>
+      <template #empty>No run yet. Start one from <RouterLink to="/benchmark/plan">Plan</RouterLink>.</template>
+    </RunResults>
+  </div>
 </template>

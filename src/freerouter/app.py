@@ -21,6 +21,7 @@ from .api import sessions as sessions_api
 from .auth import Auth
 from .autoprobe import AutoProbe
 from .benchmark import Benchmarks
+from .benchmark_log import BenchmarkLog
 from .errors import RouterError
 from .gateway import Gateway
 from .live import LiveRoutes
@@ -118,7 +119,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     pins = PinStore(data_dir)
     pinned = PinnedModels(data_dir)
     previews = Previews()
-    benchmarks = Benchmarks(registry, gateway, previews)
+    benchmarks = Benchmarks(registry, gateway, previews, BenchmarkLog(data_dir))
     records = SessionStore(data_dir)
     session_log = SessionLog(records, settings)
     autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)

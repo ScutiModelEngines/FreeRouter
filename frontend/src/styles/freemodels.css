@@ -139,11 +139,21 @@
 .freemodels-card .connections-button { min-height: 44px; }
 .freemodels-result { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
 /* Benchmark page: full-width panels, each with its title left and its actions or totals right. */
+.bench-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.bench-steps { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.bench-steps a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-block-end: -1px; padding: 0 16px; border-bottom: 2px solid transparent; border-radius: var(--radius) var(--radius) 0 0; color: var(--muted); font-weight: 600; text-decoration: none; }
+.bench-steps a:hover { color: var(--text); background: var(--hover); }
+.bench-steps a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
+.bench-link-row { position: relative; cursor: pointer; }
+.bench-link-row:hover { background: var(--hover); }
+.bench-link-row a { color: var(--text); font-weight: 600; text-decoration: none; }
+.bench-link-row a::after { content: ""; position: absolute; inset: 0; }
 .bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .bench-panel h3 { font-size: 16px; }
 .bench-panel > .connections-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
 .bench-actions button { min-width: 132px; }
 .bench-actions .primary:disabled { background: var(--pressed-bg); }
+.bench-panel > .freemodels-routes { margin: 0; }
 .bench-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .bench-head > :first-child { flex: 1 1 320px; display: grid; gap: 2px; min-width: 0; }
 .bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { background: var(--panel); min-height: 36px; }
@@ -172,7 +182,10 @@
   .freemodels-card .connections-field :is(input, select, textarea), .freemodels-filter input { font-size: 16px; }
   .freemodels-card .connections-field :is(input, select), .freemodels-filter input { min-height: 44px; }
   .freemodels-route, .bench-check, .bench-panel :is(.primary, .secondary, .freemodels-provider-toggle, input:not([type=checkbox])) { min-height: 44px; }
-  .bench-actions { flex: 1 1 100%; }
+  .segmented { width: 100%; }
+  .segmented a, .bench-steps a { min-height: 44px; }
+  .bench-steps a { flex: 1; justify-content: center; }
+  .bench-actions, .bench-head > a { flex: 1 1 100%; }
   .bench-actions button { flex: 1 1 auto; }
   .freemodels-route input { width: 20px; height: 20px; }
   .freemodels-route-list { max-height: 55vh; }

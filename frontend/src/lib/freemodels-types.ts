@@ -18,6 +18,8 @@ export interface BenchmarkResult {
 export interface BenchmarkSnapshot {
   state?: string;
   resume_at?: number | null;
+  started_at?: number;
+  finished_at?: number | null;
   id?: string;
   attempted?: number;
   max_requests?: number;

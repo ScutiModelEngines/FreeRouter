@@ -52,6 +52,8 @@ input:not([type=checkbox]):focus, textarea:focus { background: var(--hover); }
 .secondary:disabled { border-color: var(--line); background: transparent; color: var(--muted); }
 .secondary.error { color: var(--error); border-color: color-mix(in srgb, var(--error) 55%, var(--edge)); }
 .secondary.error:hover:not(:disabled) { color: var(--error); border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+a:is(.primary, .secondary) { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.secondary { border: 1px solid var(--edge); color: var(--text); }
 .primary:not(.icon-button), .secondary:not(.icon-button), button.error:not(.icon-button) { padding: 5px 12px; min-height: 32px; }
 /* A labelled primary button is a pill; every other button keeps --radius. */
 .primary:not(.icon-button) { border-radius: 999px; }
@@ -114,17 +116,13 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
 .copy-tip:popover-open { animation: menu-in 120ms ease-out backwards; }
 .copy-tip:popover-open:not([data-placed]) { visibility: hidden; }
 
-/* Sliding two-way mode switch (from the chat start panel). */
-.mode-switch { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
-.mode-switch::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 50%; border-radius: var(--radius); background: var(--surface); pointer-events: none; transform: translateX(var(--tab-offset, 0%)); transition: transform 180ms ease; }
-.mode-switch:has(> button:last-child[aria-pressed=true]) { --tab-offset: 100%; }
-.mode-switch button, .mode-switch button:is(:hover, :active):not(:disabled) { position: relative; min-height: 32px; padding: 4px 8px; border-radius: var(--radius); border-color: transparent; background: transparent; color: var(--muted); }
-.mode-switch button[aria-pressed=true], .mode-switch button[aria-pressed=true]:is(:hover, :active):not(:disabled) { color: var(--text); font-weight: 700; }
-@media (hover: hover) {
-  .mode-switch:has(> button:first-child:hover) { --tab-offset: 0%; }
-  .mode-switch:has(> button:last-child:hover) { --tab-offset: 100%; }
-  .mode-switch button:hover:not(:disabled) { color: var(--text); }
-}
+/* Two-way switch between the main views of a page. */
+.segmented { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: start; width: min(100%, 280px); padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.segmented::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: var(--radius); background: var(--pressed-bg); transition: transform .18s ease; }
+.segmented:has(> :last-child[aria-current]) { --at: 100%; }
+.segmented::before { transform: translateX(var(--at, 0%)); }
+.segmented a { position: relative; display: grid; place-items: center; min-height: 32px; padding: 4px 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.segmented a:is(:hover, [aria-current]) { color: var(--text); }
 
 /* Accordions: one boxed row with a chevron on the right that turns when open. */
 :root { interpolate-size: allow-keywords; }

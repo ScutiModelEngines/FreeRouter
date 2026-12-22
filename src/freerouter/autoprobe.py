@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import secrets
 import time
@@ -22,6 +23,7 @@ MAX_RESULTS = 20
 
 _ENABLED = "autoprobe.enabled"
 _DAILY = "autoprobe.daily_requests"
+_RESULTS = "autoprobe.results"  # JSON, newest first
 _USED = "autoprobe.used"  # YYYY-MM-DD:count, the day in UTC
 
 log = logging.getLogger("uvicorn.error")
@@ -34,7 +36,6 @@ class AutoProbe:
         self._gateway = gateway
         self._settings = settings
         self._busy = busy  # a manual benchmark is running
-        self._results: tuple[dict, ...] = ()  # newest first; replaced, so status() may read it from a thread
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
@@ -50,7 +51,7 @@ class AutoProbe:
     def status(self) -> dict:
         """Blocking (reads the settings): call off the event loop."""
         return {"enabled": self._enabled(), "daily_requests": self._daily_requests(),
-                "used_today": self._used(_today()), "results": [dict(row) for row in self._results]}
+                "used_today": self._used(_today()), "results": self._results()}
 
     async def configure(self, enabled: bool, daily_requests: int) -> None:
         await asyncio.to_thread(self._settings.update,
@@ -73,7 +74,7 @@ class AutoProbe:
         await self._save_used(day, used + run.attempted)  # a failed first request leaves the second unused
         if result is not None:
             result = {**result, "at": time.time()}
-            self._results = (result, *self._results)[:MAX_RESULTS]
+            await asyncio.to_thread(self._save_result, result)
         return result
 
     async def _loop(self) -> None:
@@ -102,6 +103,12 @@ class AutoProbe:
 
     def _enabled(self) -> bool:
         return self._settings.get(_ENABLED) != "0"
+
+    def _results(self) -> list[dict]:
+        return json.loads(self._settings.get(_RESULTS) or "[]")
+
+    def _save_result(self, result: dict) -> None:
+        self._settings.set(_RESULTS, json.dumps([result, *self._results()][:MAX_RESULTS]))
 
     def _daily_requests(self) -> int:
         value = self._settings.get(_DAILY)

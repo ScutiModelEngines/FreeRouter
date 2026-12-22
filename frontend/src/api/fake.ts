@@ -2,6 +2,7 @@
 import * as demo from './fake-data'
 import { fakeRecords } from './fake-sessions'
 import { ApiError } from './http'
+import { benchmarkProgress } from '../lib/freemodels-ui'
 import type { BenchmarkResult, BenchmarkRoute, BenchmarkSnapshot, FreeModels, FreeModelsChoices, RouteCandidate, Transport } from './types'
 
 const copy = <T>(value: T): T => structuredClone(value)
@@ -17,6 +18,15 @@ export function fakeTransport(): Transport {
   const named = copy(demo.named)
   const previews = new Map<string, BenchmarkRoute[]>()
   const runs = new Map<string, { snapshot: BenchmarkSnapshot; left: BenchmarkRoute[]; results: BenchmarkResult[] }>()
+  const yesterday = Math.floor(Date.now() / 1000) - 86400
+  const past: BenchmarkResult[] = candidates.map(({ router, model_id, upstream_id }, index) => ({
+    router, model_id, upstream_id, passed: index > 0, tool_call: true, tool_result: index > 0, attempts: 2,
+    first_ms: 510, total_ms: 1900, error: index ? null : 'Demo: the tool result was not used.',
+  }))
+  runs.set('bench_demo0', {
+    left: [], results: past,
+    snapshot: { id: 'bench_demo0', state: 'completed', attempted: past.length * 2, planned_routes: past.length, started_at: yesterday, finished_at: yesterday + 95, resume_at: null, results: past },
+  })
 
   const choices = (): FreeModelsChoices => copy({
     tiers: tiers.map(({ routes: _, ...tier }) => tier),
@@ -118,9 +128,18 @@ export function fakeTransport(): Transport {
       const results: BenchmarkResult[] = []
       runs.set(id, {
         left: [...routes], results,
-        snapshot: { id, state: 'running', attempted: 0, max_requests: routes.length * 2, parallel: 4, planned_routes: routes.length, resume_at: null, results },
+        snapshot: { id, state: 'running', attempted: 0, max_requests: routes.length * 2, parallel: 4, planned_routes: routes.length, started_at: Math.floor(Date.now() / 1000), finished_at: null, resume_at: null, results },
       })
       return { id }
+    },
+    async listFreeModelsBenchmarks() {
+      return [...runs.values()].filter(({ snapshot }) => snapshot.state !== 'running').reverse().map(({ snapshot }) => {
+        const { tested, passed, failed } = benchmarkProgress(snapshot)
+        return {
+          id: snapshot.id!, state: snapshot.state!, started_at: snapshot.started_at!, finished_at: snapshot.finished_at ?? snapshot.started_at!,
+          planned_routes: snapshot.planned_routes ?? 0, attempted: snapshot.attempted ?? 0, tested, passed, failed,
+        }
+      })
     },
     // Each poll finishes one route.
     async getFreeModelsBenchmark(id) {
@@ -134,12 +153,12 @@ export function fakeTransport(): Transport {
         })
         snapshot.attempted = results.length * 2
       }
-      if (snapshot.state === 'running' && !left.length) snapshot.state = 'completed'
+      if (snapshot.state === 'running' && !left.length) Object.assign(snapshot, { state: 'completed', finished_at: Math.floor(Date.now() / 1000) })
       return copy(snapshot)
     },
     async cancelFreeModelsBenchmark(id) {
       const { snapshot } = run(id)
-      if (snapshot.state === 'running') snapshot.state = 'cancelled'
+      if (snapshot.state === 'running') Object.assign(snapshot, { state: 'cancelled', finished_at: Math.floor(Date.now() / 1000) })
       return copy(snapshot)
     },
   }

@@ -17,7 +17,7 @@ import ProviderPage from './ProviderPage.vue'
 import SetupPage from './SetupPage.vue'
 
 const PAGES: Record<string, Component> = {
-  '/dashboard': DashboardPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark': BenchmarkPage,
+  '/dashboard': DashboardPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
   '/connections': ConnectionsPage, '/keys': KeysPage, '/login': LoginPage, '/setup': SetupPage,
 }
 
@@ -53,7 +53,7 @@ const refuse = (status: number, text: string) => async () => { throw new ApiErro
 test('every signed-in page renders the demo data without an error', async () => {
   const expected: Record<string, string> = {
     '/dashboard': 'Active cooldowns', '/dashboard/omniroute': 'Open in new tab', '/dashboard/openllm': 'Open openllm.sh',
-    '/models': 'Smart tiers', '/benchmark': 'Run a benchmark',
+    '/models': 'Smart tiers', '/benchmark': 'Providers and routes', '/benchmark/history': 'Past benchmarks',
     '/connections': 'FreeLLMAPI dashboard login', '/keys': 'New key',
   }
   for (const [path, text] of Object.entries(expected)) {
@@ -164,4 +164,19 @@ test('a dialog without the dismissible prop closes on Escape', async () => {
   const dialog = mount(AppDialog, { props: { open: true }, attachTo: document.body })
   await dialog.trigger('cancel')
   expect(dialog.emitted('update:open')).toEqual([[false]])
+})
+
+test('a benchmark goes from the plan to its results, and a past run opens from the history', async () => {
+  const { page, router } = await open('/benchmark/plan')
+  const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text))!
+  await button('Preview routing plan').trigger('click')
+  await vi.waitFor(() => expect(button('Start benchmark').attributes('disabled')).toBeUndefined())
+  await button('Start benchmark').trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/benchmark/results'))
+  await router.push('/benchmark/history')
+  await vi.waitFor(() => expect(page.find('.bench-link-row a').exists()).toBe(true))
+  await page.find('.bench-link-row a').trigger('click')
+  await vi.waitFor(() => expect(page.text()).toContain('Benchmark of'))
+  expect(router.currentRoute.value.query.run).toBe('bench_demo0')
+  page.unmount()
 })

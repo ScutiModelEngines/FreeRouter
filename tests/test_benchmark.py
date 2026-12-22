@@ -8,8 +8,10 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from test_serving import MODEL, SOURCES, Service, sse
 
+from freerouter import benchmark_log
 from freerouter.auth import COOKIE
 from freerouter.benchmark import Benchmarks
+from freerouter.benchmark_log import BenchmarkLog
 from freerouter.errors import RouterError
 from freerouter.gateway import Gateway
 from freerouter.previews import Previews
@@ -30,7 +32,8 @@ def passes(request):
 @pytest.fixture
 async def bench(tmp_path):
     service = Service(tmp_path)
-    benchmarks = Benchmarks(service.registry, Gateway(service.registry, lambda: SOURCES, service.http), Previews())
+    benchmarks = Benchmarks(service.registry, Gateway(service.registry, lambda: SOURCES, service.http), Previews(),
+                            BenchmarkLog(tmp_path))
     app = Starlette(routes=benchmarks.routes(service.auth), exception_handlers={
         RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
     token = await service.auth.setup(service.auth.admin._issue_code(), "correct horse battery")
@@ -78,6 +81,27 @@ async def test_run_passes_one_route_and_fails_the_other(bench):
     assert not result["freellmapi"]["passed"] and "tool call" in result["freellmapi"]["error"]
 
 
+async def test_a_finished_run_stays_in_the_history_after_a_restart(bench, tmp_path):
+    bench.answers = {"omni.invalid": passes, "free.invalid": lambda _: sse({"content": "no tool"})}
+    run_id = await start(bench)
+    await finished(bench, run_id)
+    await bench.benchmarks._runs[run_id].task
+    bench.benchmarks._runs.clear()  # what a restart forgets
+    [row] = (await bench.api.get(BASE)).json()["runs"]
+    assert (row["id"], row["state"], row["tested"], row["passed"], row["failed"]) == (run_id, "completed", 2, 1, 1)
+    assert row["finished_at"] >= row["started_at"]
+    assert len((await bench.api.get(f"{BASE}/{run_id}")).json()["results"]) == 2
+
+
+def test_the_history_keeps_only_the_newest_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(benchmark_log, "MAX_SAVED_RUNS", 2)
+    log = BenchmarkLog(tmp_path)
+    for at in (1, 3, 2):
+        log.save({"id": f"bench_{at}", "state": "completed", "started_at": at, "finished_at": at, "attempted": 0,
+                  "planned_routes": 0, "results": []})
+    assert [row["id"] for row in log.list()] == ["bench_3", "bench_2"] and log.get("bench_1") is None
+
+
 async def test_request_cap_is_never_passed(bench):
     bench.answers = {"omni.invalid": passes, "free.invalid": passes}
     state = await finished(bench, await start(bench, max_requests=2))
@@ -103,4 +127,5 @@ async def test_one_run_at_a_time_and_cancel_stops_the_call(bench):
     await asyncio.wait_for(stopped.wait(), 5)
     assert (await bench.api.get(f"{BASE}/nope")).status_code == 404
     bench.api.cookies.clear()
+    assert (await bench.api.get(BASE)).status_code == 401
     assert (await bench.api.get(f"{BASE}/{run_id}")).status_code == 401

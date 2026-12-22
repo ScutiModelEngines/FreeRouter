@@ -1,15 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, useId } from 'vue'
-import type { FreeModels } from '../api/api'
-import RouteSelect from './RouteSelect.vue'
-import type { SelectedRoute } from './constants'
 
-defineProps<{
-  data: FreeModels | null
-  selected: Map<string, SelectedRoute>
-  off: Set<string>
-  reload: (includeDisabled?: boolean) => Promise<void>
-}>()
 const emit = defineEmits<{ changed: [message: string] }>()
 
 const id = useId()
@@ -83,8 +74,4 @@ defineExpose({ read })
     <label class="bench-check"><input v-model="pricing.assume" type="checkbox" @change="onPricing" /> Benchmark assumed-free routes (may incur charges)</label>
     <label class="bench-check"><input v-model="pricing.smart" type="checkbox" :disabled="!pricing.assume" @change="onPricing" /> Allow passing assumed-free routes in Smart (may incur charges)</label>
   </div>
-  <details>
-    <summary>Choose providers or routes (optional)</summary>
-    <RouteSelect :data="data" :selected="selected" :off="off" :reload="reload" @changed="emit('changed', '')" />
-  </details>
 </template>

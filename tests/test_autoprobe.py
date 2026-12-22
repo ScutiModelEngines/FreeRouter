@@ -45,7 +45,7 @@ async def test_only_a_failed_verified_route_is_probed_until_the_budget_ends(tmp_
     await probes.configure(True, 3)
     assert (await probes.run_once())["passed"] and probed == [VERIFIED]
     assert await probes.run_once() is None  # one request left is not enough
-    status = probes.status()
+    status = autoprobe.AutoProbe(registry, None, settings, lambda: False).status()  # kept over a restart
     assert status["used_today"] == 2 and status["results"][0]["model_id"] == VERIFIED
     await probes.configure(False, 100)
     assert await probes.run_once() is None

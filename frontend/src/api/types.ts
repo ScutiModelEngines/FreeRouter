@@ -58,6 +58,12 @@ export interface BenchmarkPreview {
   max_generation_requests: number
 }
 
+/** One finished run, without its results. */
+export interface BenchmarkSummary {
+  id: string; state: string; started_at: number; finished_at: number
+  planned_routes: number; attempted: number; tested: number; passed: number; failed: number
+}
+
 export interface ProbeResult {
   router: string; model_id: string; upstream_id?: string | null; passed: boolean; error?: string | null
   first_ms: number | null; total_ms: number | null; at: number
@@ -120,6 +126,7 @@ export interface Transport {
   /** `maxRequests` null tests every route (full sweep). */
   previewFreeModelsBenchmark(routes: BenchmarkRoute[], maxRequests: number | null, timeoutSeconds: number, options?: BenchmarkOptions, signal?: AbortSignal): Promise<BenchmarkPreview>
   startFreeModelsBenchmark(previewId: string): Promise<{ id: string }>
+  listFreeModelsBenchmarks(signal?: AbortSignal): Promise<BenchmarkSummary[]>
   getFreeModelsBenchmark(id: string, signal?: AbortSignal): Promise<BenchmarkSnapshot>
   cancelFreeModelsBenchmark(id: string): Promise<BenchmarkSnapshot>
 }
