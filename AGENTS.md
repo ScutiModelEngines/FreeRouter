@@ -1,0 +1,48 @@
+# FreeRouter
+
+The FreeModels router (moved out of `../ClaudeBridge`) and its free providers as one Docker Compose stack. It serves the Anthropic `/v1/messages` format on port 29659 and has its own web UI. Spec: `../../../.agents/specs/FreeRouter.md`.
+
+## Commands
+- Stack: `docker compose up -d --build`. `run.bat` is a menu: deploy (copies files, starts nothing) and the provider combo tools.
+- Run locally: `uv run python -m freerouter` (port 29659, data in `.data/`, UI from `./web`).
+- Tests: `uv run pytest tests/test_<area>.py`. Set `UV_CACHE_DIR=D:/.uv-cache`.
+- UI (in `frontend/`, pnpm only): `pnpm dev`, `pnpm build` (writes `../web`), `pnpm test`.
+- Server update without a password: `run.bat` option U, or copy the package to `/tmp/freerouter.tgz` and run `sudo -n /opt/freerouter/update`. `tools/server_update.sh` runs as root on an untrusted package: never let it take `docker-compose.yml`, `providers/`, `.env` or `data/`. After changing it, the user installs it again with option S.
+- Never read or print `.env.client`; `tools/chat_check.py` reads it itself.
+- Move from ClaudeBridge, run once by the user: `python tools/move_from_claudebridge.py`.
+
+## Layout
+- `providers/<name>/` - one provider: `compose.yml`, `.env.example`, ignored `data/`. A new one is a folder, an `include` line in `docker-compose.yml` and an entry in `providers.py`.
+- `frontend/` - Vue 3 + TypeScript UI. `tests/` - Python tests.
+
+Modules in `src/freerouter/`:
+- `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
+- `serving.py`, `serving_stream.py` - `/v1` routes, failover and the streamed answer. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over.
+- `gateway.py` - calls to a provider. `registry/` - discovery, tiers, evidence, history, cooldowns, imports.
+- `pins.py` tool-call pins, `pinned.py` pinned named models, `live.py` current route per session.
+- `protocol*.py` Anthropic/chat translation; `streaming.py`, `limits.py`, `errors.py`, `choices.py`, `views.py`.
+- `providers.py`, `sources.py`, `settings_db.py` - provider list, saved connections, encrypted settings.
+- `auth.py`, `web_request.py` - admin session, client keys, request checks.
+- `api/` - `/api/*`; `benchmark.py`, `benchmark_plan.py`, `probe.py` - custom benchmark; `previews.py`.
+- `fcc_admin.py` - `/admin/*` proxy to FreeClaudeCode; `freellmapi_admin.py` - FreeLLMAPI dashboard login.
+
+## Rules
+- No log line holds a key, header, prompt, tool input or answer text. Keep uvicorn's access log off.
+- Never read or print `.env`, `data/`, `.data/` or a provider's `data/` folder.
+- Settings and secrets that change at run time live in `settings.db`, edited in the UI. A missing or wrong `secret.key` never overwrites them.
+- `/v1/*` needs a client key; `/api/*` needs the admin session (changing calls also `X-FreeRouter-UI: 1`); `/health` needs nothing.
+- UI and redirects use relative URLs only (ServiceHub proxies below `/s/<id>/`).
+- Every password or key input is `frontend/src/ui/PasswordField.vue` (show/hide button), never a bare `type="password"`.
+- Keep the `fcc` network private to FreeRouter: port 8081 has no sign-in and is never published.
+- Providers are unmodified upstream installs. No `depends_on` from the router to a provider.
+- The image starts as root only to give `/data` (host `./data`) to uid 1000, then runs as that user.
+- Keep files under about 300 lines.
+
+## Routing notes
+- Public IDs are `freemodels-light|standard|heavy|extreme` and named models (`choices.py`). Do not rename them.
+- State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
+- Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and key: changing one drops them.
+- Pins and live routes are per client key and session.
+- FreeClaudeCode and 9Router model lists carry no price; their routes need verified or opted-in free pricing.
+- OpenLLM counts only `OPENLLM_FREE_MODELS` (`registry/catalog_rows.py`) as free without a price, and a limit cools the whole provider.
+- OpenCode models count as free. Its four tier names are aliases, not routes. It sends the whole answer at once and emulates tool calls.

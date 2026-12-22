@@ -1,0 +1,74 @@
+import { inject, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { transportKey, UnauthorizedError } from '../api/api'
+import { ROUTER_LABELS } from '../lib/freemodels-ui'
+
+export const useApi = () => inject(transportKey)!
+
+/** Empty for a lost session, which the app handles itself. */
+export function errorText(error: unknown): string {
+  if (error instanceof UnauthorizedError) return ''
+  return error instanceof Error ? error.message : 'Something went wrong.'
+}
+
+export const isProviderId = (id: string) => Object.prototype.hasOwnProperty.call(ROUTER_LABELS, id)
+export const providerLabel = (id: string) => isProviderId(id) ? ROUTER_LABELS[id] : id
+
+export const count = (value: number | null | undefined) => value == null ? 'No data' : String(value)
+export const percent = (value: number | null | undefined) => value == null ? 'No data' : Math.round(value * 100) + '%'
+export const millis = (value: number | null | undefined) => value == null ? 'No data' : Math.round(value) + ' ms'
+export const when = (seconds: number | null | undefined, never = 'No data') =>
+  seconds == null ? never : new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export const health = (healthy: boolean | null) =>
+  healthy === null ? { text: 'Not checked', dot: '' } : healthy ? { text: 'Healthy', dot: 'ok' } : { text: 'Down', dot: 'fail' }
+
+/** Loads on mount and, with `every`, again while the tab is visible. One request at a time; a failure keeps the old data. */
+export function usePoll<T>(load: (signal: AbortSignal) => Promise<T>, every = 0) {
+  const data = shallowRef<T>()
+  const error = ref('')
+  let controller: AbortController | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  async function refresh(): Promise<void> {
+    if (controller) return
+    clearTimeout(timer)
+    const mine = controller = new AbortController()
+    try {
+      const value = await load(mine.signal)
+      if (mine.signal.aborted) return
+      data.value = value
+      error.value = ''
+    } catch (caught) {
+      if (!mine.signal.aborted) error.value = errorText(caught)
+    } finally {
+      if (controller === mine) {
+        controller = undefined
+        if (every && !document.hidden) timer = setTimeout(refresh, every)
+      }
+    }
+  }
+  function stop() {
+    clearTimeout(timer)
+    controller?.abort()
+    controller = undefined
+  }
+  /** Drops a request in flight, whose answer may be from before a change. */
+  function restart() {
+    stop()
+    return refresh()
+  }
+  function visibility() {
+    if (document.hidden) clearTimeout(timer)
+    else void refresh()
+  }
+
+  onMounted(() => {
+    if (every) document.addEventListener('visibilitychange', visibility)
+    void refresh()
+  })
+  onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', visibility)
+    stop()
+  })
+  return { data, error, restart }
+}

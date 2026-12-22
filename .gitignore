@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+data/
+.data/
+.analysis/
+__pycache__/
+.venv/
+.pytest_cache/
+node_modules/
+/web/
+.impeccable/

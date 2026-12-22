@@ -1,0 +1,142 @@
+"""One upstream chat call, and what its outcome teaches the registry."""
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Callable
+from importlib.metadata import version
+from typing import Any
+
+import anyio
+import httpx
+
+from .errors import RouterError
+from .limits import cooldown_until, error_code_strings, is_exhaustion, rate_error
+from .registry import Registry, RouteEvidence, RouteKey, connection_fingerprint
+from .registry.model import _base_url
+from .sources import Source
+from .streaming import parse_json, read_limited
+
+TRANSIENT_COOLDOWN = 60.0  # seconds a route rests after a dropped connection
+ATTEMPT_TIMEOUT = 30.0  # seconds a route may take to start its answer while other routes are left
+MIN_ATTEMPT_TIMEOUT = 10.0  # floor of the timeout learned from a route's own first-token time
+TEXT_ONLY_ATTEMPT_TIMEOUT = 120.0  # OpenCode sends the whole answer at once
+_USER_AGENT = f"freerouter/{version('freerouter')}"
+
+
+class Gateway:
+    def __init__(self, registry: Registry, load_sources: Callable[[], list[Source]],
+                 http: httpx.AsyncClient) -> None:
+        self._registry = registry
+        self._load_sources = load_sources  # blocking: always called through asyncio.to_thread
+        self._http = http
+
+    def _find_source(self, name: str) -> Source | None:
+        try:
+            sources = self._load_sources()
+        except Exception:
+            return None
+        return next((source for source in sources if source.name == name), None)
+
+    async def open_chat(self, evidence: RouteEvidence, payload: dict[str, Any],
+                        timeout: float | None = None) -> httpx.Response:
+        route = evidence.key
+        label = route.router
+        source = await asyncio.to_thread(self._find_source, route.router)
+        if source is None:
+            raise RouterError(503, f"The {label} connection is not saved.", final=True)
+        if (connection_fingerprint(source) != evidence.connection_fingerprint
+                or evidence.free_verified_until <= time.time()):
+            self._registry.invalidate_discovery()  # the cached catalog saw an older connection
+            raise RouterError(409, f"The {label} connection no longer has current free-route verification.",
+                              final=True)
+        url = f"{_base_url(source.url)}/v1/chat/completions"
+        headers = {"authorization": f"Bearer {source.key}", "accept": "text/event-stream",
+                   "user-agent": _USER_AGENT}
+        kwargs: dict[str, Any] = {"json": payload, "headers": headers}
+        if timeout is not None:
+            kwargs["timeout"] = httpx.Timeout(timeout)
+        try:
+            request = self._http.build_request("POST", url, **kwargs)
+        except (ValueError, TypeError, RecursionError, httpx.InvalidURL):
+            raise RouterError(400, "The FreeModels request could not be encoded.", final=True) from None
+        try:
+            response = await self._http.send(request, stream=True)
+        except httpx.HTTPError as error:
+            raise RouterError(502, f"The {label} connection did not answer ({type(error).__name__}).") from None
+        if response.status_code == 200:
+            return response
+        try:
+            if response.is_redirect or 300 <= response.status_code < 400:
+                raise RouterError(502, f"The {label} connection redirects. Set the final URL.", final=True)
+            data = parse_json(await read_limited(response))
+            if is_exhaustion(response.status_code, data):
+                raise rate_error(route.router, cooldown_until(response.headers, data, time.time()))
+            if response.status_code in (401, 403):
+                raise RouterError(response.status_code, f"The {label} connection refused the request.", final=True)
+            if 400 <= response.status_code < 500:
+                if "context_length_exceeded" in error_code_strings(data):
+                    too_long = RouterError(400, "prompt is too long: The selected FreeModels route rejected the context.",
+                                           final=True)
+                    # Another route may have a bigger window; only when none has does Claude Code see this and compact.
+                    too_long.route_rejected = True  # type: ignore[attr-defined]
+                    too_long.context_limit = True  # type: ignore[attr-defined]
+                    raise too_long
+                status = response.status_code if response.status_code in (400, 404, 413) else 400
+                rejected = RouterError(status, f"The {label} route rejected the request (HTTP {response.status_code}).",
+                                       final=True)
+                rejected.route_rejected = True  # type: ignore[attr-defined]  # another route may accept it
+                raise rejected
+            raise RouterError(502, f"The {label} connection failed (HTTP {response.status_code}).")
+        finally:
+            with anyio.CancelScope(shield=True):
+                await response.aclose()
+
+    def attempt_limit(self, route: RouteKey) -> float:
+        """Seconds a route may take to start while others wait: three times its usual first-token time."""
+        if route.router == "opencode":
+            return TEXT_ONLY_ATTEMPT_TIMEOUT
+        hint = self._registry.first_token_hint(route)
+        if hint is None:
+            return ATTEMPT_TIMEOUT
+        return min(ATTEMPT_TIMEOUT, max(MIN_ATTEMPT_TIMEOUT, 3 * hint / 1000))
+
+    async def record_failure(self, route: RouteKey, error: RouterError, started: float | None) -> None:
+        """A limit or a dropped connection only rests the route for a while; failing the evidence would keep it out of
+        every tier until a later probe passes. Refused credentials do fail it."""
+        until = getattr(error, "cooldown_until", None)
+        if until is not None:
+            await self._apply_cooldown(route, until)
+        elif error.status == 502 or (getattr(error, "route_rejected", False)
+                                     and not getattr(error, "context_limit", False)):
+            await self._apply_cooldown(route, time.time() + TRANSIENT_COOLDOWN)
+        elif error.status in (401, 403):
+            elapsed = None if started is None else max(0.0, (time.monotonic() - started) * 1000.0)
+            await self.record_chat(route, False, None, elapsed)
+
+    async def _apply_cooldown(self, route: RouteKey, until: float) -> None:
+        try:
+            await self._registry.cooldown(route, until=until)
+        except (OSError, ValueError):
+            pass
+
+    async def record_chat(self, route: RouteKey, passed: bool, first_ms: float | None,
+                          total_ms: float | None) -> None:
+        """Never fails the request it describes."""
+        try:
+            await self._registry.record_chat(route, passed=passed, first_ms=first_ms, total_ms=total_ms)
+        except Exception:
+            pass
+
+    async def note_window(self, route: RouteKey, tokens: int, *, fits: bool) -> None:
+        try:
+            await self._registry.note_window(route, tokens, fits=fits)
+        except (OSError, ValueError):
+            pass
+
+    async def learn_window(self, evidence: RouteEvidence, window: int,
+                           response: httpx.Response) -> httpx.Response:
+        """A prompt of `window` estimated tokens fit this route; 0 teaches nothing."""
+        if window:
+            await self.note_window(evidence.key, window, fits=True)
+        return response

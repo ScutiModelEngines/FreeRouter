@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import { computed, ref, useId, watch } from 'vue'
+import type { FreeModel, RouteCandidate } from '../api/api'
+import { routingDetails } from '../lib/freemodels-ui'
+import AppDialog from '../ui/AppDialog.vue'
+import Icon from '../ui/Icon.vue'
+import { routerLabel, tierLabel } from './constants'
+
+const props = defineProps<{ tiers: FreeModel[]; named: FreeModel[]; strategy: string[]; namedStrategy: string[] }>()
+
+const titleId = useId()
+const shown = ref(false)
+const choice = ref<FreeModel | null>(null)
+const kind = ref<'tier' | 'named'>('tier')
+const body = ref<HTMLDivElement>()
+const strategyDetails = ref<HTMLDetailsElement>()
+
+const strategyLines = computed(() => kind.value === 'tier'
+  ? props.strategy : [...(choice.value?.strategy ?? []), ...props.namedStrategy])
+const details = computed(() => routingDetails((kind.value === 'tier' ? choice.value?.routes : choice.value?.smart_routes) ?? []))
+const groups = computed(() => [
+  { title: 'Active routes', description: 'Tried in priority order. Highest priority first.', routes: details.value.active, cooling: false },
+  ...(details.value.cooling.length
+    ? [{ title: 'Cooling down', description: 'Temporarily skipped by Smart routing.', routes: details.value.cooling, cooling: true }] : []),
+])
+const catalog = computed<RouteCandidate[]>(() => (kind.value === 'named' ? choice.value?.routes ?? [] : []))
+
+watch([() => props.tiers, () => props.named], () => {
+  const list = kind.value === 'tier' ? props.tiers : props.named
+  const updated = list.find((item) => item.id === choice.value?.id)
+  if (updated) choice.value = updated
+})
+
+function latencyText(ms?: number | null): string {
+  if (ms == null) return '—'
+  return ms >= 1000 ? `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)} s` : `${Math.round(ms)} ms`
+}
+
+function coolingText(route: RouteCandidate): string {
+  return `Cooling down${route.cooldown_until ? ` until ${new Date(route.cooldown_until * 1000).toLocaleString()}` : ''}`
+}
+
+function open(next: FreeModel, nextKind: 'tier' | 'named') {
+  choice.value = next
+  kind.value = nextKind
+  if (strategyDetails.value) strategyDetails.value.open = false
+  shown.value = true
+  requestAnimationFrame(() => { if (body.value) body.value.scrollTop = 0 })
+}
+
+defineExpose({ open })
+</script>
+
+<template>
+  <AppDialog v-model:open="shown" class="freemodels-routing-dialog" :labelledby="titleId">
+    <div class="routing-head">
+      <div>
+        <h2 :id="titleId">{{ choice ? tierLabel(choice) : '' }} routing</h2>
+        <p class="routing-description">{{ kind === 'tier' ? 'Smart tier' : 'Named model' }} · Route selection and performance</p>
+      </div>
+      <span class="connections-badge routing-ready small" :data-ready="choice?.available ? '' : undefined">{{ choice?.available ? 'Ready' : 'Unavailable' }}</span>
+    </div>
+    <div ref="body" class="freemodels-routing-body">
+      <div class="routing-metrics">
+        <div class="routing-metric"><span class="routing-label">Active routes</span><strong>{{ details.active.length }}</strong></div>
+        <div class="routing-metric"><span class="routing-label">Verified free</span><strong>{{ details.verified }}</strong></div>
+        <div class="routing-metric"><span class="routing-label">Cooling down</span><strong>{{ details.cooling.length }}</strong></div>
+      </div>
+      <section v-for="group in groups" :key="group.title" class="routing-section">
+        <div><h3>{{ group.title }}</h3><p class="routing-description">{{ group.description }}</p></div>
+        <ol v-if="group.routes.length" class="routing-routes" role="list">
+          <li v-for="(route, index) in group.routes" :key="index" class="routing-route" :class="{ 'routing-cooling': group.cooling }">
+            <span v-if="!group.cooling" class="routing-rank">{{ index + 1 }}</span>
+            <div class="routing-route-name"><span class="routing-label">{{ routerLabel(route.router) }}</span><strong>{{ route.model_id }}</strong></div>
+            <span class="routing-price" :class="{ assumed: route.assumed }">{{ route.assumed ? 'Assumed free' : 'Free verified' }}</span>
+            <div class="routing-value">
+              <span class="routing-label">Recent success</span>
+              <strong>{{ route.recent_success_rate == null ? '—' : Math.round(route.recent_success_rate * 100) + '%' }}</strong>
+            </div>
+            <div class="routing-value"><span class="routing-label">Median latency</span><strong>{{ latencyText(route.median_latency_ms) }}</strong></div>
+            <span v-if="group.cooling" class="routing-cooldown">{{ coolingText(route) }}</span>
+          </li>
+        </ol>
+        <p v-else class="routing-description">No active Smart-qualified routes for this {{ kind === 'tier' ? 'tier' : 'named model' }} right now.</p>
+      </section>
+      <section v-if="kind === 'named'" class="routing-section">
+        <div><h3>Catalog routes</h3><p class="routing-description">Model IDs reported by connected providers.</p></div>
+        <ul v-if="catalog.length" class="routing-catalog" role="list">
+          <li v-for="(route, index) in catalog" :key="index">
+            <div class="routing-route-name"><span class="routing-label">{{ routerLabel(route.router) }}</span><strong>{{ route.model_id }}</strong></div>
+            <span class="routing-label">{{ route.status }}</span>
+          </li>
+        </ul>
+        <p v-else class="routing-description">Not listed in available catalogs.</p>
+      </section>
+      <details v-if="strategyLines.length" ref="strategyDetails" class="routing-strategy">
+        <summary>
+          Routing strategy
+          <span class="row small muted">{{ strategyLines.length }} rule{{ strategyLines.length === 1 ? '' : 's' }} <Icon name="chevron" /></span>
+        </summary>
+        <ul><li v-for="(line, index) in strategyLines" :key="index">{{ line }}</li></ul>
+      </details>
+    </div>
+    <div class="dialog-actions">
+      <p class="routing-description">Smart routing skips cooled or unavailable routes.</p>
+      <button type="button" class="primary" autofocus @click="shown = false">Close</button>
+    </div>
+  </AppDialog>
+</template>

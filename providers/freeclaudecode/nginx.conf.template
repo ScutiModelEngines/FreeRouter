@@ -1,0 +1,57 @@
+# nginx fills ${SERVICE_FRAME_ANCESTORS} from the environment at start (envsubst).
+# Upstream's admin page accepts loopback clients only. nginx runs in the same container, so every request that
+# reaches the page looks local: the page has no sign-in. It is served on 8081 only, which is never published;
+# FreeRouter proxies it behind its own sign-in.
+map $http_upgrade $fcc_connection {
+    default upgrade;
+    ""      close;
+}
+
+server {
+    listen 80;
+    client_max_body_size 64m;
+
+    # No sign-in. Upstream has no health route, so ask its status route (loopback only).
+    location = /health {
+        proxy_pass http://127.0.0.1:8082/admin/api/status;
+        proxy_read_timeout 5s;
+        access_log off;
+    }
+
+    location /admin {
+        default_type text/plain;
+        return 403 "The admin page is in FreeRouter: /dashboard/freeclaudecode\n";
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8082;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;  # streamed completions
+        proxy_read_timeout 3600s;
+    }
+}
+
+server {
+    listen 8081;
+    client_max_body_size 64m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8082;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1:8082;
+        # Saving settings is refused as "local-only" when the request names another origin.
+        proxy_set_header Origin http://127.0.0.1:8082;
+        proxy_set_header Referer http://127.0.0.1:8082/admin;
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Real-IP "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $fcc_connection;
+        proxy_buffering off;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' ${SERVICE_FRAME_ANCESTORS}" always;
+    }
+}

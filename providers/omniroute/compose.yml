@@ -1,0 +1,26 @@
+services:
+  omniroute:
+    image: diegosouzapw/omniroute:${SERVICE_VERSION:-latest}
+    container_name: omniroute
+    restart: unless-stopped
+    stop_grace_period: 40s
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./data:/app/data
+
+  # Only published port. Adds /health and lets FreeRouter and ServiceHub frame the dashboard.
+  omniroute_proxy:
+    image: nginx:1.27-alpine
+    container_name: omniroute_proxy
+    restart: unless-stopped
+    depends_on:
+      omniroute:
+        condition: service_started
+        restart: true  # nginx keeps the old address of a recreated upstream
+    environment:
+      SERVICE_FRAME_ANCESTORS: ${SERVICE_FRAME_ANCESTORS:-http://scutiserver1.local:29659 http://scutiserver1.local:29880}
+    ports:
+      - "${SERVICE_BIND:-0.0.0.0}:29651:80"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro

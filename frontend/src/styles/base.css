@@ -1,0 +1,125 @@
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+[data-fade-top] { mask-image: linear-gradient(to bottom, transparent, #000 18px); }
+[data-fade-bottom] { mask-image: linear-gradient(to top, transparent, #000 18px); }
+[data-fade-top][data-fade-bottom] { mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+body { margin: 0; color: var(--text); background: var(--bg); overflow: hidden; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 15px; }
+h3 { font-size: 14px; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--text); }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select, summary { cursor: pointer; }
+
+/* Every focusable control starts rounded, so its focus ring is rounded too. */
+button, select, input, textarea, summary, a, [tabindex], [role=button], [role=tab], [role=menuitem], [role=option] { border-radius: var(--radius); }
+button { background: transparent; border: 1px solid transparent; padding: 6px 10px; transition: background-color .12s, border-color .12s, color .12s, transform 80ms; }
+button:hover:not(:disabled), summary:hover { background: var(--hover); }
+button:active:not(:disabled) { background: var(--pressed-bg); }
+button:not(.icon-button):active:not(:disabled) { transform: scale(.97); }
+button:disabled, textarea:disabled { cursor: default; color: var(--muted); }
+:is(button, input, select, textarea):disabled:not([aria-busy=true]), [aria-disabled=true]:not([data-pressing]) { opacity: .5; cursor: not-allowed; }
+.menu button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select, input:not([type=checkbox]) { background: var(--surface); border: 1px solid var(--edge); padding: 6px 9px; }
+input::-ms-reveal, input::-ms-clear { display: none; }
+
+.icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button { width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
+.icon-button[aria-expanded=true], .icon-button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+.icon-button:disabled { background: transparent; }
+.modal-close { color: var(--error); }
+.modal-close:hover:not(:disabled) { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+.icon-button.error:hover:not(:disabled) { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+
+.primary { color: var(--accent-ink); background: var(--accent); border-color: transparent; font-weight: 650; }
+.primary:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent-hover); }
+.primary:active:not(:disabled) { background: var(--accent-active); }
+.primary:disabled { color: var(--muted); background: var(--disabled-bg); }
+.secondary { border-color: var(--edge); background: var(--surface); }
+.secondary:hover:not(:disabled) { border-color: var(--muted); background: var(--hover); }
+.secondary:active:not(:disabled) { background: var(--pressed-bg); }
+.secondary:disabled { border-color: var(--line); background: transparent; color: var(--muted); }
+.secondary.error { color: var(--error); border-color: color-mix(in srgb, var(--error) 55%, var(--edge)); }
+.secondary.error:hover:not(:disabled) { color: var(--error); border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+.primary:not(.icon-button), .secondary:not(.icon-button), button.error:not(.icon-button) { padding: 8px 14px; min-height: 36px; }
+/* A labelled primary button is a pill; every other button keeps --radius. */
+.primary:not(.icon-button) { border-radius: 999px; }
+/* The dropdown's hover line on every outlined, error and icon button: the left edge turns into a curved accent line (red on error buttons). Padding gives the 1px back, so nothing shifts. */
+:is(.secondary, .icon-button, button.error):not(.primary):hover:not(:disabled) { border-left: 2px solid var(--accent); }
+:is(.secondary, button.error):not(.primary, .icon-button):hover:not(:disabled) { padding-left: 13px; }
+:is(.error, .modal-close):is(.secondary, .icon-button, button):hover:not(:disabled) { border-left-color: var(--error); }
+button.error:not(.icon-button):not(.secondary) { border-color: color-mix(in srgb, var(--error) 55%, var(--edge)); }
+button.error:not(.icon-button):not(.secondary):hover:not(:disabled) { color: var(--error); border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+.icon-button.primary { color: var(--accent-ink); background: var(--accent); }
+.icon-button.primary:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent-hover); }
+.icon-button.primary:active:not(:disabled) { background: var(--accent-active); }
+.icon-button.primary:disabled { color: var(--muted); background: var(--disabled-bg); }
+
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono, code, pre { font-family: ui-monospace, Consolas, "Liberation Mono", monospace; }
+.number { font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.spread { justify-content: space-between; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.icon-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.positive { color: var(--positive); }
+.error { color: var(--error); }
+.dot { width: 8px; height: 8px; display: inline-block; flex: none; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--positive); }
+.dot.running { background: var(--accent); }
+.dot.fail { background: var(--error); }
+pre { padding: 8px 10px; background: var(--bg); border-radius: var(--radius); margin: 0; overflow: auto; font-size: 12px; }
+:is(p, li) code:not(pre code) { background: var(--code-bg); border-radius: var(--radius); padding: 2px 7px; font-size: .9em; }
+
+/* Scrollbars: keep the gutter, thumb only, no arrow buttons. */
+:is(pre, textarea, .menu-body, .connections-list, .freemodels-routing-dialog, .freemodels-route-list, .freemodels-excluded-list, .freemodels-routing-body, .shell-view) { scrollbar-gutter: stable; }
+::-webkit-scrollbar { width: var(--sb); height: var(--sb); }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); background-clip: padding-box; border: 2px solid transparent; border-radius: var(--radius); }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted) 70%, transparent); background-clip: padding-box; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) transparent; } }
+
+.spinner { width: 13px; height: 13px; border: 2px solid color-mix(in srgb, var(--muted) 40%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: spin .85s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Press feedback (usePress.ts): the button keeps its size, ignores clicks, shows loading or the result. */
+[data-pressing] { pointer-events: none; }
+.icon-button[data-done] { color: var(--accent); }
+.icon-button[data-failed] { color: var(--error); }
+.icon-button[data-loading] .icon { visibility: hidden; }
+.icon-button[data-loading] > * { grid-area: 1 / 1; place-self: center; }
+.press-spinner { margin: 0; }
+button[data-pressing]:not(.icon-button) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+button[data-done]:not(.icon-button, .primary) { color: var(--accent); }
+button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
+[data-dots]::after { content: ""; animation: dots 1.2s steps(1) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+[data-pressed] { animation: press-pop 180ms ease-out; }
+@keyframes press-pop { 50% { transform: scale(.9); } }
+.icon-button:is([data-done], [data-failed]) .icon { animation: copy-pop 360ms cubic-bezier(.2, .8, .3, 1.4); }
+@keyframes copy-pop { 0% { transform: scale(.5) rotate(-12deg); opacity: .4; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+.copy-corner { position: absolute; top: 4px; right: 4px; }
+.copy-tip { max-width: min(320px, 90vw); position: fixed; inset: auto; margin: 0; padding: 4px 9px; font-size: 12px; font-weight: 600; color: var(--accent); pointer-events: none; overflow: visible; }
+.copy-tip:popover-open { animation: menu-in 120ms ease-out backwards; }
+.copy-tip:popover-open:not([data-placed]) { visibility: hidden; }
+
+/* Sliding two-way mode switch (from the chat start panel). */
+.mode-switch { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.mode-switch::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 50%; border-bottom: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); pointer-events: none; transform: translateX(var(--tab-offset, 0%)); transition: transform 180ms ease; }
+.mode-switch:has(> button:last-child[aria-pressed=true]) { --tab-offset: 100%; }
+.mode-switch button, .mode-switch button:is(:hover, :active):not(:disabled) { position: relative; min-height: 36px; padding: 6px 8px; border-radius: var(--radius); border-color: transparent; background: transparent; color: var(--muted); }
+.mode-switch button[aria-pressed=true], .mode-switch button[aria-pressed=true]:is(:hover, :active):not(:disabled) { color: var(--text); font-weight: 700; }
+@media (hover: hover) {
+  .mode-switch:has(> button:first-child:hover) { --tab-offset: 0%; }
+  .mode-switch:has(> button:last-child:hover) { --tab-offset: 100%; }
+  .mode-switch button:hover:not(:disabled) { color: var(--text); }
+}
+
+/* Every other text button gets the same curved left line on hover (margin-left: -1px keeps its box and text where they were). */
+:is(dialog, .connections-card) button:not(.primary, .icon-button, .secondary, .error, .dropdown-button, .menu button, .mode-switch button, .connections-item, .connections-toggle, .connections-update):hover:not(:disabled) { border-left: 2px solid var(--accent); margin-left: -1px; }

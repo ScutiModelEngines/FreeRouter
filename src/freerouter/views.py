@@ -1,0 +1,137 @@
+"""What the admin UI and /v1/models show of the registry: tiers, named models and their routes."""
+from __future__ import annotations
+
+import asyncio
+import math
+
+from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label, choice_of_public, matches,
+                      order_by_strategy, order_models, public_id, row_choice, strategy_of)
+from .pinned import PinnedModels
+from .registry import TIERS, Registry, public_model_id
+from .sources import SourceStore
+
+SMART_ROUTING_STRATEGY = [
+    "Only qualified routes assigned to this tier are used; no paid fallback or different model.",
+    "Verified-free routes rank ahead of assumed-free routes; assumed routes require the Smart opt-in.",
+    STRATEGY_TEXT["balanced"],
+    "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
+    "A limit or connection failure before the answer starts moves the request to the next route; when this tier "
+    "has none left, the tiers above it follow.",
+    "A route with a known first-token time gets three times that (10 to 30 s) to start before the next one is tried.",
+]
+SMART_NAMED_STRATEGY = [
+    "Only exact routes for this named model are used across OmniRoute and FreeLLMAPI; no different release or tier is substituted.",
+    "Verified-free routes rank ahead of assumed-free routes; assumed routes require the Smart opt-in.",
+    "Within each pricing group, routes follow this model's own strategy (first line).",
+    "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
+    "A limit or connection failure before the answer starts moves the request to the next route.",
+    "A route with a known first-token time gets three times that (10 to 30 s) to start before the next one is tried.",
+]
+_SMART_FIELDS = ("router", "model_id", "upstream_id", "pricing", "assumed", "recent_success_rate",
+                 "median_latency_ms", "first_token_ms", "last_used_at", "last_success_at", "cooled",
+                 "cooldown_until")
+
+
+def tiers_from_rows(rows: list[dict]) -> list[dict]:
+    return [{"id": public_model_id(tier), "label": LABELS[tier],
+             "available": any(row.get("smart_eligible") and row.get("tier") == tier for row in rows)}
+            for tier in TIERS]
+
+
+def models_from_rows(rows: list[dict], pinned: list[str] | None = None) -> list[dict]:
+    """Tiers, then every named model found in the catalog or pinned; ordered for the picker."""
+    pinned = set(DEFAULT_PINNED if pinned is None else pinned)
+    found: dict[str, dict] = {}
+    for row in rows:
+        choice = row_choice(row["model_id"], row.get("catalog_name"))
+        if choice is None or choice in TIERS:
+            continue
+        item = found.setdefault(choice, {"available": False, "tier": None})
+        if row["smart_eligible"] and matches(choice, row["router"], row["model_id"], row["tier"],
+                                             allow_flat=row.get("imported", False),
+                                             catalog_name=row.get("catalog_name")):
+            item["available"] = True
+        if TIER_RANK.get(row.get("tier"), 4) < TIER_RANK.get(item["tier"], 4):
+            item["tier"] = row.get("tier")
+    for choice in pinned:
+        found.setdefault(choice, {"available": False, "tier": None})
+    models = [{"id": public_id(tier), "label": LABELS[tier], "tier": tier, "pinned": False, "group": 0,
+               "available": any(row.get("smart_eligible") and row.get("tier") == tier for row in rows)}
+              for tier in TIERS]
+    models += [{"id": public_id(choice), "label": choice_label(choice), "tier": item["tier"],
+                "pinned": choice in pinned, "group": 1 if choice in pinned else 2,
+                "available": item["available"]} for choice, item in found.items()]
+    return order_models(models)
+
+
+async def choices(registry: Registry, pinned: PinnedModels) -> dict:
+    rows = await registry.list_candidates(cached=True)
+    return {"models": models_from_rows(rows, await pinned.get()), "tiers": tiers_from_rows(rows)}
+
+
+def _stats(route: dict) -> tuple:
+    latency = route["first_token_ms"] if route["first_token_ms"] is not None else route["median_latency_ms"]
+    return (route["recent_success_rate"], latency if latency is not None else math.inf,
+            route["last_used_at"], route["last_success_at"])
+
+
+def _sorted_routes(routes: list[dict], choice: str) -> list[dict]:
+    """The same order the router uses: the choice's strategy, verified ahead of assumed, cooled last."""
+    routes = sorted(routes, key=lambda route: (route["router"], route["model_id"], route["upstream_id"] or ""))
+    return sorted(order_by_strategy(strategy_of(choice), routes, _stats),
+                  key=lambda route: (route["cooled"], route["assumed"]))
+
+
+async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
+                include_unavailable: bool) -> dict:
+    """The whole models page, apart from the saved dashboard login."""
+    rows = await registry.list_candidates(include_unavailable=include_unavailable)
+    models = models_from_rows(rows, await pinned.get())
+    named = {choice_of_public(model["id"]): {**model, "routes": [], "smart_routes": []}
+             for model in models if choice_of_public(model["id"]) not in TIERS}
+    tier_routes: dict[str, list[dict]] = {tier: [] for tier in TIERS}
+    for row in rows:
+        if row["qualified"]:
+            smart_route = {name: row[name] for name in _SMART_FIELDS}
+            if row["tier"] in tier_routes:
+                tier_routes[row["tier"]].append(smart_route)
+            for choice in named:
+                if matches(choice, row["router"], row["model_id"], row["tier"],
+                           allow_flat=row.get("imported", False), catalog_name=row.get("catalog_name")):
+                    named[choice]["smart_routes"].append({**smart_route})
+        model_id, router = row["model_id"], row["router"]
+        choice = row_choice(model_id, row.get("catalog_name"))
+        if choice is None or choice not in named:
+            continue
+        exact = matches(choice, router, model_id, row["tier"], allow_flat=row.get("imported", False),
+                        catalog_name=row.get("catalog_name"))
+        if exact and row["smart_eligible"]:
+            status = "Ready"
+        elif not row["available"]:
+            status = "Route unavailable"
+        elif not exact or (not row["exact"] and not row["imported"]):
+            status = "Exact model not verified"
+        elif row["cooled"]:
+            status = "In cooldown"
+        else:
+            status = "Not qualified for Smart"
+        named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status})
+    tiers = tiers_from_rows(rows)
+    for tier in tiers:
+        choice = choice_of_public(tier["id"])
+        tier["routes"] = _sorted_routes(tier_routes[choice], choice)
+    for choice, model in named.items():
+        model["smart_routes"] = _sorted_routes(model["smart_routes"], choice)
+        model["strategy"] = [STRATEGY_TEXT[strategy_of(choice)]]
+    counts = {source.name: [0, 0] for source in await asyncio.to_thread(sources.load)}
+    for row in rows:
+        count = counts.setdefault(row["router"], [0, 0])
+        count[0 if row["available"] else 1] += 1
+    return {"tiers": tiers, "models": models,
+            "sources": [{"router": name, "available": count[0], "disabled": count[1]}
+                        for name, count in sorted(counts.items())],
+            "named_models": [named[choice_of_public(model["id"])] for model in models
+                             if choice_of_public(model["id"]) in named],
+            "strategy": SMART_ROUTING_STRATEGY, "named_strategy": SMART_NAMED_STRATEGY,
+            "expired_assignments": sum(bool(row["assignment_expired"]) for row in rows),
+            "candidates": rows}

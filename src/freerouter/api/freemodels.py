@@ -1,0 +1,147 @@
+"""/api/freemodels/*: routing state, evidence and pinned models."""
+from __future__ import annotations
+
+import asyncio
+import math
+import re
+import sqlite3
+import time
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from .. import freellmapi_admin, views
+from ..auth import Auth
+from ..choices import choice_of_public
+from ..errors import RouterError
+from ..pinned import PinnedModels
+from ..providers import PROVIDER_IDS
+from ..registry import TIERS, Registry, RouteEvidence, RouteKey
+from ..settings_db import SecretKeyError
+from ..sources import SourceStore
+from ..web_request import body_fields, require_ui
+
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_NO_STORE = {"cache-control": "no-store"}
+
+
+def _valid_token(value: object) -> bool:
+    return isinstance(value, str) and bool(value) and not _CONTROL.search(value) and len(value) <= 1024
+
+
+def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: SourceStore) -> list[Route]:
+    async def get_choices(request: Request) -> Response:
+        await auth.require_admin(request)
+        return JSONResponse(await views.choices(registry, pinned), headers=_NO_STORE)
+
+    async def get_state(request: Request) -> Response:
+        await auth.require_admin(request)
+        data = await views.state(registry, pinned, sources,
+                                 request.query_params.get("unavailable") == "1")
+        data["admin_login"] = await asyncio.to_thread(sources.login) is not None
+        return JSONResponse(data, headers=_NO_STORE)
+
+    async def get_admin(request: Request) -> Response:
+        await auth.require_admin(request)
+        return JSONResponse({"admin_login": await asyncio.to_thread(sources.login) is not None}, headers=_NO_STORE)
+
+    async def put_admin(request: Request) -> Response:
+        await auth.require_admin(request)
+        require_ui(request)
+        body = await body_fields(request, {"email", "password"}, {"email", "password"})
+        email, password = body["email"], body["password"]
+        if not all(isinstance(value, str) and value.strip() for value in (email, password)):
+            raise RouterError(400, "Enter the email and password of the FreeLLMAPI dashboard.")
+        try:
+            await asyncio.to_thread(sources.save_login, email, password)
+        except (OSError, sqlite3.Error, SecretKeyError):
+            raise RouterError(500, "The login could not be saved.") from None
+        except ValueError:  # text that cannot be encoded, such as a lone surrogate
+            raise RouterError(400, "Enter the email and password of the FreeLLMAPI dashboard.") from None
+        return JSONResponse({"admin_login": True}, headers=_NO_STORE)
+
+    async def enable_route(request: Request) -> Response:
+        await auth.require_admin(request)
+        require_ui(request)
+        body = await body_fields(request, {"router", "model_id"}, {"router", "model_id"})
+        if body["router"] != "freellmapi" or not _valid_token(body["model_id"]):
+            raise RouterError(400, "Only FreeLLMAPI routes can be enabled here.")
+        saved = await asyncio.to_thread(sources.load)
+        source = next((item for item in saved if item.name == "freellmapi"), None)
+        if source is None:
+            raise RouterError(409, "FreeLLMAPI is not set up.")
+        result = await freellmapi_admin.enable_model(source.url, body["model_id"], sources,
+                                                     transport=registry._transport)
+        registry.invalidate_discovery()
+        return JSONResponse({"result": result}, headers=_NO_STORE)
+
+    async def put_pinned(request: Request) -> Response:
+        await auth.require_admin(request)
+        require_ui(request)
+        body = await body_fields(request, {"id", "pinned"}, {"id", "pinned"})
+        choice = choice_of_public(body["id"])
+        if choice is None or choice in TIERS or not isinstance(body["pinned"], bool):
+            raise RouterError(400, "Choose a named FreeModels model and true or false.")
+        await pinned.set(choice, body["pinned"])
+        return JSONResponse(await views.choices(registry, pinned), headers=_NO_STORE)
+
+    async def put_evidence(request: Request) -> Response:
+        await auth.require_admin(request)
+        require_ui(request)
+        fields = {"router", "model_id", "upstream_id", "tier", "free_verified_until"}
+        body = await body_fields(request, fields, fields)
+        router = body["router"]
+        model_id = body["model_id"]
+        upstream_id = body["upstream_id"]
+        tier = body["tier"]
+        until = body["free_verified_until"]
+        if not isinstance(router, str) or router not in PROVIDER_IDS:
+            raise RouterError(400, "Unknown router.")
+        if not _valid_token(model_id) or not _valid_token(upstream_id):
+            raise RouterError(400, "Invalid route identity.")
+        if not isinstance(tier, str) or tier not in TIERS:
+            raise RouterError(400, "Unknown FreeModels tier.")
+        if type(until) not in (int, float) or (isinstance(until, float) and not math.isfinite(until)):
+            raise RouterError(400, "free_verified_until must be a Unix timestamp.")
+        now = time.time()
+        if until <= now:
+            raise RouterError(400, "free_verified_until must be in the future.")
+        if until > now + 7 * 24 * 3600:
+            raise RouterError(400, "free_verified_until must be within seven days.")
+        discovery = await registry.discover()
+        route = discovery.routes.get((router, model_id))
+        if route is None:
+            raise RouterError(400, "The route was not found in discovery or its metadata is ambiguous.")
+        if route.upstream_id is None:
+            raise RouterError(400, "The route's upstream connection is ambiguous.")
+        if route.upstream_id != upstream_id:
+            raise RouterError(400, "The upstream connection contradicts the discovered route.")
+        if not route.available:
+            raise RouterError(400, "The route is unavailable.")
+        if route.free_state == "no":
+            raise RouterError(400, "The catalog marks the route as paid.")
+        if route.tier is not None and route.tier != tier:
+            raise RouterError(400, "The tier contradicts the discovered route metadata.")
+        fingerprint = discovery.fingerprints.get(router)
+        if not fingerprint:
+            raise RouterError(400, f"No saved {router} connection was found.")
+        await registry.put_evidence(RouteEvidence(
+            key=RouteKey(router, model_id, upstream_id), tier=tier,
+            connection_fingerprint=fingerprint, free_verified_until=until))
+        registry.invalidate_discovery()
+        for row in await registry.list_candidates():
+            if (row["router"] == router and row["model_id"] == model_id
+                    and row["upstream_id"] == upstream_id):
+                return JSONResponse(row)
+        raise RouterError(409, "The route changed before the evidence could be saved.")
+
+    return [
+        Route("/api/freemodels", get_state),
+        Route("/api/freemodels/choices", get_choices),
+        Route("/api/freemodels/admin", get_admin),
+        Route("/api/freemodels/admin", put_admin, methods=["PUT"]),
+        Route("/api/freemodels/enable", enable_route, methods=["POST"]),
+        Route("/api/freemodels/pinned", put_pinned, methods=["PUT"]),
+        Route("/api/freemodels/evidence", put_evidence, methods=["PUT"]),
+    ]

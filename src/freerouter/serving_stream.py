@@ -1,0 +1,226 @@
+"""One accepted turn: find a route that answers, then translate its stream or collect its message."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import secrets
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import aclosing
+from dataclasses import dataclass
+
+import anyio
+import httpx
+from starlette.responses import JSONResponse, Response
+
+from .answer_start import started_answer
+from .errors import RouterError
+from .gateway import Gateway
+from .limits import cooldown_until, is_exhaustion, rate_error
+from .live import LiveRoutes
+from .pins import PinStore
+from .protocol import ChatStream
+from .registry import Registry, RouteEvidence, RouteKey
+from .streaming import Opening, error_frame, event_frame, ping_frame, with_idle_ticks
+
+PIN_TTL = 24 * 3600.0
+MIN_SPEED_SPAN_MS = 500  # shorter streams (whole-part routes such as OpenCode) give no honest rate
+
+log = logging.getLogger("uvicorn.error")
+
+
+def _elapsed_ms(started: float) -> float:
+    return max(0.0, (time.monotonic() - started) * 1000.0)
+
+
+def tokens_per_second(message: dict, first_ms: float | None, total_ms: float) -> float | None:
+    """Output tokens over the time from first to last chunk; None without usage or a long enough stream."""
+    tokens = (message.get("usage") or {}).get("output_tokens") or 0
+    if first_ms is None or tokens <= 0 or total_ms - first_ms < MIN_SPEED_SPAN_MS:
+        return None
+    return round(tokens * 1000 / (total_ms - first_ms), 1)
+
+
+def log_failure(error: RouterError) -> None:
+    log.warning("%s %s", error.status, " ".join(error.message.split())[:300])
+
+
+def _log_success(message: dict) -> None:
+    usage = message.get("usage") or {}
+    log.info("%s in %s out %s", message.get("model"),
+             usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0),
+             usage.get("output_tokens", 0))
+
+
+@dataclass
+class Turn:
+    """One request's routing state; `evidence` is the route being tried, then the one that answers."""
+
+    public_model: str
+    scope: str
+    candidates: list[RouteEvidence]
+    build: Callable[[RouteEvidence], dict]  # the upstream payload for a route
+    first_payload: dict  # already built for candidates[0]
+    tiers: tuple[str, ...]  # asked again which routes are still live after a failure
+    window: int  # estimated prompt tokens
+    started: float
+
+    def __post_init__(self) -> None:
+        self.evidence = self.candidates[0]
+        self.chunks: AsyncIterator[dict]  # the answer of `evidence`, set by Relay.open_message
+        self.pending: list[tuple[str, str]] = []  # (public, upstream) tool ids not yet saved
+
+    def translator(self) -> ChatStream:
+        def new_tool_id(upstream_id: str) -> str:
+            public_id = "toolu_fm_" + secrets.token_hex(12)
+            self.pending.append((public_id, upstream_id))
+            return public_id
+
+        return ChatStream(self.public_model, new_tool_id=new_tool_id)
+
+
+class Relay:
+    def __init__(self, registry: Registry, gateway: Gateway, pins: PinStore, live: LiveRoutes,
+                 ping_interval: float) -> None:
+        self._registry = registry
+        self._gateway = gateway
+        self._pins = pins
+        self._live = live
+        self.ping_interval = ping_interval
+
+    async def open_message(self, turn: Turn) -> httpx.Response:
+        """Open the first route that answers; a limit or connection failure moves on to the next live route."""
+        remaining = list(turn.candidates)
+        first = True
+        while remaining:
+            evidence = remaining.pop(0)
+            turn.evidence = evidence
+            self._registry.note_pick(evidence.key)
+            self._live.note(turn.scope, evidence.key)
+            try:
+                payload = turn.first_payload if first else turn.build(evidence)
+                work = self._gateway.open_chat(evidence, payload)
+                if not remaining:  # the last route gets all the time it needs
+                    response = await work
+                else:
+                    limit = self._gateway.attempt_limit(evidence.key)
+                    try:
+                        response = await asyncio.wait_for(work, limit)
+                    except asyncio.TimeoutError:
+                        raise RouterError(
+                            502, f"The {evidence.key.router} route did not answer in {int(limit)} s.") from None
+                turn.chunks = await started_answer(evidence.key.router, response)
+                return await self._gateway.learn_window(evidence, turn.window, response)
+            except RouterError as error:
+                await self._gateway.record_failure(evidence.key, error, turn.started)
+                if getattr(error, "context_limit", False) and turn.window:
+                    await self._gateway.note_window(evidence.key, turn.window, fits=False)
+                if (not remaining or not turn.tiers
+                        or (error.status in (400, 404, 413) and not getattr(error, "route_rejected", False))):
+                    raise
+                # The failure may have cooled routes that share its upstream: drop them.
+                live = {item.key for tier in turn.tiers for item in await self._registry.eligible(tier)}
+                remaining = [item for item in remaining if item.key in live]
+                if not remaining:
+                    raise
+                log_failure(error)
+                first = False
+        raise RouterError(503, "No FreeModels route answered.")
+
+    async def frames(self, turn: Turn, translator: ChatStream, opening: Opening) -> AsyncIterator[bytes]:
+        message = {**translator.message, "content": []}
+        translator._started = True  # ChatStream has no public start; avoids a duplicate message_start
+        yield event_frame({"type": "message_start", "message": message})
+        while not await opening.wait(self.ping_interval):
+            yield ping_frame()
+        try:
+            upstream = opening.response()
+        except RouterError as error:
+            log_failure(error)
+            yield error_frame(error)
+            return
+        evidence = turn.evidence
+        route = evidence.key
+        first_ms: float | None = None
+        try:
+            async with (aclosing(upstream), aclosing(turn.chunks) as chunks,
+                        aclosing(with_idle_ticks(chunks, self.ping_interval)) as events):
+                async for chunk in events:
+                    if chunk is None:
+                        yield ping_frame()
+                        continue
+                    if first_ms is None:
+                        first_ms = _elapsed_ms(turn.started)
+                    try:
+                        out = translator.feed(chunk)
+                    except RouterError as error:
+                        raise self._stream_error(route, error, chunk, upstream.headers) from None
+                    if turn.pending:
+                        await self._save_pins(turn, evidence)
+                    for event in out:
+                        yield event_frame(event)
+            for event in translator.finish():
+                yield event_frame(event)
+        except (RouterError, httpx.HTTPError) as error:
+            failure = await self._record_broken(route, error, first_ms, turn.started)
+            log_failure(failure)
+            yield error_frame(failure)
+            return
+        await self._record_answer(turn, route, translator.message, first_ms)
+
+    async def collect(self, turn: Turn) -> Response:
+        translator = turn.translator()
+        response = await self.open_message(turn)
+        evidence = turn.evidence
+        route = evidence.key
+        first_ms: float | None = None
+        try:
+            try:
+                async with aclosing(turn.chunks) as events:
+                    async for chunk in events:
+                        if first_ms is None:
+                            first_ms = _elapsed_ms(turn.started)
+                        try:
+                            translator.feed(chunk)
+                        except RouterError as error:
+                            raise self._stream_error(route, error, chunk, response.headers) from None
+                translator.finish()
+                result = translator.result()
+            finally:
+                with anyio.CancelScope(shield=True):
+                    await response.aclose()
+        except (RouterError, httpx.HTTPError) as error:
+            raise await self._record_broken(route, error, first_ms, turn.started) from None
+        await self._save_pins(turn, evidence)
+        await self._record_answer(turn, route, result, first_ms)
+        return JSONResponse(result)
+
+    async def _save_pins(self, turn: Turn, evidence: RouteEvidence) -> None:
+        try:
+            await self._pins.put(turn.scope, evidence, turn.pending, time.time() + PIN_TTL)
+        except Exception:
+            raise RouterError(503, "The tool call binding could not be saved.", final=True) from None
+        turn.pending.clear()
+
+    @staticmethod
+    def _stream_error(route: RouteKey, error: RouterError, chunk: dict, headers: httpx.Headers) -> RouterError:
+        if is_exhaustion(error.status, chunk):
+            return rate_error(route.router, cooldown_until(headers, chunk, time.time()))
+        return error
+
+    async def _record_broken(self, route: RouteKey, error: Exception, first_ms: float | None,
+                             started: float) -> RouterError:
+        """An answer that broke off: a limit rests the route, anything else counts against it."""
+        failure = error if isinstance(error, RouterError) else RouterError(
+            502, f"The {route.router} stream ended early.")
+        if getattr(failure, "cooldown_until", None) is not None:
+            await self._gateway.record_failure(route, failure, None)
+        else:
+            await self._gateway.record_chat(route, False, first_ms, _elapsed_ms(started))
+        return failure
+
+    async def _record_answer(self, turn: Turn, route: RouteKey, message: dict, first_ms: float | None) -> None:
+        total_ms = _elapsed_ms(turn.started)
+        await self._gateway.record_chat(route, True, first_ms, total_ms)
+        self._live.note(turn.scope, route, answered=True, speed=tokens_per_second(message, first_ms, total_ms))
+        _log_success(message)

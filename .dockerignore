@@ -1,0 +1,14 @@
+**/.env
+**/.env.*
+**/data
+**/.data
+**/.analysis
+**/__pycache__
+**/node_modules
+**/.impeccable
+.git
+.venv
+.pytest_cache
+providers
+web
+tests

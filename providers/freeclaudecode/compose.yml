@@ -1,0 +1,28 @@
+services:
+  fcc:
+    build:
+      context: .
+      args:
+        FCC_VERSION: ${FCC_VERSION:-}
+    container_name: freeclaudecode
+    restart: unless-stopped
+    stop_grace_period: 20s
+    # nginx and the app run in this one container (start.sh). A separate nginx that joins its network does not
+    # come back after a server restart: Docker starts it first, it fails, and Docker never tries again.
+    # Port 80 (published): /health and the API. Port 8081 (stack only): the admin page, for FreeRouter.
+    ports:
+      - "${SERVICE_BIND:-0.0.0.0}:29657:80"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./data:/data
+    networks:
+      - fcc  # own network, so no other provider reaches the open admin port 8081
+    environment:
+      SERVICE_FRAME_ANCESTORS: ${SERVICE_FRAME_ANCESTORS:-http://scutiserver1.local:29659 http://scutiserver1.local:29880}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://127.0.0.1/health"]
+      interval: 30s
+      timeout: 6s
+
+networks:
+  fcc:

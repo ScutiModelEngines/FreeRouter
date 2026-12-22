@@ -1,0 +1,200 @@
+"""The /api routes: sign-in, client keys, connections, overview and the FreeModels admin API."""
+import httpx
+import pytest
+from seed import give_tier
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse
+
+from freerouter.api import account, connections, freemodels, overview
+from freerouter.auth import Auth
+from freerouter.errors import RouterError
+from freerouter.pinned import PinnedModels
+from freerouter.providers import PROVIDER_IDS
+from freerouter.registry import Registry
+from freerouter.settings_db import SettingsDb
+from freerouter.sources import SourceStore
+
+PASSWORD = "correct horse battery"
+GEMINI = "provider/google/gemini-4-neon:free"
+UI = {"X-FreeRouter-UI": "1"}
+
+
+class Site:
+    """The API over fake providers. Only OmniRoute and FreeLLMAPI answer."""
+
+    def __init__(self, folder):
+        self.calls = []
+        self.auth = Auth(folder)
+        self.sources = SourceStore(SettingsDb(folder))
+        transport = httpx.MockTransport(self.upstream)
+        registry = self.registry = Registry(folder, self.sources.load, transport)
+        self.http = httpx.AsyncClient(transport=transport)
+        app = Starlette(routes=[
+            *account.routes(self.auth), *connections.routes(self.auth, self.sources, registry, self.http),
+            *overview.routes(self.auth, registry, self.sources, self.http),
+            *freemodels.routes(self.auth, registry, PinnedModels(folder), self.sources),
+        ], exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box:29659", headers=UI)
+        self.app = app
+
+    def upstream(self, request):
+        self.calls.append(request)
+        host, path = request.url.host, request.url.path
+        if path == "/health":
+            if host == "ninerouter_proxy":
+                raise httpx.ConnectError("down")
+            return httpx.Response(200)
+        if host == "freellmapi":
+            return self.freellmapi(request, path)
+        if host == "omniroute" and path == "/v1/models":
+            if request.headers["authorization"] != "Bearer mock-key":
+                return httpx.Response(401, text="mock-wrong")
+            return httpx.Response(200, json={"data": [
+                {"id": GEMINI, "owned_by": "provider", "free": True, "tier": "light"}]})
+        if path == "/api/combos":
+            return httpx.Response(200, json={"combos": [], "total": 0})
+        return httpx.Response(404)
+
+    @staticmethod
+    def freellmapi(request, path):
+        if path == "/api/auth/login":
+            return httpx.Response(200, json={"token": "t"})
+        if path == "/api/models":
+            return httpx.Response(200, json=[{"id": 7, "modelId": "m1", "enabled": False}])
+        if path == "/api/models/7" and request.method == "PATCH":
+            return httpx.Response(200, json={})
+        return httpx.Response(200, json={"data": []})
+
+    async def sign_in(self):
+        answer = await self.client.post("/api/auth/setup",
+                                        json={"code": self.auth.admin._issue_code(), "password": PASSWORD})
+        assert answer.status_code == 204
+
+    async def connect_omniroute(self):
+        answer = await self.client.put("/api/connections/omniroute",
+                                       json={"url": "http://omniroute:20128", "key": "mock-key"})
+        assert answer.status_code == 204
+
+
+@pytest.fixture
+async def site(tmp_path):
+    made = Site(tmp_path)
+    yield made
+    await made.client.aclose()
+    await made.http.aclose()
+
+
+async def test_every_other_route_needs_a_session_and_the_ui_header(site):
+    open_routes = {"/api/auth", "/api/auth/setup", "/api/auth/login"}
+    await site.sign_in()
+    cookies = dict(site.client.cookies)
+    checked = 0
+    for route in site.app.routes:
+        path = route.path.replace("{client_id}", "x").replace("{provider_id}", "omniroute")
+        for method in route.methods - {"HEAD"}:
+            if path not in open_routes:
+                site.client.cookies.clear()
+                assert (await site.client.request(method, path, json={})).status_code == 401, (method, path)
+                checked += 1
+            if method != "GET":
+                site.client.cookies.update(cookies)
+                answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
+                assert answer.status_code == 403, (method, path)
+    assert checked == 15
+
+
+async def test_first_password_then_sign_in_and_out(site):
+    get = site.client.get
+    assert (await get("/api/auth")).json() == {"setup": True, "signed_in": False}
+    await site.sign_in()
+    assert (await get("/api/auth")).json() == {"setup": False, "signed_in": True}
+    assert (await site.client.post("/api/auth/logout")).status_code == 204
+    assert (await get("/api/auth")).json()["signed_in"] is False
+    assert (await site.client.post("/api/auth/login", json={"password": "wrong password"})).status_code == 401
+    assert (await site.client.post("/api/auth/login", json={"password": PASSWORD})).status_code == 204
+    assert (await get("/api/auth")).json()["signed_in"] is True
+
+
+async def test_client_key_is_shown_once_and_can_be_revoked(site):
+    await site.sign_in()
+    for bad in ({"name": " "}, {"name": 1}, {"name": "a", "rate": 0}, {"name": "a", "rate": True},
+                {"name": "a", "expires_days": 1.5}):
+        assert (await site.client.post("/api/clients", json=bad)).status_code == 400
+    made = (await site.client.post("/api/clients", json={"name": "bridge", "rate": 5})).json()
+    assert made["token"].startswith("fr_") and "hash" not in made
+    listed = await site.client.get("/api/clients")
+    assert [row["name"] for row in listed.json()] == ["bridge"]
+    assert "hash" not in listed.text and made["token"] not in listed.text
+    assert (await site.client.delete(f"/api/clients/{made['id']}")).status_code == 204
+    assert (await site.client.delete(f"/api/clients/{made['id']}")).status_code == 404
+
+
+async def test_connection_is_saved_tested_and_never_shows_its_key(site):
+    await site.sign_in()
+    test = "/api/connections/omniroute/test"
+    assert (await site.client.post(test)).json()["ok"] is False
+    await site.connect_omniroute()
+    assert (await site.client.post(test)).json() == {"ok": True, "message": "Connected. 1 models listed."}
+    listed = await site.client.get("/api/connections")
+    assert "mock-key" not in listed.text
+    assert {row["id"]: row["has_key"] for row in listed.json()}["omniroute"] is True
+
+    put = site.client.put
+    await put("/api/connections/omniroute", json={"url": "http://omniroute:20128", "key": "mock-wrong"})
+    refused = (await site.client.post(test)).json()
+    assert refused["ok"] is False and "mock-wrong" not in refused["message"]
+    for url in ("ftp://a", "http://u:p@a", "http://a:99999999", "", None, 5):
+        assert (await put("/api/connections/omniroute", json={"url": url})).status_code == 400, url
+    assert (await put("/api/connections/nobody", json={"url": "http://a"})).status_code == 404
+
+
+async def test_overview_shows_unknown_as_null_and_survives_a_dead_provider(site):
+    await site.sign_in()
+    data = (await site.client.get("/api/overview")).json()
+    tiles = {tile["id"]: tile for tile in data["providers"]}
+    assert tuple(tiles) == PROVIDER_IDS
+    assert tiles["ninerouter"]["healthy"] is False and tiles["openllm"]["healthy"] is None
+    assert tiles["omniroute"]["healthy"] is True and tiles["omniroute"]["connected"] is False
+    assert tiles["omniroute"]["available"] is None
+    assert data["routes"] == {"free": None, "qualified": None, "expired_assignments": None}
+    assert data["recent"] == {"success_rate": None, "first_token_ms": None}
+
+    await site.connect_omniroute()
+    data = (await site.client.get("/api/overview")).json()
+    tile = next(tile for tile in data["providers"] if tile["id"] == "omniroute")
+    assert (tile["connected"], tile["available"], tile["disabled"], tile["cooled"]) == (True, 1, 0, 0)
+    health = [call for call in site.calls if call.url.path == "/health"]
+    assert len(health) == len(PROVIDER_IDS) - 1  # the second call used the cache
+    assert all("authorization" not in call.headers for call in health)
+
+
+async def test_models_page_shows_a_ready_route(site):
+    await site.sign_in()
+    await site.connect_omniroute()
+    await give_tier(site.registry, "omniroute", GEMINI)
+    state = (await site.client.get("/api/freemodels")).json()
+    ready = {tier["id"]: [route["model_id"] for route in tier["routes"]] for tier in state["tiers"] if tier["routes"]}
+    assert ready == {"freemodels-extreme": [GEMINI]}
+    assert state["sources"] == [{"router": "omniroute", "available": 1, "disabled": 0}]
+    named = next(model for model in state["named_models"] if model["id"] == "freemodels-gemini-4-neon")
+    assert named["routes"][0]["status"] == "Ready" and named["strategy"]
+    overview_data = (await site.client.get("/api/overview")).json()
+    assert overview_data["recent"]["success_rate"] == 1 and overview_data["routes"]["qualified"] == 1
+
+
+async def test_pins_and_the_freellmapi_switch(site):
+    await site.sign_in()
+    pin = {"id": "freemodels-gemini-4-neon", "pinned": True}
+    models = (await site.client.put("/api/freemodels/pinned", json=pin)).json()["models"]
+    assert next(model for model in models if model["id"] == pin["id"])["pinned"] is True
+    assert (await site.client.put("/api/freemodels/pinned", json={**pin, "id": "freemodels-light"})).status_code == 400
+
+    assert (await site.client.get("/api/freemodels/admin")).json() == {"admin_login": False}
+    enable = {"router": "freellmapi", "model_id": "m1"}
+    assert (await site.client.post("/api/freemodels/enable", json=enable)).status_code == 409
+    await site.client.put("/api/connections/freellmapi", json={"url": "http://freellmapi:3001", "key": "mock-key"})
+    login = {"email": "a@b.invalid", "password": "mock-pass"}
+    assert (await site.client.put("/api/freemodels/admin", json=login)).json() == {"admin_login": True}
+    assert (await site.client.post("/api/freemodels/enable", json=enable)).json() == {"result": "enabled"}
+    state = await site.client.get("/api/freemodels")
+    assert state.json()["admin_login"] is True and "mock-pass" not in state.text

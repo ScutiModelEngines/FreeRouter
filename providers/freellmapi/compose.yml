@@ -1,0 +1,31 @@
+services:
+  freellmapi:
+    image: ghcr.io/tashfeenahmed/freellmapi:${SERVICE_VERSION:-latest}
+    container_name: freellmapi
+    restart: unless-stopped
+    stop_grace_period: 40s
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in providers/freellmapi/.env}
+    volumes:
+      - ./data:/app/server/data
+
+  # Only published port. Proxies to freellmapi and lets FreeRouter and ServiceHub frame the dashboard.
+  freellmapi_proxy:
+    image: nginx:1.27-alpine
+    container_name: freellmapi_proxy
+    restart: unless-stopped
+    depends_on:
+      freellmapi:
+        condition: service_started
+        restart: true
+    environment:
+      SERVICE_FRAME_ANCESTORS: ${SERVICE_FRAME_ANCESTORS:-http://scutiserver1.local:29659 http://scutiserver1.local:29880}
+    ports:
+      - "${SERVICE_BIND:-0.0.0.0}:29652:80"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro

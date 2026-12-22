@@ -1,0 +1,39 @@
+"""Which source and model answers each session right now; `/v1/route` shows it. In memory only."""
+from __future__ import annotations
+
+import time
+from collections import deque
+
+from .providers import PROVIDERS
+from .registry import RouteKey
+
+MAX_ROUTE_SESSIONS = 256  # sessions whose current route is remembered in memory
+MAX_ANSWERED = 200  # answered requests remembered per session, for the list at the end of a turn
+
+
+class LiveRoutes:
+    def __init__(self) -> None:
+        self._routes: dict[str, dict] = {}
+        self._answered: dict[str, deque] = {}  # per session: the routes whose answers arrived, newest last
+
+    def note(self, scope: str, route: RouteKey, answered: bool = False, speed: float | None = None) -> None:
+        """Remember the route a session's request is trying now, or that just answered it."""
+        if not scope:
+            return
+        provider = PROVIDERS.get(route.router)
+        info = {"source": provider.label if provider else route.router, "router": route.router,
+                "model": route.model_id, "at": time.time(), "answered": answered, "tokens_per_s": speed}
+        if answered:
+            # Re-inserted so the most recently active session is the last one evicted.
+            history = self._answered.pop(scope, None) or deque(maxlen=MAX_ANSWERED)
+            history.append(info)
+            self._answered[scope] = history
+        else:
+            self._routes.pop(scope, None)
+            self._routes[scope] = info
+        for table in (self._routes, self._answered):
+            while len(table) > MAX_ROUTE_SESSIONS:
+                table.pop(next(iter(table)))
+
+    def view(self, scope: str) -> dict:
+        return {"route": self._routes.get(scope), "answered": list(self._answered.get(scope, ()))}

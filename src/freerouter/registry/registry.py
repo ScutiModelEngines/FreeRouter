@@ -1,0 +1,161 @@
+"""FreeModels route discovery, evidence, and local observations.
+
+Saved provider connections come from the ``load_sources`` callable. Discovery only performs
+catalog GET requests (never a generation request) and treats an unavailable or malformed
+answer as no routes.
+
+Operational state lives in one JSON file under ``data_dir``. It holds route
+keys, hashed connection fingerprints, timestamps, latency numbers and what ClaudeBridge
+imported earlier; it never holds API keys, prompts, tool arguments or tool
+results.
+"""
+from __future__ import annotations
+
+import asyncio
+import math
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+
+from ..choices import choice_of_public, matches, order_by_strategy, strategy_of
+from ..sources import Source
+from .discovery import DiscoveryMixin
+from .evaluate import EvaluateMixin
+from .model import PRICING_TTL, TIERS, RouteEvidence, RouteKey, _Discovery, _key_id
+from .store import StoreMixin
+
+
+_STATE_FILE = "freemodels_registry.json"
+
+
+class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
+    """FreeModels route registry backed by one JSON file in ``data_dir``."""
+
+    def __init__(self, data_dir: Path, load_sources: Callable[[], list[Source]],
+                 transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self._dir = Path(data_dir)
+        self._path = self._dir / _STATE_FILE
+        self._lock = asyncio.Lock()
+        self._transport = transport
+        self._load_sources = load_sources  # blocking: always called through asyncio.to_thread
+        self._discovery_lock = asyncio.Lock()
+        self._discovery_renewing: dict[bool, bool] = {}
+        self._tasks: set[asyncio.Task] = set()
+        self._discovery_cache: dict[bool, tuple[float, _Discovery]] = {}
+        self._pricing_lock = asyncio.Lock()
+        self._public_prices: dict[str, str] = {}
+        self._pricing_checked_at = 0.0
+        self._pricing_retry_at = 0.0
+        # In memory: when each route was last picked, so concurrent requests spread before their results are saved.
+        self._picked: dict[str, float] = {}
+        self._first_token_ms: dict[RouteKey, float] = {}
+
+    # ----- public queries ---------------------------------------------
+
+    async def list_candidates(self, *, cached: bool = False, include_unavailable: bool = False) -> list[dict]:
+        rows, _ = await self.benchmark_candidates(cached=cached, include_unavailable=include_unavailable)
+        return rows
+
+    async def benchmark_candidates(self, *, include_assumed: bool = False,
+                                   include_unavailable: bool = False, cached: bool = False) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
+        discovery = await self.discover(include_unavailable=include_unavailable, cached=cached)
+        if cached:  # the price lookup may take seconds; the next answer has it
+            self._tasks.add(task := asyncio.create_task(self._refresh_pricing(discovery)))
+            task.add_done_callback(self._tasks.discard)
+        else:
+            await self._refresh_pricing(discovery)
+        state = await self._snapshot()
+        now = time.time()
+        view = self._with_fingerprints(state, discovery)
+        rows: list[dict] = []
+        approvals: dict[RouteKey, RouteEvidence] = {}
+        for route in discovery.routes.values():
+            evaluated = self._evaluate(view, route, now)
+            approval = evaluated["approval"]
+            smart_imported = bool(approval and approval.imported)
+            _, success_rate, median_latency = self._recent_stats(evaluated["history"], now)
+            key = RouteKey(route.router, route.model_id, route.upstream_id) if route.upstream_id else None
+            fingerprint = discovery.fingerprints.get(route.router)
+            if (include_assumed and not approval and evaluated["assumed_allowed"]
+                    and route.available and key and fingerprint):
+                approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL, assumed=True)
+            if (not approval and route.direct and (route.exact or route.router in ("freellmapi", "opencode"))
+                    and route.available and key and fingerprint and not evaluated["lookup_pending"]
+                    and evaluated["pricing"] != "paid"):
+                # A callable catalog ID is enough for measurement, not for selecting it in Smart.
+                known_free = route.free_state == "yes" or evaluated["pricing"] == "verified"
+                if known_free or include_assumed:
+                    approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL,
+                                             assumed=not known_free, benchmark_only=True)
+            if approval and not evaluated["cooled"] and (include_assumed or not approval.assumed):
+                approvals[approval.key] = approval
+            rows.append({
+                "router": route.router, "model_id": route.model_id, "upstream_id": route.upstream_id,
+                "tier": evaluated["tier"] or (self._imported_tier(state, key) if key else None),
+                "benchmark_tier": evaluated["tier"], "exact": route.exact, "direct": route.direct,
+                "catalog_name": route.catalog_name, "imported": smart_imported,
+                "available": route.available, "free_verified": evaluated["free_verified"],
+                "smart_eligible": evaluated["smart_eligible"], "qualified": evaluated["qualified"],
+                "pricing": evaluated["pricing"],
+                "pricing_source": evaluated["pricing_source"], "pricing_checked_at": evaluated["pricing_checked_at"],
+                "pricing_lookup_pending": evaluated["lookup_pending"], "cooled": evaluated["cooled"],
+                "assignment_expired": evaluated["assignment_expired"],
+                "cooldown_until": evaluated["cooldown_until"], "assumed": bool(approval and approval.assumed),
+                "recent_success_rate": success_rate,
+                "median_latency_ms": median_latency if math.isfinite(median_latency) else None,
+                **self._row_usage(key, evaluated["history"], now),
+                "last_probe": max((item["at"] for item in evaluated["history"]
+                                   if item["kind"] in ("probe", "learning", "import")), default=0),
+            })
+        rows.sort(key=lambda row: (row["router"], row["model_id"], row["upstream_id"] or ""))
+        return rows, approvals
+
+    def _row_usage(self, key: RouteKey | None, history: list[dict], now: float) -> dict:
+        first = self._first_token_median(history, now)
+        used, ok = self._usage(_key_id(key), history, now) if key else (0.0, 0.0)
+        return {"first_token_ms": first if math.isfinite(first) else None, "last_used_at": used, "last_success_at": ok}
+
+    async def eligible(self, tier: str, *, for_probe: bool = False) -> list[RouteEvidence]:
+        if choice_of_public(f"freemodels-{tier}") is None or (for_probe and tier not in TIERS):
+            return []
+        # The catalog is cached for a few seconds: a request (and each failover) must not refetch every router.
+        discovery = await self.discover(cached=True)
+        await self._refresh_pricing(discovery)
+        state = await self._snapshot()
+        now = time.time()
+        view = self._with_fingerprints(state, discovery)
+        found: list[tuple[tuple, RouteEvidence]] = []
+        stats: dict[RouteKey, tuple] = {}
+        for route in discovery.routes.values():
+            if not route.available or route.upstream_id is None:
+                continue
+            evaluated = self._evaluate(view, route, now)
+            approval = evaluated["approval"]
+            if not approval or evaluated["cooled"]:
+                continue
+            if not matches(tier, route.router, route.model_id, approval.tier,
+                           allow_flat=approval.imported, catalog_name=route.catalog_name):
+                continue
+            if not for_probe and not evaluated["recent_success"]:
+                continue
+            rank = self._rank_key(approval.key, evaluated["history"], now)
+            found.append(((approval.assumed, rank), approval))
+            stats[approval.key] = self.route_stats(approval.key, evaluated["history"], now)
+            first = self._first_token_median(evaluated["history"], now)
+            if math.isfinite(first):
+                self._first_token_ms[approval.key] = first
+        found.sort(key=lambda item: item[0])  # a stable base order for ties
+        ordered = order_by_strategy(strategy_of(tier), [value for _, value in found], lambda item: stats[item.key])
+        return sorted(ordered, key=lambda item: item.assumed)  # verified-free routes stay ahead of assumed ones
+
+
+# Example (non-blocking usage):
+#   async def main(data_dir):
+#       registry = Registry(data_dir, SourceStore(SettingsDb(data_dir)).load)
+#       fingerprint = await registry.connection_fingerprint("omniroute")
+#       await registry.put_evidence(RouteEvidence(
+#           key=RouteKey("omniroute", "openrouter/example:free", "openrouter"),
+#           tier="heavy", connection_fingerprint=fingerprint, free_verified_until=time.time() + 3600))
+#       routes = await registry.eligible("heavy", for_probe=True)

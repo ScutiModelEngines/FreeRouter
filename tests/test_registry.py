@@ -1,0 +1,140 @@
+"""The route registry: catalogs, tiers, cooldowns, renewal, and moving its state."""
+import time
+
+import httpx
+import pytest
+from seed import give_tier
+
+from freerouter.choices import NAMED, matches, named_tier, order_by_strategy
+from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey, connection_fingerprint, load_state
+from freerouter.registry.catalog import _parse_catalog
+from freerouter.settings_db import SecretKeyError
+from freerouter.sources import Source
+
+OMNI = Source("omniroute", "https://omni.invalid", "mock-key")
+FREE = Source("freellmapi", "https://free.invalid", "mock-key")
+GEMINI = "provider/google/gemini-4-neon:free"
+
+
+def make(folder, sources, catalogs, down=()):
+    """A registry over fake providers. Anything but a catalog GET fails the test."""
+    def upstream(request):
+        assert request.method == "GET"
+        if request.url.host in down:
+            raise httpx.ConnectError("down")
+        if request.url.path == "/api/combos":
+            return httpx.Response(200, json={"combos": [], "total": 0})
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": catalogs.get(request.url.host, [])})
+        return httpx.Response(404)
+    return Registry(folder, sources if callable(sources) else lambda: sources, httpx.MockTransport(upstream))
+
+
+async def tier_models(registry, tier):
+    registry.invalidate_discovery()
+    return [item.key.model_id for item in await registry.eligible(tier)]
+
+
+async def test_a_named_model_keeps_its_own_tier(tmp_path):
+    registry = make(tmp_path, [OMNI], {"omni.invalid": [
+        {"id": GEMINI, "owned_by": "provider", "free": True, "tier": "light"}]})
+    assert await tier_models(registry, "extreme") == []  # not probed yet
+    await give_tier(registry, "omniroute", GEMINI, "light")
+    assert await tier_models(registry, "extreme") == [GEMINI]
+    assert await tier_models(registry, "light") == []
+    assert await tier_models(registry, "gemini-4-neon") == [GEMINI]
+
+
+async def test_an_assumed_free_route_leaves_its_tier_while_cooled(tmp_path):
+    live = "googlegemini-4-neon"
+    registry = make(tmp_path, [FREE], {"free.invalid": [
+        {"id": live, "name": "google/gemini-4-neon", "owned_by": "gateway", "available": True}]})
+    await give_tier(registry, "freellmapi", live, "extreme", assumed=True)
+    assert await tier_models(registry, "extreme") == [live]
+    await registry.cooldown(RouteKey("freellmapi", live, "gateway"), until=time.time() + 600)
+    assert await tier_models(registry, "extreme") == []
+
+
+async def test_a_moved_verified_tier_renews_until_the_price_is_unknown(tmp_path, monkeypatch):
+    model = "provider/org/plain-model:free"
+    row = {"id": model, "owned_by": "provider", "free": True}
+    registry = make(tmp_path, [OMNI], {"omni.invalid": [row]})
+    await give_tier(registry, "omniroute", model)
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 2 * 24 * 3600)
+    assert await tier_models(registry, "light") == [model]
+    row.pop("free")
+    assert await tier_models(registry, "light") == []
+    assert [item["assignment_expired"] for item in await registry.list_candidates()] == [True]
+
+
+async def test_cooldown_scope(tmp_path):
+    registry = make(tmp_path, [FREE], {"free.invalid": [
+        {"id": name, "owned_by": "freellmapi", "available": True} for name in ("model-a", "model-b")]})
+    await registry.cooldown(RouteKey("freellmapi", "model-a", "freellmapi"), until=time.time() + 600)
+    assert {row["model_id"]: row["cooled"] for row in await registry.list_candidates()} == {
+        "model-a": True, "model-b": False}
+
+    now = time.time()
+    await registry.cooldown(RouteKey("omniroute", "xkiro/model-a", "xkiro"), until=now + 86400)
+    cooldowns = (await registry._snapshot())["cooldowns"]
+    assert cooldowns["route:omniroute:xkiro:xkiro/model-a"] == now + 86400
+    assert cooldowns["upstream:omniroute:xkiro"] <= time.time() + SIBLING_COOLDOWN_CAP
+
+
+async def test_one_provider_down_leaves_the_others(tmp_path):
+    registry = make(tmp_path, [OMNI, FREE], {"free.invalid": [{"id": "model-a", "owned_by": "x"}]}, down=("omni.invalid",))
+    assert [row["router"] for row in await registry.list_candidates()] == ["freellmapi"]
+
+
+async def test_a_broken_key_file_is_not_shown_as_no_sources(tmp_path):
+    def broken():
+        raise SecretKeyError("secret.key is missing")
+    with pytest.raises(SecretKeyError):
+        await make(tmp_path, broken, {}).list_candidates()
+
+
+async def test_moved_state_keeps_routes_eligible_under_the_new_connection(tmp_path):
+    catalog = [{"id": GEMINI, "owned_by": "provider", "free": True}]
+    old = make(tmp_path / "old", [OMNI], {"omni.invalid": catalog})
+    await give_tier(old, "omniroute", GEMINI)
+    raw = await old._snapshot()
+
+    moved = Source("omniroute", "http://omniroute:20128", OMNI.key)
+    new = make(tmp_path / "new", [moved], {"omniroute": catalog})
+    await new.import_state(raw, {connection_fingerprint(OMNI): connection_fingerprint(moved)})
+    assert await tier_models(new, "extreme") == [GEMINI]
+    assert await new.fingerprints() == {"omniroute": connection_fingerprint(moved)}
+
+    for bad in (None, {}, {"version": 2}, {**raw, "evidence": []}):
+        with pytest.raises(ValueError):
+            await new.import_state(bad, {})
+    assert await tier_models(new, "extreme") == [GEMINI]
+    await new.import_state(raw, {})  # an unknown connection's evidence is dropped
+    assert (await new._snapshot())["evidence"] == {}
+    assert load_state(raw)["evidence"]
+
+
+def test_catalog_rules_per_provider():
+    opencode = _parse_catalog("opencode", {"data": [
+        {"id": name, "owned_by": "opencode"} for name in ("light", "heavy", "opencode/big-pickle")]}, set())
+    assert list(opencode) == ["opencode/big-pickle"]
+    llm = _parse_catalog("openllm", {"data": [
+        {"id": "openllm/qwen/qwen3.7-plus"},
+        {"id": "openllm/claude/paid", "pricing": {"prompt": "0.1", "completion": "0.2"}},
+        {"id": "openllm/other/unlisted"}]}, set())
+    assert [route.free_state for route in llm.values()] == ["yes", "no", None]
+    nine = _parse_catalog("ninerouter", {"data": [{"id": "oc/big-pickle"}]}, set())["oc/big-pickle"]
+    assert (nine.upstream_id, nine.exact, nine.free_state) == ("oc", True, None)
+
+
+def test_named_models_and_strategies():
+    assert matches("claude-opus-5-5", "omniroute", "gateway/anthropic/claude-opus-5.5:free", "heavy")
+    assert not matches("claude-opus-5-5", "omniroute", "gateway/anthropic/claude-opus-5", "heavy")
+    assert named_tier("googlegemini-4-neon", "google/gemini-4-neon") == "extreme" and "gemini-4-neon" in NAMED
+    data = {"steady": (1.0, 900.0, 300.0, 300.0), "quick": (0.8, 200.0, 100.0, 100.0),
+            "twin": (0.95, 1000.0, 50.0, 40.0), "slow": (1.0, 9000.0, 10.0, 10.0)}
+    order = lambda strategy: order_by_strategy(strategy, list(data), data.__getitem__)
+    assert order("reliable") == ["steady", "slow", "twin", "quick"]
+    assert order("fastest")[0] == "quick"
+    assert order("balanced")[:2] == ["twin", "steady"]

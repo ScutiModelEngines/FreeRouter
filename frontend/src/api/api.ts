@@ -1,0 +1,69 @@
+import type { InjectionKey } from 'vue'
+import { request, UnauthorizedError } from './http'
+import type { RequestOptions } from './http'
+import type { Transport } from './types'
+
+export { ApiError, UnauthorizedError } from './http'
+export type * from './types'
+
+export const transportKey: InjectionKey<Transport> = Symbol('transport')
+
+const part = encodeURIComponent
+
+/** `onUnauthorized` runs on every UnauthorizedError, before the caller sees it. */
+export function httpTransport(onUnauthorized?: () => void): Transport {
+  async function call<T>(path: string, options?: RequestOptions): Promise<T> {
+    try {
+      return await request<T>(path, options)
+    } catch (error) {
+      if (error instanceof UnauthorizedError) onUnauthorized?.()
+      throw error
+    }
+  }
+  const get = <T>(path: string, signal?: AbortSignal) => call<T>(path, { signal })
+  const post = <T>(path: string, body?: unknown, signal?: AbortSignal) => call<T>(path, { method: 'POST', body, signal })
+  const put = <T>(path: string, body: unknown) => call<T>(path, { method: 'PUT', body })
+  const remove = <T>(path: string) => call<T>(path, { method: 'DELETE' })
+
+  return {
+    getAuth: (signal) => get('auth', signal),
+    setup: (code, password) => post('auth/setup', { code, password }),
+    login: (password) => post('auth/login', { password }),
+    logout: () => post('auth/logout'),
+
+    listClients: (signal) => get('clients', signal),
+    createClient: (fields) => post('clients', fields),
+    deleteClient: (id) => remove('clients/' + part(id)),
+
+    listConnections: (signal) => get('connections', signal),
+    saveConnection: (id, fields) => put('connections/' + part(id), fields),
+    testConnection: (id, signal) => post(`connections/${part(id)}/test`, undefined, signal),
+
+    getOverview: (signal) => get('overview', signal),
+
+    getFreeModels: (includeDisabled, signal) => get('freemodels' + (includeDisabled ? '?unavailable=1' : ''), signal),
+    getFreeModelsChoices: (signal) => get('freemodels/choices', signal),
+    getFreeModelsAdmin: (signal) => get('freemodels/admin', signal),
+    putFreeModelsAdmin: (email, password) => put('freemodels/admin', { email, password }),
+    enableFreeModelsRoute: (router, modelId) => post('freemodels/enable', { router, model_id: modelId }),
+    putFreeModelsPinned: (id, pinned) => put('freemodels/pinned', { id, pinned }),
+    putFreeModelsEvidence: (evidence) => put('freemodels/evidence', evidence),
+    previewFreeModelsBenchmark: (routes, maxRequests, timeoutSeconds, options, signal) =>
+      post('freemodels/benchmark/preview', {
+        // The server refuses a route with any other field.
+        routes: routes.map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id })),
+        max_requests: maxRequests,
+        timeout_seconds: timeoutSeconds,
+        ...options,
+      }, signal),
+    startFreeModelsBenchmark: (previewId) => post('freemodels/benchmark', { preview_id: previewId }),
+    getFreeModelsBenchmark: (id, signal) => get('freemodels/benchmark/' + part(id), signal),
+    cancelFreeModelsBenchmark: (id) => remove('freemodels/benchmark/' + part(id)),
+  }
+}
+
+/** Call once at start. `?fake=1` loads the demo data, which stays out of the main bundle. */
+export async function loadTransport(onUnauthorized?: () => void): Promise<Transport> {
+  if (new URLSearchParams(location.search).get('fake') === '1') return (await import('./fake')).fakeTransport()
+  return httpTransport(onUnauthorized)
+}

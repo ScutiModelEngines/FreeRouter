@@ -1,0 +1,118 @@
+# FreeRouter
+
+One address for every free model provider you host yourself. FreeRouter takes requests in the Anthropic Messages format, picks a free model that can do the job, and moves on to the next one when a provider is limited or down. The providers run beside it in the same Docker Compose stack.
+
+| Provider | Port | Its page in FreeRouter |
+|---|---|---|
+| FreeLLMAPI | 29652 | `/dashboard/freellmapi` |
+| OmniRoute | 29651 | `/dashboard/omniroute` |
+| FreeClaudeCode | 29657 (API only) | `/dashboard/freeclaudecode` |
+| 9Router | 29658 | `/dashboard/ninerouter` |
+| OpenLLM (hosted by others) | none | `/dashboard/openllm` |
+| OpenCode | 29655 | `/dashboard/opencode` |
+
+FreeRouter itself is on port **29659**.
+
+## Start
+
+You need Docker Compose 2.24 or newer, and the `OpenCodeService` folder beside this one (or its absolute path in `OPENCODE_SRC`).
+
+1. Create `providers/freellmapi/.env` with `ENCRYPTION_KEY` and `providers/ninerouter/.env` with `INITIAL_PASSWORD`. Each folder has an `.env.example`. The stack does not start without these two. Everything else has a default.
+2. Start the stack:
+
+   ```sh
+   docker compose up -d --build
+   ```
+
+3. Read the setup code with `docker compose logs freerouter`, open `http://<host>:29659/setup` and set the admin password.
+4. On **Connections**, save the key of each provider. The addresses are already right.
+5. On **Benchmark**, test the routes. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one under "Add route evidence" on **Models**, which lasts at most seven days. A tier is ready once it has a tested route.
+6. On **Keys**, create a client key. It is shown once.
+
+If you already use FreeModels in ClaudeBridge, skip steps 4 to 6 and see [Move from ClaudeBridge](#move-from-claudebridge).
+
+## Use it
+
+Send Anthropic Messages requests to `http://<host>:29659/v1/messages` with the client key as `x-api-key` or `Authorization: Bearer`.
+
+| Call | What it does |
+|---|---|
+| `POST /v1/messages` | Answers a message, streamed or whole |
+| `POST /v1/messages/count_tokens` | Estimates the tokens of a message |
+| `GET /v1/models` | Lists the models and whether each is ready |
+| `GET /v1/route?session=<id>` | Shows which provider and model a session is using |
+| `GET /health` | Answers `{"status": "ok"}` without a key, also when providers are down |
+
+The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `freemodels-extreme` and the named models on the **Models** page. Send `x-claude-code-session-id` to see the session's route in `/v1/route`.
+
+`run.bat` option 9 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
+
+## Update the server
+
+- `run.bat` option U replaces FreeRouter's own code (`src/`, `frontend/`, `Dockerfile`, the lock files), rebuilds the image and restarts only that container. If the build fails, the old code comes back and the old container keeps running.
+- Run option S once before that. It installs the update script as `/opt/freerouter/update`, owned by root, and a `sudo` rule that lets your server user run only that script without a password. Undo it on the server with `sudo bash /tmp/install_update.sh remove` (copy `tools/install_update.sh` there first).
+- Whoever gets into that server user can then replace FreeRouter's code, and so reach the provider keys it holds.
+- Changes to `docker-compose.yml` or `providers/` are not taken by option U. Use option 1 for them; it needs the password.
+
+## Settings
+
+Keys, addresses, passwords and routing are set in the web UI and kept in `data/`. Secrets are encrypted with `data/secret.key`: back up the whole folder, because the saved keys are lost without that file.
+
+Only these values can be set in this folder's `.env`, and all are optional:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SERVICE_PORT` | `29659` | FreeRouter's port |
+| `SERVICE_BIND` | `0.0.0.0` | Bind address of every published port. A loopback address hides the stack from ServiceHub |
+| `SERVICE_FRAME_ANCESTORS` | FreeRouter and ServiceHub on `scutiserver1.local` | Addresses that may show FreeRouter and the provider dashboards in a frame |
+| `OPENCODE_SRC` | the `OpenCodeService` folder beside this one | Where OpenCode is built from |
+
+A value set here also overrides the same name in every provider's `.env`.
+
+## Manage one provider
+
+Each provider is a folder in `providers/` with its own `compose.yml`, `.env` and `data/`. Use its service name (`omniroute`, `freellmapi`, `fcc`, `ninerouter`, `opencode`) to update or restart it alone:
+
+```sh
+docker compose pull omniroute
+docker compose up -d omniroute
+```
+
+`fcc` and `opencode` are built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
+
+## Move from the separate stacks
+
+For a server that still runs the providers as separate stacks. Use the `run.bat` menu; each step asks before it changes anything and needs the server's `sudo` password.
+
+1. **Option 6, back up.** It stops one stack at a time, archives its folder and Docker volumes, starts it again and checks the archives.
+2. **Option 7, move.** It builds the images while the old stacks run, then stops them, copies their `data/`, `.env` and OpenCode's WARP registration into FreeRouter, and starts the stack. If starting fails, it starts the old stacks again by itself.
+3. **Option 8, go back.** It stops FreeRouter and starts the old stacks. What the providers saved after the move stays in FreeRouter's folder only.
+
+The old folders and volumes are copied, never changed or deleted. Remove them yourself when you no longer need a way back, but keep `OpenCodeService`: OpenCode is built from it.
+
+## Move from ClaudeBridge
+
+Set the admin password first. Then run this on the Windows PC that has ClaudeBridge:
+
+```powershell
+python tools/move_from_claudebridge.py
+```
+
+It moves the provider keys, the FreeLLMAPI login, tiers, history, pinned models and open conversations. It shows what it found and sends nothing until you type `yes`. Nothing on the PC changes. The keys cross your network over plain HTTP. Add `--replace` to overwrite what FreeRouter already holds.
+
+## Problems
+
+- **A provider's page is empty in FreeRouter.** Open FreeRouter by a name listed in `SERVICE_FRAME_ANCESTORS`, add the address you use, or choose "Open in new tab".
+- **An error says `secret.key` is missing or does not match.** Restore the right `data/secret.key`. FreeRouter does not overwrite the saved keys.
+- **No tier is ready.** Run a benchmark. If the Models page says assignments expired, give those routes a tier again there.
+- **FreeClaudeCode's admin page answers 403 on port 29657.** That is intended: it has no sign-in, so it is only available inside FreeRouter.
+
+## Develop
+
+```sh
+uv run python -m freerouter        # port 29659, data in .data/
+uv run pytest
+cd frontend && pnpm install && pnpm dev   # add ?fake=1 for demo data
+```
+
+`AGENTS.md` describes the modules and rules.

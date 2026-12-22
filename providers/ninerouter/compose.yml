@@ -1,0 +1,31 @@
+services:
+  ninerouter:
+    image: decolua/9router:${SERVICE_VERSION:-latest}
+    container_name: ninerouter
+    restart: unless-stopped
+    stop_grace_period: 20s
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      DATA_DIR: /app/data
+      # Upstream's first-login password is 123456 when unset, so .env must set one.
+      INITIAL_PASSWORD: ${INITIAL_PASSWORD:?Set INITIAL_PASSWORD in providers/ninerouter/.env}
+      REQUIRE_API_KEY: "true"
+    volumes:
+      - ./data:/app/data
+
+  # Only published port. Adds /health and lets FreeRouter and ServiceHub frame the dashboard.
+  ninerouter_proxy:
+    image: nginx:1.27-alpine
+    container_name: ninerouter_proxy
+    restart: unless-stopped
+    depends_on:
+      ninerouter:
+        condition: service_started
+        restart: true
+    environment:
+      SERVICE_FRAME_ANCESTORS: ${SERVICE_FRAME_ANCESTORS:-http://scutiserver1.local:29659 http://scutiserver1.local:29880}
+    ports:
+      - "${SERVICE_BIND:-0.0.0.0}:29658:80"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro

@@ -1,0 +1,13 @@
+/* .page is flex: 1 with min-height 0, which would lose the bottom padding once the view scrolls. */
+.page.dash { flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; align-items: start; }
+.dash-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.dash-panels > *, .dash-grid > * { min-width: 0; align-content: start; }
+.dash td { overflow-wrap: break-word; }
+.dash-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.dash-facts dt { color: var(--muted); }
+.dash-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dash-notice { min-height: 22px; color: var(--error); }
+.dash-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+a.secondary { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--edge); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+.field-error { color: var(--error); font-size: 12px; overflow-wrap: anywhere; }

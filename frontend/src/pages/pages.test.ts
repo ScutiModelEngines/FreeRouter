@@ -1,0 +1,167 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { h } from 'vue'
+import type { Component } from 'vue'
+import { ApiError, transportKey } from '../api/api'
+import type { Transport } from '../api/api'
+import { fakeTransport } from '../api/fake'
+import AppDialog from '../ui/AppDialog.vue'
+import BenchmarkPage from './BenchmarkPage.vue'
+import ConnectionsPage from './ConnectionsPage.vue'
+import DashboardPage from './DashboardPage.vue'
+import KeysPage from './KeysPage.vue'
+import LoginPage from './LoginPage.vue'
+import ModelsPage from './ModelsPage.vue'
+import ProviderPage from './ProviderPage.vue'
+import SetupPage from './SetupPage.vue'
+
+const PAGES: Record<string, Component> = {
+  '/dashboard': DashboardPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark': BenchmarkPage,
+  '/connections': ConnectionsPage, '/keys': KeysPage, '/login': LoginPage, '/setup': SetupPage,
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  // jsdom has neither.
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  HTMLElement.prototype.showPopover = HTMLElement.prototype.hidePopover = () => {}
+})
+afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
+
+async function open(path: string, changes: Partial<Transport> = {}) {
+  const api: Transport = { ...fakeTransport(), ...changes }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: Object.entries(PAGES).map(([route, component]) => ({ path: route, component })),
+  })
+  await router.push(path)
+  const errors: unknown[] = []
+  const page = mount({ render: () => h(RouterView) }, {
+    attachTo: document.body,
+    global: { plugins: [router], provide: { [transportKey as symbol]: api }, config: { errorHandler: (error) => { errors.push(error) } } },
+  })
+  await vi.waitFor(async () => { await flushPromises(); expect(page.text()).not.toMatch(/Loading/) })
+  return { page, router, api, errors }
+}
+
+const signedOut = { getAuth: async () => ({ setup: false, signed_in: false }) }
+const refuse = (status: number, text: string) => async () => { throw new ApiError(text, status) }
+
+test('every signed-in page renders the demo data without an error', async () => {
+  const expected: Record<string, string> = {
+    '/dashboard': 'Active cooldowns', '/dashboard/omniroute': 'Open in new tab', '/dashboard/openllm': 'Open openllm.sh',
+    '/models': 'Smart tiers', '/benchmark': 'Routing plan',
+    '/connections': 'FreeLLMAPI dashboard login', '/keys': 'New key',
+  }
+  for (const [path, text] of Object.entries(expected)) {
+    const { page, errors } = await open(path)
+    expect(page.text(), path).toContain(text)
+    expect(errors, path).toEqual([])
+    page.unmount()
+  }
+})
+
+test('dashboard tiles link to their provider, unknown numbers are words, a failed refresh keeps the data', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const overview = await fakeTransport().getOverview()
+  overview.recent.success_rate = null
+  let calls = 0
+  const { page } = await open('/dashboard', {
+    getOverview: async () => { if (calls++) throw new ApiError('gone', 500); return overview },
+  })
+  expect(page.findAll('a.tile').map((tile) => tile.attributes('href')))
+    .toEqual(overview.providers.map((provider) => `/dashboard/${provider.id}`))
+  expect(page.text()).toContain('Recent success rateNo data')
+  await vi.advanceTimersByTimeAsync(15_000)
+  await flushPromises()
+  expect(calls).toBe(2)
+  expect(page.text()).toContain('Refresh failed, showing older data. gone')
+  expect(page.findAll('a.tile')).toHaveLength(overview.providers.length)
+  page.unmount()
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(calls).toBe(2)
+})
+
+test('a provider page frames, proxies, reports a dead provider and refuses an unknown one', async () => {
+  const overview = await fakeTransport().getOverview()
+  for (const provider of overview.providers) provider.healthy = provider.id !== 'ninerouter'
+  const getOverview = async () => overview
+  const port = overview.providers.find((provider) => provider.id === 'omniroute')!.port
+  const { page, router } = await open('/dashboard/omniroute', { getOverview })
+  expect(page.find('iframe').attributes('src')).toBe(`http://localhost:${port}/`)
+  await router.push('/dashboard/freeclaudecode')
+  await flushPromises()
+  expect(page.find('iframe').attributes('src')).toBe('http://localhost:3000/admin')
+  await router.push('/dashboard/ninerouter')
+  await flushPromises()
+  expect(page.find('iframe').exists()).toBe(false)
+  expect(page.text()).toContain('is not answering')
+  await router.push('/dashboard/constructor')
+  await flushPromises()
+  expect(page.text()).toContain('Page not found')
+})
+
+test('sign-in follows only its own paths and shows a wrong password at the field', async () => {
+  const targets = { '/models': '/models', '//evil.invalid': '/dashboard', 'https://evil.invalid': '/dashboard', '/\\evil.invalid': '/dashboard' }
+  for (const [next, target] of Object.entries(targets)) {
+    const { page, router } = await open('/login?next=' + encodeURIComponent(next), { ...signedOut, login: async () => {} })
+    await page.find('input').setValue('some password')
+    await page.find('form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(target)
+    page.unmount()
+  }
+  const { page } = await open('/login', { ...signedOut, login: refuse(401, 'Wrong password.') })
+  await page.find('input').setValue('some password')
+  await page.find('form').trigger('submit')
+  await flushPromises()
+  expect(page.find('#' + page.find('input').attributes('aria-describedby')).text()).toBe('Wrong password.')
+})
+
+test('setup is only for the first run and needs matching passwords', async () => {
+  const done = await open('/setup', signedOut)
+  await flushPromises()
+  expect(done.router.currentRoute.value.path).toBe('/login')
+  done.page.unmount()
+
+  const setup = vi.fn(async () => {})
+  const { page, router } = await open('/setup', { getAuth: async () => ({ setup: true, signed_in: false }), setup })
+  const [code, password, repeat] = page.findAll('input')
+  await code.setValue(' abc ')
+  await password.setValue('a long password')
+  await repeat.setValue('another')
+  await page.find('form').trigger('submit')
+  expect(setup).not.toHaveBeenCalled()
+  await repeat.setValue('a long password')
+  await page.find('form').trigger('submit')
+  await flushPromises()
+  expect(setup).toHaveBeenCalledWith('abc', 'a long password')
+  expect(router.currentRoute.value.path).toBe('/dashboard')
+})
+
+test('a new key shows once, cannot be dismissed by accident, and is gone after Done', async () => {
+  const { page } = await open('/keys', {
+    createClient: async ({ name }) => ({ id: 'x', name, created: 1, last_used: null, token: 'fr_mock' }),
+  })
+  await page.findAll('button').find((button) => button.text() === 'New key')!.trigger('click')
+  const dialog = page.find('dialog')
+  await dialog.find('input').setValue('bridge')
+  await dialog.find('form').trigger('submit')
+  await flushPromises()
+  expect((dialog.find('input').element as HTMLInputElement).value).toBe('fr_mock')
+  await dialog.trigger('cancel')
+  expect((dialog.element as HTMLDialogElement).open).toBe(true)
+  await dialog.find('button.primary').trigger('click')
+  await flushPromises()
+  expect((dialog.element as HTMLDialogElement).open).toBe(false)
+  expect(page.html()).not.toContain('fr_mock')
+})
+
+test('a dialog without the dismissible prop closes on Escape', async () => {
+  const dialog = mount(AppDialog, { props: { open: true }, attachTo: document.body })
+  await dialog.trigger('cancel')
+  expect(dialog.emitted('update:open')).toEqual([[false]])
+})

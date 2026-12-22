@@ -1,0 +1,26 @@
+import { createApp } from 'vue'
+import App from './App.vue'
+import { loadTransport, transportKey } from './api/api'
+import { createAppRouter, sessionEnded } from './router'
+import './styles/index.css'
+
+// The server sends a relative <base>, which would move with the address, so it is made absolute once.
+// `pnpm dev` sends none, and its app root is "/".
+let tag = document.querySelector('base')
+if (!tag) {
+  tag = document.createElement('base')
+  tag.setAttribute('href', import.meta.env.DEV ? '/' : './')
+  document.head.prepend(tag)
+}
+tag.href = tag.href
+const root = new URL(document.baseURI).pathname
+
+async function start() {
+  let ended = () => {}
+  const api = await loadTransport(() => ended())
+  const router = createAppRouter(api, root)
+  ended = () => sessionEnded(router)
+  createApp(App).provide(transportKey, api).use(router).mount('#app')
+}
+
+void start()

@@ -1,0 +1,157 @@
+"""Builds the service: the stores, one upstream client, every route, errors, startup and shutdown."""
+from __future__ import annotations
+
+import logging
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
+from starlette.requests import ClientDisconnect, Request
+from starlette.responses import JSONResponse, RedirectResponse, Response
+from starlette.routing import Route, request_response
+
+from . import fcc_admin
+from .api import account, connections, freemodels, move, overview
+from .auth import Auth
+from .benchmark import Benchmarks
+from .errors import RouterError
+from .gateway import Gateway
+from .live import LiveRoutes
+from .pages import Pages
+from .pinned import PinnedModels
+from .pins import PinStore
+from .previews import Previews
+from .registry import Registry
+from .serving import Serving
+from .serving_stream import log_failure
+from .settings_db import SecretKeyError, SettingsDb
+from .sources import SourceStore
+
+FCC_ADMIN = "http://fcc:8081"  # inside the stack only, never published
+FRAME_ANCESTORS = "http://scutiserver1.local:29659 http://scutiserver1.local:29880"
+
+log = logging.getLogger("uvicorn.error")
+
+
+def _error(error: RouterError, headers: dict | None = None) -> JSONResponse:
+    headers = dict(headers or {})
+    if error.retry_after:
+        headers["retry-after"] = error.retry_after
+    if error.final:
+        headers["x-should-retry"] = "false"
+    return JSONResponse(error.body(), error.status, headers=headers)
+
+
+async def _router_error(request: Request, error: RouterError) -> Response:
+    log_failure(error)
+    return _error(error)
+
+
+async def _http_error(request: Request, error: HTTPException) -> Response:
+    return _error(RouterError(error.status_code, error.detail), error.headers)
+
+
+async def _secret_key_error(request: Request, error: SecretKeyError) -> Response:
+    failure = RouterError(500, str(error))
+    log_failure(failure)
+    return _error(failure)
+
+
+class _Unexpected:
+    """Any other failure: only its type and place are logged, since its text can quote a header or an answer."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        started = False
+
+        async def tracked(message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracked)
+        except ClientDisconnect:
+            pass
+        except Exception as error:
+            frame = error.__traceback__
+            while frame.tb_next:
+                frame = frame.tb_next
+            log.error("Unexpected %s at %s:%s", type(error).__name__, frame.tb_frame.f_code.co_filename,
+                      frame.tb_lineno)
+            # Once the answer has started it stays unfinished, so the server drops the connection.
+            if not started:
+                await _error(RouterError(500, "FreeRouter failed to handle the request."))(scope, receive, send)
+
+
+async def _health(request: Request) -> Response:
+    return JSONResponse({"status": "ok"})
+
+
+async def _root(request: Request) -> Response:
+    return RedirectResponse("dashboard")  # relative, so it also works below a path prefix
+
+
+def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None = None,
+              ping_interval: float = 15, web_dir: Path | str | None = None) -> Starlette:
+    """`transport` fakes every upstream in tests. `web_dir` defaults to ./web, the built UI."""
+    data_dir = Path(data_dir)
+    sources = SourceStore(SettingsDb(data_dir))  # first: it creates the data folder
+    auth = Auth(data_dir)
+    http = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(30, read=600, write=60),
+                             follow_redirects=False, trust_env=False)
+    registry = Registry(data_dir, sources.load, transport)
+    gateway = Gateway(registry, sources.load, http)
+    pins = PinStore(data_dir)
+    pinned = PinnedModels(data_dir)
+    previews = Previews()
+    benchmarks = Benchmarks(registry, gateway, previews)
+    serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval)
+
+    @asynccontextmanager
+    async def lifespan(app: Starlette):
+        await auth.admin.log_setup_code(log)  # logs a code only while no password is set
+        try:
+            yield
+        finally:
+            try:
+                await benchmarks.shutdown()  # its runs still use the client
+            finally:
+                await http.aclose()
+
+    app = Starlette(
+        routes=[
+            Route("/health", _health),
+            Route("/", _root),
+            *serving.routes(),
+            *account.routes(auth),
+            *connections.routes(auth, sources, registry, http),
+            *overview.routes(auth, registry, sources, http),
+            *freemodels.routes(auth, registry, pinned, sources),
+            *benchmarks.routes(auth),
+            *move.routes(auth, sources, registry, pins, pinned),
+            *fcc_admin.routes(auth, http, FCC_ADMIN),
+        ],
+        middleware=[Middleware(_Unexpected)],
+        exception_handlers={RouterError: _router_error, HTTPException: _http_error,
+                            SecretKeyError: _secret_key_error},
+        lifespan=lifespan,
+    )
+    pages = request_response(Pages(Path("web" if web_dir is None else web_dir),
+                                   os.environ.get("SERVICE_FRAME_ANCESTORS", FRAME_ANCESTORS)).__call__)
+    not_found = app.router.default
+
+    async def fallback(scope, receive, send) -> None:
+        await (pages if scope["type"] == "http" else not_found)(scope, receive, send)
+
+    app.router.default = fallback
+    app.router.redirect_slashes = False  # its redirects are absolute, which breaks behind a proxy
+    return app
