@@ -141,7 +141,7 @@ class Serving:
     async def models(self, request: Request) -> Response:
         await self._auth.require_client(request)
         rows = (await choices(self._registry, self._pinned))["models"]
-        return JSONResponse({"data": [{"id": row["id"], "display_name": row["label"], "available": row["available"],
+        return JSONResponse({"data": [{"type": "model", "id": row["id"], "display_name": row["label"], "available": row["available"],
                                        "tier": row["tier"], "group": row["group"], "pinned": row["pinned"]}
                                       for row in rows]})
 
