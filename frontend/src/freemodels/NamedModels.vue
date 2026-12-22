@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { transportKey } from '../api/api'
 import type { FreeModel } from '../api/api'
 import { pressOnly } from '../ui/usePress'
@@ -14,28 +14,47 @@ const pinning = ref('')
 const error = ref('')
 
 const MAX_PINNED = 20 // the server enforces it, see pinned.py
-const full = computed(() => props.models.filter((item) => item.pinned).length >= MAX_PINNED)
+// A move shows at once, before the server answers; fresh data replaces it.
+const moved = ref<Record<string, boolean>>({})
+watch(() => props.models, () => { moved.value = {} })
+const models = computed(() => props.models.map((item) => (item.id in moved.value ? { ...item, pinned: moved.value[item.id] } : item)))
+const full = computed(() => models.value.filter((item) => item.pinned).length >= MAX_PINNED)
+const dragged = ref<FreeModel>()
 
 const groups = computed(() => [
-  { title: 'Pinned named models', description: `Quick access in your chat model picker. ${MAX_PINNED} at most.`, size: 10,
-    choices: props.models.filter((item) => item.pinned), empty: 'No pinned named model. Pin one from the list of other models.' },
+  { title: 'Pinned named models', description: `Quick access in your chat model picker. Drag models here or out. ${MAX_PINNED} at most.`, size: 10,
+    pinned: true, choices: models.value.filter((item) => item.pinned), empty: 'No pinned named model. Drag or pin one from the list of other models.' },
   { title: 'Other named models', description: 'Inspect routing or pin a model for quick access.', size: 20,
-    choices: props.models.filter((item) => !item.pinned), empty: 'Every named model is pinned.' },
+    pinned: false, choices: models.value.filter((item) => !item.pinned), empty: 'Every named model is pinned.' },
 ])
 
-async function togglePin(choice: FreeModel, event: Event) {
-  if (pinning.value) return
-  pressOnly(event.currentTarget as HTMLElement)
+const accepts = (pinned: boolean) => !!dragged.value && !pinning.value && dragged.value.pinned !== pinned && !(pinned && full.value)
+
+async function setPinned(choice: FreeModel, pinned: boolean) {
+  if (pinning.value || (pinned && full.value)) return
   pinning.value = choice.id
+  moved.value = { ...moved.value, [choice.id]: pinned }
   error.value = ''
   try {
-    await api.putFreeModelsPinned(choice.id, !choice.pinned)
+    await api.putFreeModelsPinned(choice.id, pinned)
     emit('changed')
   } catch (failure) {
+    delete moved.value[choice.id]
     error.value = errorText(failure)
   } finally {
     pinning.value = ''
   }
+}
+
+function togglePin(choice: FreeModel, event: Event) {
+  pressOnly(event.currentTarget as HTMLElement)
+  void setPinned(choice, !choice.pinned)
+}
+
+function drop(pinned: boolean) {
+  const choice = dragged.value
+  dragged.value = undefined // the dragged tile moves away, so it may never report dragend
+  if (choice) void setPinned(choice, pinned)
 }
 </script>
 
@@ -43,6 +62,6 @@ async function togglePin(choice: FreeModel, event: Event) {
   <p v-if="error" class="small error result-note" role="alert">{{ error }}</p>
   <div class="named-grid">
     <NamedGroup v-for="group in groups" :key="group.title" v-bind="group" :loaded="loaded" :loading="loading" :pinning="pinning" :full="full"
-      @open="emit('open', $event)" @pin="togglePin" />
+      :droppable="accepts(group.pinned)" @open="emit('open', $event)" @pin="togglePin" @drag="dragged = $event" @drop-model="drop(group.pinned)" />
   </div>
 </template>

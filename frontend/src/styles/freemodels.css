@@ -97,14 +97,24 @@
 .freemodels-status .freemodels-named-models { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 64px; gap: 8px; }
 @container (min-width: 560px) { .freemodels-status .freemodels-named-models { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1150px) { .freemodels-status .freemodels-named-models { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.freemodels-status .freemodels-named-models .freemodels-tile { grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
+.freemodels-status .freemodels-named-models .freemodels-tile { grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; cursor: grab; transition: background-color .16s, border-color .16s, transform .16s, box-shadow .16s; }
+/* The whole panel is the hover target and, through the button's overlay, the press target. */
+.freemodels-status .freemodels-named-models .freemodels-tile:hover { background: var(--hover); border-color: var(--edge); transform: translateY(-2px); box-shadow: 0 6px 16px #0003; }
+.freemodels-status .freemodels-named-models .freemodels-tile:active { transform: none; box-shadow: none; }
+.freemodels-status .freemodels-named-models .freemodels-tile[aria-busy] { opacity: .55; cursor: progress; }
+.freemodels-status .freemodels-named-models .freemodels-tier-button::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.freemodels-status .named-grid > section[data-drop] { border: 1px dashed var(--accent); }
+.freemodels-status .named-grid > section[data-drop=over] { background: var(--accent-soft); }
 .freemodels-status .freemodels-named-models .freemodels-tier { grid-template-columns: 17px minmax(0, 1fr); border-color: transparent; padding: 8px 6px; min-height: 54px; gap: 10px; background: transparent; }
-.freemodels-status .freemodels-named-models .freemodels-tier:hover { background: var(--hover); }
+.freemodels-status .freemodels-named-models .freemodels-tier:is(:hover, :active):not(:disabled) { background: transparent; transform: none; }
 .freemodels-status .freemodels-named-models .freemodels-tier-copy { padding: 0; gap: 4px; }
 .freemodels-status .freemodels-named-models .freemodels-tier-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .freemodels-status .named-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; color: var(--muted); font-size: 11px; }
-.freemodels-status .freemodels-named-models .freemodels-pin { position: static; transform: none; width: 44px; height: 44px; }
-.freemodels-status .freemodels-named-models .freemodels-pin .icon { width: 17px; height: 17px; }
+.freemodels-status .freemodels-named-models .freemodels-pin { position: relative; z-index: 1; inset: auto; transform: none; width: 32px; height: 32px; justify-self: end; }
+.freemodels-status .freemodels-named-models .freemodels-pin::before { content: ""; position: absolute; inset: -6px; }
+.freemodels-status .freemodels-named-models .freemodels-pin:is(:hover, :focus-visible):not(:disabled) { background: var(--pressed-bg); }
+.freemodels-status .freemodels-named-models .freemodels-pin .icon { width: 17px; height: 17px; transition: transform .2s cubic-bezier(.2, .8, .3, 1.4); }
+.freemodels-status .freemodels-named-models .freemodels-pin:hover:not(:disabled) .icon { transform: rotate(-30deg) scale(1.2); }
 @container (max-width: 730px) {
   .freemodels-status .smart-tier-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

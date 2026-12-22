@@ -8,9 +8,31 @@ const BATCH = 6
 
 const props = defineProps<{
   title: string; description: string; empty: string
-  choices: FreeModel[]; size: number; loaded: boolean; loading: boolean; pinning: string; full: boolean
+  choices: FreeModel[]; size: number; loaded: boolean; loading: boolean; pinning: string; full: boolean; droppable?: boolean
 }>()
-const emit = defineEmits<{ open: [choice: FreeModel]; pin: [choice: FreeModel, event: Event] }>()
+const emit = defineEmits<{
+  open: [choice: FreeModel]; pin: [choice: FreeModel, event: Event]; drag: [choice?: FreeModel]; dropModel: []
+}>()
+
+const over = ref(false)
+function start(choice: FreeModel, event: DragEvent) {
+  event.dataTransfer?.setData('text/plain', choice.id) // Firefox starts no drag without data
+  emit('drag', choice)
+}
+function hover(event: DragEvent) {
+  if (!props.droppable) return
+  event.preventDefault()
+  over.value = true
+}
+function leave(event: DragEvent) {
+  if (!(event.currentTarget as Node).contains(event.relatedTarget as Node | null)) over.value = false
+}
+function release(event: DragEvent) {
+  over.value = false
+  if (!props.droppable) return
+  event.preventDefault()
+  emit('dropModel')
+}
 
 const page = ref(0)
 const pages = computed(() => Math.max(1, Math.ceil(props.choices.length / props.size)))
@@ -41,7 +63,8 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
 </script>
 
 <template>
-  <section class="connections-section status-block">
+  <section class="connections-section status-block" :data-drop="droppable ? (over ? 'over' : 'ready') : undefined"
+    @dragenter="hover" @dragover="hover" @dragleave="leave" @drop="release">
     <h3>{{ title }}</h3>
     <p class="status-caption">{{ description }}</p>
     <div class="freemodels-tiers freemodels-named-models" :aria-busy="loading ? 'true' : undefined">
@@ -51,7 +74,8 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
         </div>
       </template>
       <template v-else>
-        <div v-for="choice in onPage.slice(0, shown)" :key="choice.id" class="freemodels-tile">
+        <div v-for="choice in onPage.slice(0, shown)" :key="choice.id" class="freemodels-tile" :draggable="!pinning"
+          :aria-busy="pinning === choice.id || undefined" @dragstart="start(choice, $event)" @dragend="emit('drag'); over = false">
           <button class="freemodels-tier freemodels-tier-button" type="button" :data-available="choice.available ? '' : undefined"
             aria-haspopup="dialog" @click="emit('open', choice)">
             <Icon :name="glyph(choice)" extra="freemodels-tier-icon" />
@@ -63,7 +87,7 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
               </span>
             </span>
           </button>
-          <button class="icon-button freemodels-pin" type="button" :disabled="pinning === choice.id || (full && !choice.pinned)"
+          <button class="icon-button freemodels-pin" type="button" :disabled="!!pinning || (full && !choice.pinned)"
             :aria-pressed="choice.pinned ? 'true' : 'false'" :aria-label="`${choice.pinned ? 'Unpin' : 'Pin'} ${tierLabel(choice)}`"
             :title="choice.pinned ? 'Unpin' : full ? 'Pin limit reached. Unpin one first.' : 'Pin'" @click="emit('pin', choice, $event)">
             <Icon name="pin" />
