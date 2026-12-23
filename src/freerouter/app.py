@@ -39,6 +39,7 @@ from .serving_stream import log_failure
 from .sessionlog import SessionLog, SessionStore
 from .settings_db import SecretKeyError, SettingsDb
 from .sources import SourceStore
+from .stalls import FreezeWatch, SlowRequests, Stalls
 
 FCC_ADMIN = "http://fcc:8081"  # inside the stack only, never published
 FRAME_ANCESTORS = "http://scutiserver1.local:29659 http://scutiserver1.local:29880"
@@ -129,14 +130,21 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)
     history = ProviderHistory(data_dir)
     watch = ProviderWatch(registry, sources.load, http, history)
+    stalls = Stalls()
+    freezes = FreezeWatch(stalls)
     media = Media(sources.load, http, settings, auth, session_log)
     serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log, media=media)
+
+    async def stall_list(request: Request) -> Response:
+        await auth.require_admin(request)
+        return JSONResponse({"stalls": stalls.items()}, headers={"cache-control": "no-store"})
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
         await auth.admin.log_setup_code(log)  # logs a code only while no password is set
         await session_log.start()
         if transport is None:  # a test transport never starts the loops
+            await freezes.start()
             await autoprobe.start()
             await watch.start()
             media.start()
@@ -144,6 +152,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             yield
         finally:
             try:
+                await freezes.stop()
                 await media.stop()
                 await watch.stop()
                 await autoprobe.stop()  # probes use the client and the log
@@ -158,6 +167,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
         routes=[
             Route("/health", _health),
             Route("/", _root),
+            Route("/api/stalls", stall_list),
             *serving.routes(),
             *media.routes(),
             *media_api.routes(auth, media),
@@ -172,7 +182,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *sessions_api.routes(auth, records, session_log, settings),
             *analysis.routes(auth, records, history),
         ],
-        middleware=[Middleware(_Unexpected)],
+        middleware=[Middleware(SlowRequests, stalls=stalls), Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,
                             SecretKeyError: _secret_key_error},
         lifespan=lifespan,

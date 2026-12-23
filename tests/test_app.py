@@ -103,9 +103,11 @@ def test_unknown_calls_are_json_and_need_no_guessing(site):
 def test_first_run_sign_in_and_sign_out(site):
     assert site.get("/api/auth").json() == {"setup": True, "signed_in": False}
     assert site.get("/api/overview").status_code == 401
+    assert site.get("/api/stalls").status_code == 401
     answer = set_up(site)
     assert answer.is_success and "httponly" in answer.headers["set-cookie"].lower()
     assert site.get("/api/auth").json() == {"setup": False, "signed_in": True}
+    assert site.get("/api/stalls").json() == {"stalls": []}
     overview = site.get("/api/overview")
     assert overview.status_code == 200 and len(overview.json()["providers"]) == 4
     assert "mock-secret" not in overview.text

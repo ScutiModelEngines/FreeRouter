@@ -30,6 +30,7 @@ Modules in `src/freerouter/`:
 - `providers.py`, `sources.py`, `settings_db.py` - provider list, saved connections, encrypted settings.
 - `auth.py`, `web_request.py` - admin session, client keys, request checks. `admin_sessions.py` saves session digests so a restart keeps the sign-in.
 - `api/` - `/api/*`; `benchmark.py`, `benchmark_plan.py`, `probe.py` - custom benchmark; `benchmark_log.py` keeps the last 100 finished runs in `benchmarks.db`; `previews.py`.
+- `stalls.py` - logs requests that start after 2 s (not model calls) and event loop freezes over 1 s with their code place; `/api/stalls` shows the last 100 since the start.
 - `fcc_admin.py` - `/admin/*` proxy to FreeClaudeCode; `freellmapi_admin.py` - FreeLLMAPI dashboard login.
 
 ## Rules
