@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { SessionRow, TurnLabel } from '../api/api'
-import { errorText, providerLabel, useApi, when } from '../dashboard/util'
+import { errorText, useApi } from '../dashboard/util'
 import { ROUTER_OPTIONS } from '../freemodels/constants'
-import { LABELS } from '../sessions/format'
+import { byDay, clock, LABELS, turnCount } from '../sessions/format'
 import RecordSettings from '../sessions/RecordSettings.vue'
 import SessionView from '../sessions/SessionView.vue'
 import Icon from '../ui/Icon.vue'
@@ -21,10 +21,10 @@ const rows = shallowRef<SessionRow[]>()
 const next = ref<string | null>(null)
 const loading = ref(false)
 const error = ref('')
-const detail = ref<HTMLElement>()
 let controller: AbortController | undefined
 
 const selected = computed(() => String(route.params.id ?? ''))
+const days = computed(() => byDay(rows.value ?? []))
 const labelOptions = [{ label: 'Any label', value: '' }, ...LABELS.map(([value, text]) => ({ value, label: text }))]
 const providerOptions = [{ label: 'Any provider', value: '' }, ...ROUTER_OPTIONS.map(([value, text]) => ({ value, label: text }))]
 
@@ -48,12 +48,6 @@ async function load(cursor?: string) {
 watch([label, provider], () => void load(), { immediate: true })
 onUnmounted(() => controller?.abort())
 
-// A row far down the list opens its session at the top, not above the view.
-watch(selected, async (id) => {
-  await nextTick()
-  if (id && detail.value && detail.value.getBoundingClientRect().top < 0) detail.value.scrollIntoView()
-})
-
 function relabel(id: string, labels: Record<TurnLabel, number>) {
   rows.value = rows.value?.map((row) => (row.id === id ? { ...row, labels } : row))
 }
@@ -61,70 +55,96 @@ function deleted(id: string) {
   rows.value = rows.value?.filter((row) => row.id !== id)
   if (selected.value === id) void router.replace('/sessions')
 }
-
-const labelText = (row: SessionRow) => LABELS.filter(([value]) => row.labels[value])
-  .map(([value, text]) => `${text} ${row.labels[value]}`).join(' · ')
 </script>
 
 <template>
-  <div class="page dash">
+  <div class="page dash sessions-page" :class="{ open: selected }">
     <h2 class="sr-only">Sessions</h2>
-    <RecordSettings />
-    <div class="split" :class="{ open: selected }">
-      <section class="list" aria-label="Session list">
-        <div class="row wrap">
-          <SelectMenu v-model:value="label" label="Label" :options="labelOptions" />
-          <SelectMenu v-model:value="provider" label="Provider" :options="providerOptions" />
-          <span class="grow" />
-          <button class="icon-button" type="button" aria-label="Refresh sessions" title="Refresh sessions" :aria-busy="loading" @click="load()">
-            <span v-if="loading" class="spinner" /><Icon v-else name="refresh" />
-          </button>
-        </div>
+    <section class="panel list" aria-label="Session list">
+      <header class="panel-head">
+        <h3 class="grow">Recorded sessions</h3>
+        <RecordSettings />
+        <button class="icon-button" type="button" aria-label="Refresh sessions" title="Refresh sessions" :aria-busy="loading" @click="load()">
+          <span v-if="loading" class="spinner" /><Icon v-else name="refresh" />
+        </button>
+      </header>
+      <div class="filters">
+        <SelectMenu v-model:value="label" label="Label" :options="labelOptions" />
+        <SelectMenu v-model:value="provider" label="Provider" :options="providerOptions" />
+      </div>
+      <div class="scroll">
         <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="load()">Retry</button></p>
-        <ul v-if="rows?.length">
-          <li v-for="row in rows" :key="row.id">
-            <RouterLink :to="`/sessions/${encodeURIComponent(row.id)}`" :aria-current="row.id === selected ? 'page' : undefined">
-              <span class="row spread"><strong>{{ when(row.last_at) }}</strong><span class="small muted">{{ row.client }}</span></span>
-              <span class="small muted">{{ row.turns }} turns<span v-if="row.errors" class="error"> · {{ row.errors }} failed</span> · {{ row.models.join(', ') }}</span>
-              <span v-if="labelText(row)" class="small">{{ labelText(row) }}</span>
-            </RouterLink>
-          </li>
-        </ul>
-        <p v-else-if="rows" class="muted">{{ label || provider ? `No sessions match these filters.` : 'No sessions yet.' }}</p>
+        <template v-if="rows?.length">
+          <section v-for="day in days" :key="day.title" :aria-label="day.title">
+            <h4 class="small muted">{{ day.title }}</h4>
+            <ul>
+              <li v-for="row in day.rows" :key="row.id">
+                <RouterLink :to="`/sessions/${encodeURIComponent(row.id)}`" :aria-current="row.id === selected ? 'page' : undefined">
+                  <span class="row spread"><strong class="number">{{ clock(row.last_at) }}</strong><span class="small muted client">{{ row.client }}</span></span>
+                  <span class="small muted">{{ row.models.join(', ') }}</span>
+                  <span class="tags small">
+                    <span class="tag">{{ turnCount(row.turns) }}</span>
+                    <span v-if="row.errors" class="tag bad">{{ row.errors }} failed</span>
+                    <template v-for="[value, text] in LABELS" :key="value">
+                      <span v-if="row.labels[value]" class="tag" :class="value === 'good' ? 'good' : 'bad'">{{ text }} {{ row.labels[value] }}</span>
+                    </template>
+                  </span>
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+        </template>
+        <p v-else-if="rows" class="muted empty">{{ label || provider ? 'No sessions match these filters.' : 'No sessions yet.' }}</p>
         <div v-else-if="loading" role="status" aria-label="Loading sessions" class="skeletons">
-          <div v-for="index in 4" :key="index" class="skeleton" />
+          <div v-for="index in 5" :key="index" class="skeleton" />
         </div>
-        <button v-if="rows && next" class="secondary" type="button" :aria-busy="loading" :disabled="loading" @click="load(next)">
+        <button v-if="rows && next" class="secondary more" type="button" :aria-busy="loading" :disabled="loading" @click="load(next)">
           {{ loading ? 'Loading…' : 'Load more' }}
         </button>
-      </section>
-      <section ref="detail" class="detail" aria-label="Session">
-        <template v-if="selected">
-          <RouterLink to="/sessions" class="back">Back to the list</RouterLink>
-          <SessionView :key="selected" :id="selected" @labels="relabel" @deleted="deleted" />
-        </template>
-        <p v-else class="muted">Select a session to see its turns{{ provider ? ` (filtered to ${providerLabel(provider)})` : '' }}.</p>
-      </section>
-    </div>
+      </div>
+    </section>
+    <section class="panel detail" aria-label="Session">
+      <SessionView v-if="selected" :key="selected" :id="selected" @labels="relabel" @deleted="deleted" />
+      <div v-else class="pick muted">
+        <Icon name="clock" />
+        <p>Select a session to read its conversation.</p>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.split { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 2.4fr); gap: 16px; align-items: start; }
-.list { position: sticky; top: 0; display: grid; gap: 8px; align-content: start; min-width: 0; max-height: calc(var(--view-height) - 90px); overflow-y: auto; scrollbar-gutter: stable; padding: 2px; }
-.detail { display: grid; gap: 12px; align-content: start; min-width: 0; }
-ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-ul a { display: grid; gap: 2px; padding: 10px 12px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; background: var(--panel); }
+/* The page itself never scrolls: the list and the conversation each scroll in their own panel. */
+.sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.panel-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 8px 8px 8px 14px; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; padding: 0 14px 12px; border-bottom: 1px solid var(--line); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 0 8px 10px; }
+h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 4px 6px; background: var(--surface); font-weight: 600; }
+ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+ul a { display: grid; gap: 4px; padding: 10px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; transition: background-color .12s; }
 ul a:hover { background: var(--hover); }
-ul a[aria-current=page] { background: var(--accent-soft); font-weight: 700; }
-.skeletons { display: grid; gap: 4px; }
-.skeleton { height: 62px; border-radius: var(--radius); background: var(--panel); animation: pulse 1.2s ease-in-out infinite alternate; }
-@keyframes pulse { to { opacity: .45; } }
-.back { display: none; }
+ul a:active { background: var(--pressed-bg); }
+ul a:focus-visible { outline-offset: -2px; }
+ul a[aria-current=page] { background: var(--accent-soft); }
+.client { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 2px; }
+.tag { padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
+.tag.good { color: var(--positive); }
+.tag.bad { color: var(--error); }
+.empty { padding: 14px 4px; }
+.more { width: calc(100% - 4px); margin-block-start: 8px; }
+.skeletons { display: grid; gap: 8px; padding-block-start: 12px; }
+.skeleton { height: 78px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.pick { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
+.pick .icon { width: 28px; height: 28px; }
 @media (max-width: 899px) {
-  .split { grid-template-columns: minmax(0, 1fr); }
-  .list { position: static; max-height: none; }
-  .split:not(.open) .detail, .split.open .list { display: none; }
-  .back { display: inline-block; justify-self: start; padding: 8px 0; }
+  .sessions-page { grid-template-columns: minmax(0, 1fr); }
+  .sessions-page:not(.open) .detail, .sessions-page.open .list { display: none; }
+}
+/* Too short for a fixed head: the whole panel scrolls. */
+@media (max-height: 480px) {
+  .panel { overflow-y: auto; scrollbar-gutter: stable; }
+  .scroll { flex: none; overflow: visible; }
 }
 </style>

@@ -17,10 +17,10 @@ export function fakeRecords(): Records {
     response: { content: [{ type: 'text', text: 'Demo answer.' }, { type: 'tool_use', name: 'Read', input: { file_path: 'a.py' } }] },
     ...fields,
   })
-  let sessions: SessionDetail[] = [0, 1].map((index) => ({
-    id: `demo-session-${index}`, client: 'laptop', session_id: `demo-${index}`, started_at: now - 7200 * (index + 1),
-    last_at: now - 3600 * (index + 1), turns: 0, errors: 0, models: [], labels: { good: 0, bad: 0, wrong_model: 0 },
-    items: index ? [turn('t3', now - 7200, {
+  let sessions: SessionDetail[] = Array.from({ length: 12 }, (_, index) => ({
+    id: `demo-session-${index}`, client: 'laptop', session_id: `demo-${index}`, started_at: now - 3600 - 21600 * index - 600,
+    last_at: now - 3600 - 21600 * index, turns: 0, errors: 0, models: [], labels: { good: 0, bad: 0, wrong_model: 0 },
+    items: index > 1 ? [turn(`t${index + 2}`, now - 3600 - 21600 * index)] : index ? [turn('t3', now - 25200, {
       status: 502, error: 'No route answered.', response: null, reported_model: null, first_ms: null, usage: null,
       attempts: [{ router: 'opencode', model_id: 'demo/beta', upstream_id: 'demo', outcome: 'timeout', ms: 120000 }],
     })] : [turn('t1', now - 3700), turn('t2', now - 3600, {

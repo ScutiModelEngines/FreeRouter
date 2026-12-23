@@ -4,7 +4,7 @@ import type { SessionDetail, TurnLabel } from '../api/api'
 import ConfirmDialog from '../dashboard/ConfirmDialog.vue'
 import { errorText, useApi, when } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
-import { LABELS } from './format'
+import { LABELS, turnCount } from './format'
 import TurnCard from './TurnCard.vue'
 
 /** Keyed by id in the parent, so one instance shows one session. */
@@ -44,32 +44,45 @@ async function remove() {
 </script>
 
 <template>
-  <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="load">Retry</button></p>
-  <template v-else-if="session">
-    <div class="row spread">
-      <div class="title">
-        <h3>{{ session.session_id || 'Session without an ID' }}</h3>
-        <p class="small muted">{{ session.client }} · started {{ when(session.started_at) }} · {{ session.turns }} turns</p>
-      </div>
-      <button class="icon-button error" type="button" aria-label="Delete session" title="Delete session" @click="deleting = true">
-        <Icon name="trash" />
-      </button>
+  <header class="head">
+    <RouterLink to="/sessions" class="icon-button back" aria-label="Back to the list" title="Back to the list"><Icon name="chevron" /></RouterLink>
+    <div class="title">
+      <template v-if="session">
+        <h3 :title="session.session_id">{{ session.session_id || 'Session without an ID' }}</h3>
+        <p class="small muted">{{ session.client }} · started {{ when(session.started_at) }} · {{ turnCount(session.turns) }}</p>
+      </template>
+      <template v-else-if="!error"><span class="dash-value wide" /><span class="dash-value wide" /></template>
     </div>
-    <TurnCard v-for="turn in session.items" :key="turn.id" :turn="turn" @labelled="(label, note) => labelled(turn.id, label, note)" />
-    <ConfirmDialog v-model:open="deleting" title="Delete this session?" action="Delete" :work="remove">
-      Its turns, labels and notes are removed. This cannot be undone.
-    </ConfirmDialog>
-  </template>
-  <div v-else role="status" aria-label="Loading session" class="skeletons">
-    <span class="spinner" />
-    <div class="skeleton" /><div class="skeleton tall" /><div class="skeleton tall" />
+    <button class="icon-button error" type="button" aria-label="Delete session" title="Delete session" :disabled="!session" @click="deleting = true">
+      <Icon name="trash" />
+    </button>
+  </header>
+  <div class="turns">
+    <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="load">Retry</button></p>
+    <TurnCard v-for="turn in session?.items" :key="turn.id" :turn="turn" @labelled="(label, note) => labelled(turn.id, label, note)" />
+    <div v-if="!session && !error" role="status" aria-label="Loading session" class="skeletons">
+      <div class="skeleton mine" /><div class="skeleton" /><div class="skeleton mine" /><div class="skeleton" />
+    </div>
   </div>
+  <ConfirmDialog v-model:open="deleting" title="Delete this session?" action="Delete" :work="remove">
+    Its turns, labels and notes are removed. This cannot be undone.
+  </ConfirmDialog>
 </template>
 
 <style scoped>
-.title { min-width: 0; overflow-wrap: anywhere; }
-.skeletons { display: grid; gap: 12px; }
-.skeleton { height: 48px; border-radius: var(--radius); background: var(--panel); animation: pulse 1.2s ease-in-out infinite alternate; }
-.skeleton.tall { height: 180px; }
-@keyframes pulse { to { opacity: .45; } }
+.head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 56px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
+.title { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.title h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title .dash-value { margin-block: 4px; }
+.back { display: none; }
+.back .icon { rotate: 180deg; }
+.turns { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 6px 0 16px; background: var(--panel); }
+.skeletons { display: grid; gap: 16px; padding-block: 20px; }
+.skeleton { width: 70%; height: 96px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.skeleton.mine { width: 45%; height: 48px; justify-self: end; }
+@media (max-width: 899px) {
+  .head { padding-inline-start: 8px; }
+  .back { display: inline-grid; }
+}
+@media (max-height: 480px) { .turns { flex: none; overflow: visible; } }
 </style>
