@@ -239,11 +239,17 @@ async def test_the_models_page_can_start_with_the_last_list(site):
     lists = lambda: sum(call.url.path == "/v1/models" for call in site.calls)
     first = (await site.client.get("/api/freemodels?cached=1")).json()
     before = lists()
-    again = (await site.client.get("/api/freemodels?cached=1")).json()
-    assert before and lists() == before  # no provider was asked again
-    assert first["sources"] == again["sources"] == [{"router": "omniroute", "available": 1, "disabled": 0}]
-    await site.client.get("/api/freemodels")
-    assert lists() > before
+    assert before and first["sources"] == [{"router": "omniroute", "available": 1, "disabled": 0}]
+    await give_tier(site.registry, "omniroute", GEMINI)
+    before = lists()
+    assert (await site.client.get("/api/freemodels?cached=1")).json() == first  # as it was, and no provider is asked
+    assert lists() == before
+    fresh = (await site.client.get("/api/freemodels")).json()
+    assert lists() > before and fresh != first
+    assert (await site.client.get("/api/freemodels?cached=1")).json() == fresh
+    assert (await site.client.get("/api/freemodels?cached=1", headers={"accept-encoding": "identity"})).json() == fresh
+    site.client.cookies.clear()
+    assert (await site.client.get("/api/freemodels?cached=1")).status_code == 401
 
 
 async def test_pins_and_the_freellmapi_switch(site):

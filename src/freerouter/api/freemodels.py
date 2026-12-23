@@ -48,17 +48,21 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         await auth.require_admin(request)
         return JSONResponse(await views.choices(registry, pinned), headers=_NO_STORE)
 
+    last: dict[bool, bytes] = {}  # the newest answers, compressed: several MB of similar rows
+
     async def get_state(request: Request) -> Response:
         await auth.require_admin(request)
-        data = await views.state(registry, pinned, sources,
-                                 request.query_params.get("unavailable") == "1",
-                                 cached=request.query_params.get("cached") == "1")
-        data["admin_login"] = await asyncio.to_thread(sources.login) is not None
-        body = await asyncio.to_thread(_encoded, data)
+        unavailable, cached = (request.query_params.get(name) == "1" for name in ("unavailable", "cached"))
+        body = last.get(unavailable) if cached else None
+        if body is None:
+            data = await views.state(registry, pinned, sources, unavailable, cached=cached)
+            data["admin_login"] = await asyncio.to_thread(sources.login) is not None
+            body = last[unavailable] = await asyncio.to_thread(lambda: gzip.compress(_encoded(data), 5))
         headers = {**_NO_STORE, "vary": "accept-encoding"}
-        if "gzip" in request.headers.get("accept-encoding", ""):  # several MB of similar rows
-            body = await asyncio.to_thread(gzip.compress, body, 5)
+        if "gzip" in request.headers.get("accept-encoding", ""):
             headers["content-encoding"] = "gzip"
+        else:
+            body = await asyncio.to_thread(gzip.decompress, body)
         return Response(body, media_type="application/json", headers=headers)
 
     async def get_admin(request: Request) -> Response:
