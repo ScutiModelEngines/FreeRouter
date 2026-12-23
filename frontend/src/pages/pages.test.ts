@@ -311,12 +311,36 @@ test('the dashboard shows every provider and its labels while loading, then five
   expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/routes', '/routes/cooldowns'])
 })
 
-test('the routes page lists everything and switches lists with the segmented button', async () => {
+test('the routes page switches lists with the segmented button', async () => {
   const overview = await fakeTransport().getOverview()
   const { page, router } = await open('/routes')
-  expect(page.findAll('tbody tr')).toHaveLength(overview.recent_routes.length)
+  expect(page.findAll('tbody tr')).toHaveLength(50)
   await router.push(page.findAll('.segmented a')[1].attributes('href')!)
   await flushPromises()
   expect(page.find('.segmented [aria-current]').text()).toBe('Active cooldowns')
   expect(page.findAll('tbody tr')).toHaveLength(overview.cooldowns.length)
+})
+
+test('the routes page shows 50 routes at a time and starts each list at its first page', async () => {
+  const overview = await fakeTransport().getOverview()
+  const many = (length: number) => Array.from({ length }, (_, n) => ({ ...overview.cooldowns[0], model: `demo/${n + 1}` }))
+  let cooldowns = many(120)
+  const { page, router } = await open('/routes/cooldowns', { getOverview: async () => ({ ...overview, recent_routes: [], cooldowns }) })
+  const next = () => page.findAll('.pager button')[1]
+  expect(page.findAll('tbody tr')).toHaveLength(50)
+  await next().trigger('click')
+  await next().trigger('click')
+  expect(page.findAll('tbody tr')).toHaveLength(20)
+  expect(page.find('.pager').text()).toContain('101–120 of 120')
+  expect(next().attributes('disabled')).toBeDefined()
+  cooldowns = many(60)
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(page.find('.pager').text()).toContain('51–60 of 60')
+  await router.push('/routes')
+  await flushPromises()
+  expect(page.find('.pager').exists()).toBe(false)
+  await router.push('/routes/cooldowns')
+  await flushPromises()
+  expect(page.find('.pager').text()).toContain('1–50 of 60')
 })

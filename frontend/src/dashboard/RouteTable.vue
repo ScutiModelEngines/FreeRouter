@@ -3,16 +3,16 @@ import type { Overview } from '../api/api'
 import { millis, percent, providerLabel, when } from './util'
 
 /** Without `overview` the rows are skeletons. */
-const props = defineProps<{ kind: 'recent' | 'cooldowns'; overview?: Overview; limit?: number }>()
+const props = withDefaults(defineProps<{ kind: 'recent' | 'cooldowns'; overview?: Overview; limit: number; offset?: number }>(), { offset: 0 })
 const LABELS = { recent: 'Recently used routes', cooldowns: 'Active cooldowns' }
 const HEADS = { recent: ['Route', 'Last used', 'Success', 'First token'], cooldowns: ['Route', 'Resets'] }
 
 function rows() {
   if (props.kind === 'recent') {
-    return props.overview!.recent_routes.slice(0, props.limit)
+    return props.overview!.recent_routes.slice(props.offset, props.offset + props.limit)
       .map((route) => ({ ...route, cells: [when(route.last_used_at), percent(route.success_rate), millis(route.first_token_ms)] }))
   }
-  return props.overview!.cooldowns.slice(0, props.limit).map((route) => ({ ...route, cells: [when(route.until)] }))
+  return props.overview!.cooldowns.slice(props.offset, props.offset + props.limit).map((route) => ({ ...route, cells: [when(route.until)] }))
 }
 </script>
 
