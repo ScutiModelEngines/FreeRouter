@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from .gateway import Gateway
 from .probe import BenchmarkRun, probe_route
-from .registry import TIERS, Registry, RouteEvidence
+from .registry import TIERS, Registry, RouteEvidence, RouteKey
 from .settings_db import SettingsDb
 
 INTERVAL = 900.0  # seconds between probes: one route each
@@ -37,6 +37,7 @@ class AutoProbe:
         self._gateway = gateway
         self._settings = settings
         self._busy = busy  # a manual benchmark is running
+        self._limited: dict[RouteKey, float] = {}  # when a probe last met a limit, which saves no observation
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
@@ -74,6 +75,8 @@ class AutoProbe:
         result = await self._probe(run, evidence)
         await self._save_used(day, used + run.attempted)  # a failed first request leaves the second unused
         if result is not None:
+            if result.get("rate_limited"):
+                self._limited[evidence.key] = time.time()
             result = {**result, "at": time.time()}
             await asyncio.to_thread(self._save_result, result)
         return result
@@ -109,8 +112,11 @@ class AutoProbe:
             history = await self._registry.observations(key)
             last = history[-1] if history else None
             at = last["at"] if last else 0.0
+            limited = self._limited.get(key, 0.0)
+            if now - limited <= FAILED_AGE:
+                continue
             if now - at > STALE_AGE or (last and not last["passed"] and now - at > FAILED_AGE):
-                due.append((at, evidence))
+                due.append((max(at, limited), evidence))
         return min(due, key=lambda item: item[0])[1] if due else None
 
     def _enabled(self) -> bool:

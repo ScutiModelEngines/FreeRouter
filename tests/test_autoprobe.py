@@ -76,3 +76,21 @@ async def test_a_manual_benchmark_stops_a_running_probe(tmp_path, monkeypatch):
     assert await asyncio.wait_for(probes.run_once(), 5) is None
     assert stopped == [VERIFIED]
     assert probes.status()["used_today"] == 1 and not probes.status()["results"]
+
+
+async def test_a_limited_route_is_not_probed_again_at_once(tmp_path, monkeypatch):
+    registry = Registry(tmp_path, lambda: SOURCES, httpx.MockTransport(upstream))
+    await give_tier(registry, "omniroute", VERIFIED)
+    probed = []
+
+    async def probe(registry, gateway, run, evidence):
+        probed.append(evidence.key.model_id)
+        run.attempted = 1
+        return {"model_id": evidence.key.model_id, "passed": False, "rate_limited": True}
+
+    monkeypatch.setattr(autoprobe, "probe_route", probe)
+    monkeypatch.setattr(autoprobe, "STALE_AGE", -1)
+    probes = autoprobe.AutoProbe(registry, None, SettingsDb(tmp_path), lambda: False)
+    assert await probes.run_once() and await probes.run_once() is None
+    monkeypatch.setattr(autoprobe, "FAILED_AGE", -1)  # an hour later
+    assert await probes.run_once() and probed == [VERIFIED] * 2

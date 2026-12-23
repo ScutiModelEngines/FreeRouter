@@ -186,3 +186,17 @@ async def test_the_first_token_time_skips_the_empty_opening_chunk(bench):
     await bench.qualify()
     results = (await finished(bench, await start(bench)))["results"]
     assert results and all(row["passed"] and row["first_ms"] >= 150 for row in results)
+
+
+async def test_a_rate_limit_rests_a_route_without_failing_it(bench):
+    limited = lambda _: httpx.Response(429, headers={"retry-after": "3000"}, json={})  # noqa: E731
+    bench.answers = dict.fromkeys(MODEL, limited)
+    await bench.qualify()
+    keys = [item.key for item in await bench.registry.eligible("light")]
+    run_id = await start(bench)
+    async with asyncio.timeout(10):
+        while len((await bench.api.get(f"{BASE}/{run_id}")).json()["results"]) < len(keys):
+            await asyncio.sleep(0.02)
+    assert keys and not await bench.registry.eligible("light")  # they rest
+    for key in keys:
+        assert [item["passed"] for item in await bench.registry.observations(key)] == [True]

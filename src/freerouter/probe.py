@@ -151,8 +151,8 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
             if error.status == 429:
                 result["rate_limited"] = True
                 result["cooldown_until"] = getattr(error, "cooldown_until", None)
-                # For a 429 this only cools the route, and only when a reset time is known.
-                await gateway.record_failure(route, error, None)
+                await gateway.record_failure(route, error, None)  # only rests the route: a limit says nothing about it
+                return finish()
         await record(False)
         return finish()
 
