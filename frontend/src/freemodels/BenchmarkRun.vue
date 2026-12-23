@@ -11,6 +11,7 @@ import { buildPreview, type PlanView } from './preview'
 import RouteSelect from './RouteSelect.vue'
 import RunResults from './RunResults.vue'
 import RunSettings from './RunSettings.vue'
+import ScheduledRoutes from './ScheduledRoutes.vue'
 import { useBenchmarkRun } from './useBenchmarkRun'
 
 const props = defineProps<{ step: string; data: FreeModels | null; loading: boolean; reload: () => Promise<void> }>()
@@ -174,19 +175,7 @@ async function resume() {
             <span><strong>{{ tier.label }}</strong> <span class="muted">{{ tier.status }}<template v-if="tier.status === 'No eligible route' && tier.reasons.length">. {{ tier.reasons.join(' ') }}</template></span></span>
           </li>
         </ul>
-        <div v-if="plan.view.routes.length" class="table-wrap bench-table small" role="region" aria-label="Scheduled routes" tabindex="0">
-          <table>
-            <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Pricing</th><th scope="col">Use</th></tr></thead>
-            <tbody>
-              <tr v-for="(row, index) in plan.view.routes" :key="index">
-                <td>{{ routerLabel(row.router) }}</td>
-                <td>{{ row.model }}</td>
-                <td>{{ row.pricing }}<template v-if="row.href"> · <a :href="row.href" target="_blank" rel="noopener noreferrer">OpenRouter pricing, {{ row.checked }}</a></template></td>
-                <td>{{ row.use }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ScheduledRoutes v-if="plan.view.routes.length" :routes="plan.view.routes" />
         <ExcludedRoutes v-if="plan.view.excluded.length" :routes="plan.view.excluded" :reasons="plan.view.reasons" />
       </div>
     </section>

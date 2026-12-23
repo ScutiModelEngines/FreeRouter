@@ -15,6 +15,7 @@ import AnalysisListPage from './AnalysisListPage.vue'
 import AnalysisPage from './AnalysisPage.vue'
 import type { BenchmarkSnapshot } from '../api/api'
 import ExcludedRoutes from '../freemodels/ExcludedRoutes.vue'
+import ScheduledRoutes from '../freemodels/ScheduledRoutes.vue'
 import RunResults from '../freemodels/RunResults.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -293,6 +294,16 @@ test('excluded routes of a plan show 50 rows per page', async () => {
   const routes = Array.from({ length: 60 }, (_, index) => ({ router: 'omniroute', model_id: `model-${index + 1}`, reason: 'Route is paid.' }))
   const list = mount(ExcludedRoutes, { props: { routes, reasons: [['Route is paid.', 60]] } })
   expect(list.text()).toContain('Excluded routes (60)')
+  expect(list.findAll('tbody tr')).toHaveLength(50)
+  await list.findAll('.pager button')[1].trigger('click')
+  expect(list.findAll('tbody tr')).toHaveLength(10)
+  expect(list.find('tbody').text()).toContain('model-51')
+  list.unmount()
+})
+
+test('scheduled routes of a plan show 50 rows per page', async () => {
+  const routes = Array.from({ length: 60 }, (_, index) => ({ router: 'omniroute', model: `model-${index + 1}`, pricing: 'Free verified', use: 'Can qualify for Smart', href: '', checked: '' }))
+  const list = mount(ScheduledRoutes, { props: { routes } })
   expect(list.findAll('tbody tr')).toHaveLength(50)
   await list.findAll('.pager button')[1].trigger('click')
   expect(list.findAll('tbody tr')).toHaveLength(10)
