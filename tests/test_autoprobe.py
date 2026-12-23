@@ -1,4 +1,6 @@
 """Automatic probes: only due, verified-free routes, inside the daily budget."""
+import asyncio
+
 import httpx
 from seed import give_tier
 
@@ -49,3 +51,28 @@ async def test_only_a_failed_verified_route_is_probed_until_the_budget_ends(tmp_
     assert status["used_today"] == 2 and status["results"][0]["model_id"] == VERIFIED
     await probes.configure(False, 100)
     assert await probes.run_once() is None
+
+
+async def test_a_manual_benchmark_stops_a_running_probe(tmp_path, monkeypatch):
+    registry = Registry(tmp_path, lambda: SOURCES, httpx.MockTransport(upstream))
+    await give_tier(registry, "omniroute", VERIFIED)
+    for evidence in await registry.eligible("light"):
+        await registry.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
+    running, stopped = [False], []
+
+    async def probe(registry, gateway, run, evidence):
+        run.attempted = 1
+        running[0] = True  # the user starts a benchmark now
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            stopped.append(evidence.key.model_id)
+            raise
+
+    monkeypatch.setattr(autoprobe, "probe_route", probe)
+    monkeypatch.setattr(autoprobe, "FAILED_AGE", -1)
+    monkeypatch.setattr(autoprobe, "BUSY_CHECK", 0.01)
+    probes = autoprobe.AutoProbe(registry, None, SettingsDb(tmp_path), lambda: running[0])
+    assert await asyncio.wait_for(probes.run_once(), 5) is None
+    assert stopped == [VERIFIED]
+    assert probes.status()["used_today"] == 1 and not probes.status()["results"]

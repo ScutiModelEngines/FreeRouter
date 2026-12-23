@@ -17,6 +17,7 @@ INTERVAL = 900.0  # seconds between probes: one route each
 FAILED_AGE = 3600.0
 STALE_AGE = 6 * 24 * 3600.0
 TIMEOUT = 120
+BUSY_CHECK = 1.0  # seconds between looks for a manual benchmark during a probe
 PROBE_REQUESTS = 2
 DEFAULT_DAILY_REQUESTS = 100
 MAX_RESULTS = 20
@@ -70,12 +71,24 @@ class AutoProbe:
         await self._save_used(day, used + PROBE_REQUESTS)
         run = BenchmarkRun(id="auto_" + secrets.token_hex(8), routes=[evidence],
                            max_requests=PROBE_REQUESTS, timeout_seconds=TIMEOUT, parallel=1)
-        result = await probe_route(self._registry, self._gateway, run, evidence)
+        result = await self._probe(run, evidence)
         await self._save_used(day, used + run.attempted)  # a failed first request leaves the second unused
         if result is not None:
             result = {**result, "at": time.time()}
             await asyncio.to_thread(self._save_result, result)
         return result
+
+    async def _probe(self, run: BenchmarkRun, evidence: RouteEvidence) -> dict | None:
+        """The result of the probe; None when a manual benchmark stopped it."""
+        probe = asyncio.create_task(probe_route(self._registry, self._gateway, run, evidence))
+        try:
+            while not (await asyncio.wait({probe}, timeout=BUSY_CHECK))[0]:
+                if self._busy():
+                    return None
+            return probe.result()
+        finally:
+            probe.cancel()
+            await asyncio.gather(probe, return_exceptions=True)
 
     async def _loop(self) -> None:
         while True:

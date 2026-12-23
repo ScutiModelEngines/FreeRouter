@@ -93,14 +93,17 @@ def _stats(route: dict, score: float) -> tuple:
 
 
 def _sorted_routes(routes: list[dict], choice: str, scores: dict[tuple, float]) -> list[dict]:
-    """The same order the router uses: the choice's strategy, verified ahead of assumed, cooled last."""
+    """The same order the router uses: the choice's strategy within verified, then assumed, then cooled routes."""
     def stats(route: dict) -> tuple:
         return _stats(route, scores.get(_route_id(route), 0.5))  # 0.5: the score without observations
 
     routes = sorted(routes, key=lambda route: (-stats(route)[0], stats(route)[1], route["router"],
                                                route["model_id"], route["upstream_id"] or ""))
-    return sorted(order_by_strategy(strategy_of(choice), routes, stats),
-                  key=lambda route: (route["cooled"], route["assumed"]))
+    groups: dict[tuple, list[dict]] = {}
+    for route in routes:
+        groups.setdefault((route["cooled"], route["assumed"]), []).append(route)
+    return [route for group in sorted(groups)
+            for route in order_by_strategy(strategy_of(choice), groups[group], stats)]
 
 
 async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,

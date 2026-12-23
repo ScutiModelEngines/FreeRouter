@@ -10,6 +10,7 @@ from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey, connec
 from freerouter.registry.catalog import _parse_catalog
 from freerouter.settings_db import SecretKeyError
 from freerouter.sources import Source
+from freerouter.views import _sorted_routes
 
 OMNI = Source("omniroute", "https://omni.invalid", "mock-key")
 FREE = Source("freellmapi", "https://free.invalid", "mock-key")
@@ -247,3 +248,17 @@ async def test_a_tier_passes_over_a_route_that_writes_slowly(tmp_path):
     assert [item.key for item in await registry.eligible("light", prefer=slow)] == [fast, slow]
     reread = make(tmp_path, [OMNI], {"omni.invalid": rows})
     assert (await reread.observations(slow))[-1]["tps"] == 27.0
+
+
+def test_the_models_page_ranks_verified_routes_apart_from_assumed_and_cooled_ones():
+    def route(name, first_ms, used, assumed=False, cooled=False):
+        return {"router": "omniroute", "model_id": name, "upstream_id": name, "assumed": assumed, "cooled": cooled,
+                "first_token_ms": first_ms, "median_latency_ms": None, "last_used_at": used, "last_success_at": 0,
+                "recent_success_rate": 1.0, "tokens_per_s": 0.0}
+
+    # Fast routes of the other groups must not push verified ones out of their balanced band.
+    routes = [route("slow", 9000, 2), route("slower", 10000, 1),
+              route("assumed", 100, 0, assumed=True), route("cooled", 100, 0, cooled=True)]
+    scores = {(item["router"], item["model_id"], item["upstream_id"]): 0.9 for item in routes}
+    assert [item["model_id"] for item in _sorted_routes(routes, "light", scores)] == [
+        "slower", "slow", "assumed", "cooled"]
