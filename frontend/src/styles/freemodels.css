@@ -129,7 +129,7 @@
 .freemodels-provider-toggle:hover { border-color: var(--muted); }
 .freemodels-provider-toggle[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 /* Cards have one size: long names are cut and shown in full in the tooltip. */
-.freemodels-route-list { display: grid; grid-auto-rows: 82px; gap: 8px; min-width: 0; max-height: min(52vh, 480px); overflow-y: auto; padding: 2px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.freemodels-route-list { display: grid; grid-auto-rows: 82px; gap: 8px; min-width: 0; padding: 2px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 .freemodels-route-card { position: relative; min-width: 0; content-visibility: auto; }
 .freemodels-route-card .freemodels-route { height: 100%; }
 .freemodels-route-card .freemodels-route-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,8 +147,11 @@
 .freemodels-result { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
 /* Benchmark page: full-width panels, each with its title left and its actions or totals right. */
 .bench-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.bench-steps { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
-.bench-steps a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-block-end: -1px; padding: 0 16px; border-bottom: 2px solid transparent; border-radius: var(--radius) var(--radius) 0 0; color: var(--muted); font-weight: 600; text-decoration: none; }
+.bench-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bench-nav .segmented { flex: 0 1 280px; }
+.bench-nav a .icon { display: none; }
+.bench-steps { display: flex; gap: 4px; }
+.bench-steps a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-bottom: 2px solid transparent; border-radius: var(--radius) var(--radius) 0 0; color: var(--muted); font-weight: 600; text-decoration: none; }
 .bench-steps a:hover { color: var(--text); background: var(--hover); }
 .bench-steps a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
 .bench-link-row { position: relative; cursor: pointer; }
@@ -201,12 +204,21 @@
   .freemodels-card .connections-field :is(input, select, textarea), .freemodels-filter input { font-size: 16px; }
   .freemodels-card .connections-field :is(input, select), .freemodels-filter input { min-height: 44px; }
   .freemodels-route, .bench-check, .bench-panel :is(.primary, .secondary, .freemodels-provider-toggle, input:not([type=checkbox])) { min-height: 44px; }
-  .segmented { width: 100%; }
-  .segmented a, .bench-steps a { min-height: 44px; }
-  .bench-steps a { flex: 1; justify-content: center; }
   .bench-actions, .bench-head > a { flex: 1 1 100%; }
   .bench-actions button { flex: 1 1 auto; }
   .freemodels-route-count, .freemodels-route-count .icon-button { min-height: 44px; }
   .freemodels-route-count .icon-button { width: 44px; }
-  .freemodels-route-list { max-height: 55vh; }
+}
+/* Setup has one scrollbar: the route list fills the window and scrolls. Small windows scroll the page instead. */
+@media (min-width: 768px) and (min-height: 640px) {
+  .bench-fill, .bench-fill .bench-run, .bench-fill .bench-panel, .bench-fill .freemodels-routes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .bench-fill .freemodels-route-list { flex: 1; min-height: 0; overflow-y: auto; }
+}
+/* Phones, upright or on their side: icons only. */
+@media (max-width: 767px), (max-height: 500px) {
+  .bench-nav a .icon { display: block; width: 20px; height: 20px; }
+  .bench-nav a > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .bench-nav a:has(.spinner) .icon { display: none; }
+  .bench-nav .segmented { flex: none; width: auto; }
+  .bench-nav a { position: relative; justify-content: center; min-width: 48px; min-height: 44px; padding: 0; }
 }

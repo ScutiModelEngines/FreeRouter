@@ -14,8 +14,6 @@ import { useBenchmarkRun } from './useBenchmarkRun'
 
 const props = defineProps<{ step: string; data: FreeModels | null; loading: boolean; reload: () => Promise<void> }>()
 
-const STEPS = [['setup', 'Setup', '/benchmark'], ['plan', 'Plan', '/benchmark/plan'], ['results', 'Results', '/benchmark/results']] as const
-
 const api = inject(transportKey)!
 const router = useRouter()
 const selected = reactive(new Map<string, SelectedRoute>())
@@ -36,6 +34,7 @@ let controller: AbortController | undefined
 
 const run = useBenchmarkRun(api, () => { void props.reload().catch(() => {}) })
 const { snapshot, error: runError, running, cancelBusy } = run
+defineExpose({ running })
 const canStart = computed(() => Boolean(plan.previewId) && plan.eligible > 0 && !running.value)
 
 function invalidate(message = '') {
@@ -120,11 +119,6 @@ async function cancel() {
 
 <template>
   <div class="bench-run">
-    <nav class="bench-steps" aria-label="Benchmark steps">
-      <RouterLink v-for="[id, label, to] in STEPS" :key="id" :to="to" :aria-current="step === id ? 'step' : undefined">
-        {{ label }}<span v-if="id === 'results' && running" class="spinner" role="img" aria-label="Running" />
-      </RouterLink>
-    </nav>
     <section class="bench-panel" aria-labelledby="bench-setup-title" :hidden="step !== 'setup'">
       <header class="bench-head">
         <div>

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { transportKey } from '../api/api'
 import BenchmarkHistory from '../freemodels/BenchmarkHistory.vue'
 import BenchmarkRun from '../freemodels/BenchmarkRun.vue'
 import { useStatus } from '../freemodels/useStatus'
+import Icon from '../ui/Icon.vue'
+
+const STEPS = [['setup', 'Setup', '/benchmark', 'gear'], ['plan', 'Plan', '/benchmark/plan', 'plan'], ['results', 'Results', '/benchmark/results', 'pulse']] as const
 
 const api = inject(transportKey)!
 const route = useRoute()
@@ -12,19 +15,27 @@ const { data, error, loading, load, reload } = useStatus(api)
 void load(true) // disabled routes too
 
 const view = computed(() => String(route.params.view || 'setup'))
+const run = ref<InstanceType<typeof BenchmarkRun>>()
 const history = computed(() => view.value === 'history')
 </script>
 
 <template>
-  <div class="page freemodels-card">
+  <div class="page freemodels-card" :class="{ 'bench-fill': view === 'setup' }">
     <h2 class="sr-only">Benchmark</h2>
-    <nav class="segmented" aria-label="Benchmark sections">
-      <RouterLink to="/benchmark" :aria-current="history ? undefined : 'page'">Benchmark</RouterLink>
-      <RouterLink to="/benchmark/history" :aria-current="history ? 'page' : undefined">History</RouterLink>
-    </nav>
+    <div class="bench-nav">
+      <nav class="segmented" aria-label="Benchmark sections">
+        <RouterLink to="/benchmark" title="Benchmark" :aria-current="history ? undefined : 'page'"><Icon name="benchmark" /><span>Benchmark</span></RouterLink>
+        <RouterLink to="/benchmark/history" title="History" :aria-current="history ? 'page' : undefined"><Icon name="clock" /><span>History</span></RouterLink>
+      </nav>
+      <nav v-if="!history" class="bench-steps" aria-label="Benchmark steps">
+        <RouterLink v-for="[id, label, to, icon] in STEPS" :key="id" :to="to" :title="label" :aria-current="view === id ? 'step' : undefined">
+          <Icon :name="icon" /><span>{{ label }}</span><i v-if="id === 'results' && run?.running" class="spinner" role="img" aria-label="Running" />
+        </RouterLink>
+      </nav>
+    </div>
     <p v-if="error" class="small error" role="alert">{{ error }}</p>
     <!-- Hidden, not removed: the choices, the plan and a live run stay while History is open. -->
-    <BenchmarkRun :hidden="history" :step="view" :data="data" :loading="loading" :reload="reload" />
+    <BenchmarkRun ref="run" :hidden="history" :step="view" :data="data" :loading="loading" :reload="reload" />
     <BenchmarkHistory v-if="history" />
   </div>
 </template>
