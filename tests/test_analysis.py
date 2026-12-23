@@ -55,7 +55,7 @@ def test_turns_become_series_and_lists(tmp_path):
     assert (result["tokens"]["reported"], result["tokens"]["unreported"]) == (1, 1)
 
 
-def test_buckets_follow_the_viewers_midnight_and_long_lists_fold():
+def test_buckets_follow_the_viewers_midnight_and_long_lists_are_cut():
     offset = 8 * HOUR
     wide = Analysis(MONDAY, MONDAY + 30 * DAY, offset)
     assert wide.size == DAY and (wide.start + offset) % DAY == 0 and wide.start <= MONDAY
@@ -63,7 +63,8 @@ def test_buckets_follow_the_viewers_midnight_and_long_lists_fold():
               "first_ms": None, "total_ms": 1.0, "input": None, "output": None, "cached": None} for index in range(12)]
     result = wide.add_all(turns).result()
     models = result["traffic"]["models"]
-    assert len(models) == 10 and models[-1] == {"name": None, "answered": 3, "failed": 0, "stopped": 0}
+    assert len(models) == 10 and result["counts"]["models"] == 12
+    assert len(wide.result(None)["traffic"]["models"]) == 12
     assert result["traffic"]["hours"][0][8] == 12 and result["totals"]["tokens"] is None
 
 
@@ -103,6 +104,7 @@ async def test_the_address_needs_a_sign_in_and_checks_its_range(tmp_path):
             store.add(turn(time.time() - days * DAY, [tried("a", "answered")]))
         answer = await client.get("/api/analysis", params={"range": "24h"})
         assert (answer.json()["totals"]["requests"], answer.json()["previous"]["requests"]) == (1, 2)
+        assert (await client.get("/api/analysis", params={"full": "1"})).json()["counts"]["models"] == 1
         for bad in ({"range": "1y"}, {"offset": "x"}, {"offset": "9999"}):
             assert (await client.get("/api/analysis", params=bad)).status_code == 400
         assert "messages" not in json.dumps(answer.json())

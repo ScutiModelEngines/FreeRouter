@@ -27,7 +27,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
 
   return {
     // The minutes ahead of UTC, so days start at the viewer's midnight.
-    getAnalysis: (range, signal) => get(`analysis?range=${range}&offset=${-new Date().getTimezoneOffset()}`, signal),
+    getAnalysis: (range, signal, full) => get(`analysis?range=${range}&offset=${-new Date().getTimezoneOffset()}${full ? '&full=1' : ''}`, signal),
 
     getAutoProbe: (signal) => get('autoprobe', signal),
     putAutoProbe: (enabled, dailyRequests) => put('autoprobe', { enabled, daily_requests: dailyRequests }),

@@ -2,32 +2,33 @@
 import { computed } from 'vue'
 import type { AnalysisData } from '../api/api'
 import { providerLabel } from '../dashboard/util'
-import BarList from './BarList.vue'
 import ChartPanel from './ChartPanel.vue'
 import HeatGrid from './HeatGrid.vue'
 import DonutPanel from './DonutPanel.vue'
+import RankPanel from './RankPanel.vue'
 import StatsPanel from './StatsPanel.vue'
-import { bucketLabels, modelBar, number, share, sum, thinned } from './format'
+import { bucketLabels, number, share, sum, thinned } from './format'
 import type { StatTab } from './format'
+import type { Names } from './lists'
 import { failedTile, successTile, triesTiles } from './tiles'
 
-const props = defineProps<{ data: AnalysisData }>()
+const props = defineProps<{ data: AnalysisData; names: Names }>()
 const reliability = computed(() => props.data.reliability)
-const names = computed(() => bucketLabels(props.data))
+const buckets = computed(() => bucketLabels(props.data))
 
 const providers = computed(() => reliability.value.providers.map(({ name, answered, tried }) => ({
   name: providerLabel(name), end: share(sum(answered) / sum(tried)),
   cells: tried.map((count, index) => count ? answered[index] / count : null),
-  tips: tried.map((count, index) => `${names.value.labels[index]}: ${count ? `${number(answered[index])} of ${number(count)} answered` : 'not used'}`),
+  tips: tried.map((count, index) => `${buckets.value.labels[index]}: ${count ? `${number(answered[index])} of ${number(count)} answered` : 'not used'}`),
 })))
 const providerTable = computed(() => ({
   head: ['Time', ...providers.value.map((row) => row.name)],
-  rows: names.value.labels.map((label, index) => [label, ...providers.value.map((row) => {
+  rows: buckets.value.labels.map((label, index) => [label, ...providers.value.map((row) => {
     const cell = row.cells[index]
     return cell === null ? 'Not used' : share(cell)
   })]),
 }))
-const columns = computed(() => thinned(names.value.ticks, names.value.ticks.length / 8))
+const columns = computed(() => thinned(buckets.value.ticks, buckets.value.ticks.length / 8))
 
 const reasons = computed(() => [
   { name: 'Rate limited', color: 'var(--chart-1)', values: reliability.value.reasons.rate_limited },
@@ -56,15 +57,11 @@ const failover = computed(() => {
     { name: 'No route', color: 'var(--chart-bad)', value: none },
   ]
 })
-const models = computed(() => reliability.value.models.map((item) => {
-  const { name, where, icon } = modelBar(item)
-  return { name, icon, value: item.failed, text: number(item.failed), note: `${where} · of ${number(item.tried)} tries` }
-}))
 </script>
 
 <template>
   <div class="analysis-top">
-    <StatsPanel title="Reliability" icon="check" :tabs="tabs" :names="names" />
+    <StatsPanel title="Reliability" icon="check" :tabs="tabs" :names="buckets" />
     <div class="analysis-side">
       <DonutPanel title="Failover: who answered" icon="routes" :slices="failover" unit="requests" />
       <DonutPanel title="Why routes failed" icon="info" :slices="failures" unit="tries" />
@@ -73,5 +70,5 @@ const models = computed(() => reliability.value.models.map((item) => {
   <ChartPanel class="wide" title="Success by provider" icon="connections" note="Tries that gave an answer. An outlined box means the provider was not used." :empty="!providers.length" :table="providerTable">
     <HeatGrid :rows="providers" :columns="columns" low="0%" high="100%" />
   </ChartPanel>
-  <ChartPanel class="wide" title="Models that fail most" icon="models" note="Failed tries." :empty="!models.length"><BarList :bars="models" /></ChartPanel>
+  <RankPanel class="wide" kind="failing" :data="data" :names="names" />
 </template>

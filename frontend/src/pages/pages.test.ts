@@ -10,6 +10,8 @@ import { keyState } from '../dashboard/util'
 import { byDay } from '../sessions/format'
 import AppDialog from '../ui/AppDialog.vue'
 import { axis, change, duration, points } from '../analysis/format'
+import { LISTS } from '../analysis/list-info'
+import AnalysisListPage from './AnalysisListPage.vue'
 import AnalysisPage from './AnalysisPage.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -42,7 +44,10 @@ async function open(path: string, changes: Partial<Transport> = {}, settled = tr
   const api: Transport = { ...fakeTransport(), ...changes }
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: Object.entries(PAGES).map(([route, component]) => ({ path: route, component })),
+    routes: [
+      ...Object.entries(PAGES).map(([route, component]) => ({ path: route, component })),
+      ...Object.entries(LISTS).map(([kind, { path }]) => ({ path, component: AnalysisListPage, props: { kind } })),
+    ],
   })
   await router.push(path)
   const errors: unknown[] = []
@@ -373,6 +378,33 @@ test('the analysis page draws every view, switches a chart to its table and asks
   await page.findAll('.select-menu button').find((button) => button.text() === 'Last 24 hours')!.trigger('click')
   await vi.waitFor(() => expect(page.findAll('.chart-table tbody tr')).toHaveLength(25))
   expect(asked.mock.calls.map(([range]) => range)).toEqual(['7d', '24h'])
+})
+
+test('an analysis list shows 10 rows in its panel and every row on its own page, 50 at a time', async () => {
+  const { page: panel } = await open('/analysis/tokens')
+  expect(panel.findAll('.bar-list li')).toHaveLength(10)
+  expect(panel.find('[aria-label="Show all 118: Tokens by model"]').attributes('href')).toBe('/analysis/token-models')
+  panel.unmount()
+  const { page: short } = await open('/analysis')
+  expect(short.find('[aria-label^="Show all"]').exists()).toBe(false)
+  short.unmount()
+  const { page } = await open('/analysis/token-models')
+  const rows = () => page.findAll('.bar-list li')
+  const next = page.findAll('.pager button')[1]
+  expect([rows().length, page.find('.pager').text()]).toEqual([50, expect.stringContaining('1–50 of 118')])
+  await next.trigger('click')
+  await next.trigger('click')
+  expect([rows().length, page.find('.pager').text()]).toEqual([18, expect.stringContaining('101–118 of 118')])
+  expect(next.attributes('disabled')).toBeDefined()
+  // Bars stay in proportion to the first row of the first page.
+  expect(rows()[0].find('.bar-track i').attributes('style')).toMatch(/width: [1-9]\.?\d*%/)
+  page.unmount()
+  for (const { path } of Object.values(LISTS)) {
+    const { page: other, errors } = await open(path)
+    expect(other.findAll('.bar-list li').length, path).toBeGreaterThan(0)
+    expect(errors, path).toEqual([])
+    other.unmount()
+  }
 })
 
 test('chart axes end on clean numbers at or above the highest value', () => {

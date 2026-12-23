@@ -8,7 +8,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from ..analysis import DAY, Analysis
+from ..analysis import DAY, TOP, Analysis
 from ..auth import Auth
 from ..errors import RouterError
 from ..sessionlog import SessionStore
@@ -17,7 +17,7 @@ RANGES = {"24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "all": None}
 MAX_OFFSET = 14 * 60  # minutes
 
 
-def _analyse(store: SessionStore, length: int | None, offset_s: int) -> dict:
+def _analyse(store: SessionStore, length: int | None, offset_s: int, full: bool) -> dict:
     now = time.time()
     first = store.first_turn_at() or now
     analysis = Analysis(now - length if length else first, now, offset_s)
@@ -26,7 +26,7 @@ def _analyse(store: SessionStore, length: int | None, offset_s: int) -> dict:
     before = Analysis(before_start, analysis.start) if first <= before_start else None
     for turn in store.turn_stats(before_start if before else analysis.start):
         (before if before and turn["at"] < analysis.start else analysis).add(turn)
-    return {**analysis.result(), "previous": before.totals() if before else None, "complete": store.stats_filled()}
+    return {**analysis.result(None if full else TOP), "previous": before.totals() if before else None, "complete": store.stats_filled()}
 
 
 def routes(auth: Auth, store: SessionStore) -> list[Route]:
@@ -43,7 +43,8 @@ def routes(auth: Auth, store: SessionStore) -> list[Route]:
             offset = MAX_OFFSET + 1
         if abs(offset) > MAX_OFFSET:
             raise RouterError(400, "The offset must be the minutes ahead of UTC.")
-        result = await asyncio.to_thread(_analyse, store, RANGES[name], offset * 60)
+        result = await asyncio.to_thread(_analyse, store, RANGES[name], offset * 60,
+                                         request.query_params.get("full") == "1")
         return JSONResponse(result, headers={"cache-control": "no-store"})
 
     return [Route("/api/analysis", get_analysis)]

@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { AnalysisData, AnalysisModel, AnalysisSpeed, SpeedSeries } from '../api/api'
+import type { AnalysisData, SpeedSeries } from '../api/api'
 import { providerLabel } from '../dashboard/util'
 import BarList from './BarList.vue'
 import ChartPanel from './ChartPanel.vue'
 import DonutPanel from './DonutPanel.vue'
+import RankPanel from './RankPanel.vue'
 import StatsPanel from './StatsPanel.vue'
-import { bucketLabels, duration, modelBar, number, providerIcon } from './format'
-import type { Bar, StatTab } from './format'
+import { bucketLabels, duration, providerIcon } from './format'
+import type { StatTab } from './format'
+import { speedBar } from './lists'
+import type { Names } from './lists'
 import { firstToken, speedTiles } from './tiles'
 
-const props = defineProps<{ data: AnalysisData }>()
-const names = computed(() => bucketLabels(props.data))
+const props = defineProps<{ data: AnalysisData; names: Names }>()
+const buckets = computed(() => bucketLabels(props.data))
 
 function tab(label: string, { typical, slow, all }: SpeedSeries, before?: ReturnType<typeof firstToken>): StatTab {
   return {
@@ -35,27 +38,19 @@ const slices = ({ steps, spread }: SpeedSeries) => spread.map((value, index) => 
   color: `var(--ramp-${index + 1})`, value,
 }))
 
-const bar = (name: string, icon: string, where: string, speed: AnalysisSpeed): Bar => ({
-  name, icon, value: speed.typical ?? 0, text: duration(speed.typical),
-  note: [where, `slow ${duration(speed.slow)}`, `${number(speed.count)} answers`].filter(Boolean).join(' · '),
-})
-const routes = (list: (AnalysisModel & AnalysisSpeed)[]) => list.map((item) => {
-  const { name, where, icon } = modelBar(item)
-  return bar(name, icon, where, item)
-})
 const providers = computed(() => [...props.data.speed.providers].sort((a, b) => (a.typical ?? 0) - (b.typical ?? 0))
-  .map((item) => bar(providerLabel(item.name), providerIcon(item.name), '', item)))
+  .map((item) => speedBar(providerLabel(item.name), providerIcon(item.name), '', item)))
 </script>
 
 <template>
   <div class="analysis-top">
-    <StatsPanel title="Answer speed" icon="clock" :tabs="tabs" :names="names" />
+    <StatsPanel title="Answer speed" icon="clock" :tabs="tabs" :names="buckets" />
     <div class="analysis-side">
       <DonutPanel title="Time to first token" icon="pulse" :slices="slices(data.speed.first)" unit="answers" />
       <DonutPanel title="Time to whole answer" icon="check" :slices="slices(data.speed.total)" unit="answers" />
     </div>
   </div>
   <ChartPanel title="First token by provider" icon="connections" note="Shorter is better." :empty="!providers.length"><BarList :bars="providers" /></ChartPanel>
-  <ChartPanel title="Fastest models" icon="models" note="First token. Models with 3 answers or more." :empty="!data.speed.fastest.length"><BarList :bars="routes(data.speed.fastest)" /></ChartPanel>
-  <ChartPanel v-if="data.speed.slowest.length" class="wide" title="Slowest models" icon="models" note="First token. Models with 3 answers or more."><BarList :bars="routes(data.speed.slowest)" /></ChartPanel>
+  <RankPanel kind="fastest" :data="data" :names="names" />
+  <RankPanel v-if="data.speed.slowest.length" class="wide" kind="slowest" :data="data" :names="names" />
 </template>

@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { AnalysisData, ResultCounts } from '../api/api'
+import type { AnalysisData } from '../api/api'
 import { PROVIDER_IDS, providerLabel } from '../dashboard/util'
-import BarList from './BarList.vue'
 import ChartPanel from './ChartPanel.vue'
 import DonutPanel from './DonutPanel.vue'
 import HeatGrid from './HeatGrid.vue'
+import RankPanel from './RankPanel.vue'
 import StatsPanel from './StatsPanel.vue'
 import { bucketLabels, duration, number, sum } from './format'
-import type { Bar, StatTab } from './format'
+import type { StatTab } from './format'
+import type { Names } from './lists'
 import { answerTokensTile, failedTile, firstToken, requestsTile, speedTiles, stoppedTile, successTile, tokensTile } from './tiles'
 
-const props = defineProps<{ data: AnalysisData; modelNames: Map<string, string>; clientNames: Map<string, string> }>()
+const props = defineProps<{ data: AnalysisData; names: Names }>()
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const TIERS = ['light', 'standard', 'heavy', 'extreme']
 const clock = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`
 const traffic = computed(() => props.data.traffic)
-const names = computed(() => bucketLabels(props.data))
+const buckets = computed(() => bucketLabels(props.data))
 const one = (name: string, values: (number | null)[]) => [{ name, color: 'var(--chart-1)', values }]
 
 const tabs = computed<StatTab[]>(() => {
@@ -48,31 +48,18 @@ const hours = computed(() => traffic.value.hours.map((cells, day) => ({
   tips: cells.map((value, hour) => `${DAYS[day]} ${clock(hour)} – ${clock(hour + 1)}: ${number(value)} requests`),
 })))
 const hourTable = computed(() => ({ head: ['Hour', ...DAYS], rows: Array.from({ length: 24 }, (_, hour) => [clock(hour), ...traffic.value.hours.map((cells) => cells[hour])]) }))
-
-function bars(list: ({ name: string | null } & ResultCounts)[], label: (name: string) => string, icon: (name: string) => string): Bar[] {
-  return list.map((item) => {
-    const value = item.answered + item.failed + item.stopped
-    const note = [item.failed && `${number(item.failed)} failed`, item.stopped && `${number(item.stopped)} stopped`].filter(Boolean).join(', ')
-    return { name: item.name === null ? 'All others' : label(item.name), icon: icon(item.name ?? ''), value, text: number(value), note: note || 'All answered' }
-  })
-}
-const models = computed(() => bars(traffic.value.models, (name) => props.modelNames.get(name) ?? (name || 'No model named'), (name) => {
-  const tier = TIERS.find((item) => name === `freemodels-${item}`)
-  return tier ? `t-${tier}` : 'models'
-}))
-const clients = computed(() => bars(traffic.value.clients, (name) => props.clientNames.get(name) ?? `Deleted key (${name})`, () => 'keys'))
 </script>
 
 <template>
   <div class="analysis-top">
-    <StatsPanel title="General stats" icon="benchmark" :tabs="tabs" :names="names" />
+    <StatsPanel title="General stats" icon="benchmark" :tabs="tabs" :names="buckets" />
     <div class="analysis-side">
       <DonutPanel title="Results" icon="check" :slices="results" unit="requests" />
       <DonutPanel title="Providers" icon="connections" :slices="providers" unit="answers" />
     </div>
   </div>
-  <ChartPanel title="Requested models" icon="models" :empty="!models.length"><BarList :bars="models" /></ChartPanel>
-  <ChartPanel title="Client keys" icon="keys" :empty="!clients.length"><BarList :bars="clients" /></ChartPanel>
+  <RankPanel kind="models" :data="data" :names="names" />
+  <RankPanel kind="clients" :data="data" :names="names" />
   <ChartPanel class="wide" title="Busiest hours" icon="clock" note="Requests by weekday and hour, in your time zone." :empty="!data.totals.requests" :table="hourTable">
     <HeatGrid :rows="hours" :columns="[0, 3, 6, 9, 12, 15, 18, 21].map((at) => ({ at, text: clock(at) }))" low="0" :high="number(busiest)" />
   </ChartPanel>

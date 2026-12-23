@@ -1,19 +1,14 @@
-<script lang="ts">
-import { ref } from 'vue'
-import type { AnalysisRange } from '../api/api'
-
-/** Kept while the app is open, so coming back shows the same time. */
-const range = ref<AnalysisRange>('7d')
-</script>
-
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import type { AnalysisRange } from '../api/api'
 import BenchmarkCharts from '../analysis/BenchmarkCharts.vue'
 import ReliabilityCharts from '../analysis/ReliabilityCharts.vue'
 import SpeedCharts from '../analysis/SpeedCharts.vue'
 import TokenCharts from '../analysis/TokenCharts.vue'
 import TrafficCharts from '../analysis/TrafficCharts.vue'
+import { loadNames } from '../analysis/lists'
+import { RANGES, range } from '../analysis/range'
 import { useApi, usePoll } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
@@ -25,9 +20,6 @@ const VIEWS = [
   ['reliability', 'Reliability', '/analysis/reliability', 'check'], ['tokens', 'Tokens', '/analysis/tokens', 'models'],
   ['benchmarks', 'Benchmarks', '/analysis/benchmarks', 'benchmark'],
 ] as const
-const RANGES: { value: AnalysisRange; label: string }[] = [
-  { value: '24h', label: 'Last 24 hours' }, { value: '7d', label: 'Last 7 days' }, { value: '30d', label: 'Last 30 days' }, { value: 'all', label: 'All time' },
-]
 
 const route = useRoute()
 const view = computed(() => String(route.params.view || 'traffic'))
@@ -36,15 +28,8 @@ const viewAt = computed(() => Math.max(0, VIEWS.findIndex(([id]) => id === view.
 const api = useApi()
 const { data, error, restart } = usePoll(async (signal) => {
   const asked = range.value
-  const [analysis, clients, choices, runs] = await Promise.all([
-    api.getAnalysis(asked, signal), api.listClients(signal),
-    // Only names: without the catalog the charts show the model IDs.
-    api.getFreeModelsChoices(signal).catch(() => ({ models: [] })), api.listFreeModelsBenchmarks(signal),
-  ])
-  return {
-    range: asked, analysis, runs, clientNames: new Map(clients.map((client) => [client.id, client.name])),
-    modelNames: new Map(choices.models.flatMap((model) => model.id && model.label ? [[model.id, model.label] as const] : [])),
-  }
+  const [analysis, names, runs] = await Promise.all([api.getAnalysis(asked, signal), loadNames(api, signal), api.listFreeModelsBenchmarks(signal)])
+  return { range: asked, analysis, names, runs }
 }, 60_000)
 const busy = computed(() => !error.value && data.value?.range !== range.value)
 
@@ -69,10 +54,10 @@ function pick(next: string) {
     </p>
     <p v-if="data && !data.analysis.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
     <div v-if="data" class="analysis-charts" :aria-busy="busy">
-      <TrafficCharts v-if="view === 'traffic'" :data="data.analysis" :model-names="data.modelNames" :client-names="data.clientNames" />
-      <SpeedCharts v-else-if="view === 'speed'" :data="data.analysis" />
-      <ReliabilityCharts v-else-if="view === 'reliability'" :data="data.analysis" />
-      <TokenCharts v-else-if="view === 'tokens'" :data="data.analysis" />
+      <TrafficCharts v-if="view === 'traffic'" :data="data.analysis" :names="data.names" />
+      <SpeedCharts v-else-if="view === 'speed'" :data="data.analysis" :names="data.names" />
+      <ReliabilityCharts v-else-if="view === 'reliability'" :data="data.analysis" :names="data.names" />
+      <TokenCharts v-else-if="view === 'tokens'" :data="data.analysis" :names="data.names" />
       <BenchmarkCharts v-else :runs="data.runs" :start="data.analysis.start" />
     </div>
     <div v-else-if="!error" class="analysis-charts" role="status">

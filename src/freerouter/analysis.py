@@ -21,7 +21,6 @@ REASONS = ("timeout", "rate_limited", "rejected", "error")
 TOKENS = ("input", "cached", "output")
 # Seconds that split the answers in four groups, from quick to slow.
 FIRST_STEPS, TOTAL_STEPS = (1, 3, 10), (5, 15, 60)
-OTHER = None  # the name of what is below the top of a list
 
 
 def _typical(values: list[float]) -> float | None:
@@ -48,11 +47,8 @@ def _flat(buckets: list[list[float]]) -> list[float]:
     return [value for bucket in buckets for value in bucket]
 
 
-def _top(counts: Mapping[Any, Counter], size) -> list[tuple[Any, Counter]]:
-    ranked = sorted(counts.items(), key=lambda item: -size(item[1]))
-    if len(ranked) <= TOP:
-        return ranked
-    return [*ranked[:TOP - 1], (OTHER, sum((item[1] for item in ranked[TOP - 1:]), Counter()))]
+def _ranked(counts: Mapping[Any, Counter], size) -> list[tuple[Any, Counter]]:
+    return sorted(counts.items(), key=lambda item: -size(item[1]))
 
 
 class Analysis:
@@ -140,37 +136,42 @@ class Analysis:
                 "first_ms": _typical(firsts), "first_slow_ms": _slow(firsts),
                 "tokens": tokens, "answer_tokens": tokens / reported if reported else None}
 
-    def result(self) -> dict:
+    def result(self, limit: int | None = TOP) -> dict:
+        """`limit`: the rows of each list, None for all of them. `counts` tells how many there are."""
+        speeds, failing = self._speeds(limit), self._failing()
+        timed = speeds.pop("timed")
         return {
             "start": self.start, "bucket_s": self.size, "buckets": self._buckets,
             "totals": self.totals(),
+            "counts": {"models": len(self._models), "clients": len(self._clients), "fastest": timed,
+                       "slowest": timed, "failing": len(failing), "tokens": len(self._route_tokens)},
             "traffic": {**self._results, "hours": self._hours,
-                        "models": self._result_list(self._models), "clients": self._result_list(self._clients),
+                        "models": self._result_list(self._models)[:limit],
+                        "clients": self._result_list(self._clients)[:limit],
                         "providers": [{"name": name, "answered": sum(item[0] for item in tries)}
                                       for name, tries in self._tries.items()]},
-            "speed": self._speeds(),
+            "speed": speeds,
             "reliability": {"reasons": self._reasons,
                             "failover": {name: self._failover[name] for name in ("first", "other", "none")},
                             "providers": [{"name": name, "answered": [item[0] for item in tries],
                                            "tried": [item[1] for item in tries]}
                                           for name, tries in self._tries.items()],
-                            "models": self._failing()},
+                            "models": failing[:limit]},
             "tokens": {**self._tokens, "reported": self._reported["yes"], "unreported": self._reported["no"],
                        "models": [self._route(route, {name: counts[name] for name in TOKENS}) for route, counts
-                                  in _top(self._route_tokens, lambda counts: counts.total())]},
+                                  in _ranked(self._route_tokens, lambda counts: counts.total())[:limit]]},
         }
 
     @staticmethod
-    def _route(route: tuple[str, str] | None, fields: dict) -> dict:
-        provider, model = route or (None, None)
-        return {"provider": provider, "model": model, **fields}
+    def _route(route: tuple[str, str], fields: dict) -> dict:
+        return {"provider": route[0], "model": route[1], **fields}
 
     @staticmethod
     def _result_list(counts: dict[str, Counter]) -> list[dict]:
         return [{"name": name, **{result: item[result] for result in RESULTS}}
-                for name, item in _top(counts, lambda item: item.total())]
+                for name, item in _ranked(counts, lambda item: item.total())]
 
-    def _speeds(self) -> dict:
+    def _speeds(self, limit: int | None) -> dict:
         models = sorted((self._route(route, _speed(values)) for route, values in self._route_first.items()
                          if len(values) >= MIN_ANSWERS), key=lambda item: item["typical"])
         return {"first": {"typical": list(map(_typical, self._first)), "slow": list(map(_slow, self._first)),
@@ -178,7 +179,9 @@ class Analysis:
                 "total": {"typical": list(map(_typical, self._total)), "slow": list(map(_slow, self._total)),
                           **self._whole(self._total, TOTAL_STEPS)},
                 "providers": [{"name": name, **_speed(values)} for name, values in self._provider_first.items()],
-                "fastest": models[:TOP], "slowest": models[TOP:][-TOP:][::-1]}
+                "timed": len(models), "fastest": models[:limit],
+                # Beside the fastest ones only those not listed there; alone every model.
+                "slowest": models[limit:][::-1][:limit] if limit else models[::-1]}
 
     @staticmethod
     def _whole(buckets: list[list[float]], steps: tuple[int, ...]) -> dict:
@@ -189,4 +192,4 @@ class Analysis:
         ranked = sorted(((route, counts) for route, counts in self._routes.items() if counts["failed"]),
                         key=lambda item: -item[1]["failed"])
         return [self._route(route, {"failed": counts["failed"], "tried": counts.total()})
-                for route, counts in ranked[:TOP]]
+                for route, counts in ranked]

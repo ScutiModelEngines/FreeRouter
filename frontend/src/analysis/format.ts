@@ -81,9 +81,9 @@ export function tableOf(first: string, labels: string[], series: Series[], forma
   }
 }
 
-export const providerIcon = (id: string | null) => id !== null && id in ROUTER_LABELS ? `p-${id}` : 'models'
+export const providerIcon = (id: string) => id in ROUTER_LABELS ? `p-${id}` : 'models'
 
 export const modelBar = ({ provider, model }: AnalysisModel) => ({
-  name: model ?? 'All others', where: provider === null ? '' : ROUTER_LABELS[provider] ?? provider,
+  name: model, where: ROUTER_LABELS[provider] ?? provider,
   icon: providerIcon(provider),
 })

@@ -94,8 +94,7 @@ export type AnalysisRange = '24h' | '7d' | '30d' | 'all'
 export type TokenKind = 'input' | 'cached' | 'output'
 export type FailReason = 'timeout' | 'rate_limited' | 'rejected' | 'error'
 export interface ResultCounts { answered: number; failed: number; stopped: number }
-/** The rows below the top of a list are one row with no name. */
-export interface AnalysisModel { provider: string | null; model: string | null }
+export interface AnalysisModel { provider: string; model: string }
 export interface AnalysisSpeed { count: number; typical: number | null; slow: number | null }
 /** `spread` counts the answers below each of `steps` seconds, then the slower ones. */
 export interface SpeedSeries { typical: (number | null)[]; slow: (number | null)[]; all: AnalysisSpeed; steps: number[]; spread: number[] }
@@ -109,12 +108,14 @@ export interface AnalysisData {
   /** False while turns from before this page are still being counted. */
   complete: boolean
   totals: AnalysisTotals
+  /** All rows of each list. The lists themselves hold the first 10, or everything when asked in full. */
+  counts: Record<'models' | 'clients' | 'fastest' | 'slowest' | 'failing' | 'tokens', number>
   /** The same length of time just before. Null when it was not recorded in full. */
   previous: AnalysisTotals | null
   traffic: Record<keyof ResultCounts, number[]> & {
     /** Monday first, 24 hours each. */
     hours: number[][]
-    models: ({ name: string | null } & ResultCounts)[]; clients: ({ name: string | null } & ResultCounts)[]
+    models: ({ name: string } & ResultCounts)[]; clients: ({ name: string } & ResultCounts)[]
     providers: { name: string; answered: number }[]
   }
   speed: {
@@ -132,7 +133,7 @@ export interface AnalysisData {
 }
 
 export interface Transport {
-  getAnalysis(range: AnalysisRange, signal?: AbortSignal): Promise<AnalysisData>
+  getAnalysis(range: AnalysisRange, signal?: AbortSignal, full?: boolean): Promise<AnalysisData>
 
   getAutoProbe(signal?: AbortSignal): Promise<AutoProbeStatus>
   putAutoProbe(enabled: boolean, dailyRequests: number): Promise<AutoProbeStatus>

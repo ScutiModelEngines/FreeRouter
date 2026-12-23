@@ -56,7 +56,7 @@ export function fakeTransport(): Transport {
   return {
     ...fakeRecords(),
 
-    async getAnalysis(range) { return fakeAnalysis(range) },
+    async getAnalysis(range, _signal, full) { return fakeAnalysis(range, full) },
 
     async getAuth() { return { setup: false, signed_in: signedIn } },
     async setup() { signedIn = true },

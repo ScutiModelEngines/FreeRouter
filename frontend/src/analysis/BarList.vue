@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import Icon from '../ui/Icon.vue'
 import type { Bar } from './format'
 
-const props = defineProps<{ bars: Bar[] }>()
-const top = computed(() => Math.max(...props.bars.map((bar) => bar.value), 0) || 1)
+const props = defineProps<{ bars: Bar[]; /** The value of a full bar, when the highest row is on another page. */ top?: number }>()
+const full = computed(() => props.top || Math.max(...props.bars.map((bar) => bar.value), 0) || 1)
 </script>
 
 <template>
@@ -15,7 +15,7 @@ const top = computed(() => Math.max(...props.bars.map((bar) => bar.value), 0) ||
         <span class="bar-name" :title="bar.name">{{ bar.name }}</span>
         <span v-if="bar.note" class="small muted bar-note" :title="bar.note">{{ bar.note }}</span>
       </span>
-      <span class="bar-track"><i :style="{ width: `${bar.value / top * 100}%` }" /></span>
+      <span class="bar-track"><i :style="{ width: `${bar.value / full * 100}%` }" /></span>
       <strong class="number">{{ bar.text }}</strong>
     </li>
   </ul>
