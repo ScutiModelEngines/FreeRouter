@@ -240,13 +240,9 @@ class Serving:
                 raise RouterError(400, "The tool results belong to different pinned routes.", final=True)
             pinned_to = (route, fingerprint)
         prefer = self._live.answered_route(scope, body["model"])  # one steady route per session and tier
-        eligible = await self._registry.eligible(tier, prefer=prefer)
         # A smart tier with nothing left to try moves up: the routes of the tiers above it follow its own.
-        tiers = (tier,)
-        if tier in TIERS:
-            tiers = TIERS[TIERS.index(tier):]
-            for higher in tiers[1:]:
-                eligible.extend(await self._registry.eligible(higher, prefer=prefer))
+        tiers = TIERS[TIERS.index(tier):] if tier in TIERS else (tier,)
+        eligible = await self._registry.eligible(*tiers, prefer=prefer)
         # Routes known to have rejected a prompt this size go last, so a big request meets a larger window first.
         size = _estimate_tokens(body)
         try:

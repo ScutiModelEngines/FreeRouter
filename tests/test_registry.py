@@ -184,6 +184,19 @@ async def test_the_start_time_falls_back_to_the_answer_time(tmp_path):
     assert registry.first_token_hint(key) == 400
 
 
+async def test_several_tiers_at_once_give_the_routes_of_each_in_turn(tmp_path):
+    rows = [{"id": f"provider/org/{tier}-{name}:free", "owned_by": "provider", "free": True, "tier": tier}
+            for name in ("one", "two") for tier in ("extreme", "light", "heavy")]
+    registry = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    for row in rows:
+        await give_tier(registry, "omniroute", row["id"], row["tier"])
+    prefer = RouteKey("omniroute", "provider/org/heavy-two:free", "provider")
+    one_by_one = [item for tier in ("light", "standard", "heavy", "extreme")
+                  for item in await registry.eligible(tier, prefer=prefer)]
+    assert [item.tier for item in one_by_one] == ["light", "light", "heavy", "heavy", "extreme", "extreme"]
+    assert await registry.eligible("light", "standard", "heavy", "extreme", prefer=prefer) == one_by_one
+
+
 async def test_a_session_keeps_its_route_only_while_it_is_among_the_best(tmp_path):
     rows = [{"id": f"provider/org/{name}:free", "owned_by": "provider", "free": True, "tier": "light"}
             for name in ("one", "two")]

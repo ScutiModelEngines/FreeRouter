@@ -87,10 +87,9 @@ class AutoProbe:
 
     async def _next_route(self) -> RouteEvidence | None:
         routes: dict = {}
-        for tier in TIERS:
-            for evidence in await self._registry.eligible(tier, for_probe=True):
-                if not evidence.assumed and not evidence.benchmark_only:  # probing must never cause a charge
-                    routes[evidence.key] = evidence
+        for evidence in await self._registry.eligible(*TIERS, for_probe=True):
+            if not evidence.assumed and not evidence.benchmark_only:  # probing must never cause a charge
+                routes[evidence.key] = evidence
         now = time.time()
         due: list[tuple[float, RouteEvidence]] = []
         for key, evidence in routes.items():

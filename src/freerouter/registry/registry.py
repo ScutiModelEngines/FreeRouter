@@ -126,21 +126,24 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         return {"first_token_ms": first if math.isfinite(first) else None, "last_used_at": used, "last_success_at": ok,
                 "tokens_per_s": self._speed_median(history, now)}
 
-    async def eligible(self, tier: str, *, for_probe: bool = False,
+    async def eligible(self, *tiers: str, for_probe: bool = False,
                        prefer: RouteKey | None = None) -> list[RouteEvidence]:
-        """Routes of a tier or named model, best first. ``prefer`` leads while it is in a tier's balanced band."""
-        if choice_of_public(f"freemodels-{tier}") is None or (for_probe and tier not in TIERS):
+        """Routes of each tier or named model in turn, best first. ``prefer`` leads while it is in a tier's
+        balanced band."""
+        tiers = tuple(tier for tier in tiers if choice_of_public(f"freemodels-{tier}") is not None
+                      and (tier in TIERS or not for_probe))
+        if not tiers:
             return []
         # The catalog is cached for a few seconds: a request (and each failover) must not refetch every router.
         discovery = await self.discover(cached=True)
         await self._refresh_pricing(discovery)
-        return await asyncio.to_thread(self._ranked, discovery, await self._snapshot(), tier, for_probe, prefer)
+        return await asyncio.to_thread(self._ranked, discovery, await self._snapshot(), tiers, for_probe, prefer)
 
-    def _ranked(self, discovery: _Discovery, state: dict, tier: str, for_probe: bool,
+    def _ranked(self, discovery: _Discovery, state: dict, tiers: tuple[str, ...], for_probe: bool,
                 prefer: RouteKey | None) -> list[RouteEvidence]:
         now = time.time()
         view = self._with_fingerprints(state, discovery)
-        found: list[tuple[tuple, RouteEvidence]] = []
+        found: dict[str, list[tuple[tuple, RouteEvidence]]] = {tier: [] for tier in tiers}
         stats: dict[RouteKey, tuple] = {}
         for route in discovery.routes.values():
             if not route.available or route.upstream_id is None:
@@ -149,23 +152,27 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
             approval = evaluated["approval"]
             if not approval or evaluated["cooled"]:
                 continue
-            if not matches(tier, route.router, route.model_id, approval.tier,
-                           allow_flat=approval.imported, catalog_name=route.catalog_name):
-                continue
             if not for_probe and not evaluated["recent_success"]:
                 continue
+            fitting = [tier for tier in found if matches(tier, route.router, route.model_id, approval.tier,
+                                                         allow_flat=approval.imported,
+                                                         catalog_name=route.catalog_name)]
+            if not fitting:
+                continue
             rank = self._rank_key(approval.key, evaluated["history"], now)
-            found.append(((approval.assumed, rank), approval))
+            for tier in fitting:
+                found[tier].append(((approval.assumed, rank), approval))
             stats[approval.key] = self.route_stats(approval.key, evaluated["history"], now)
             first = stats[approval.key][1]
             if math.isfinite(first):
                 self._first_token_ms[approval.key] = first
-        found.sort(key=lambda item: item[0])  # a stable base order for ties
         ordered: list[RouteEvidence] = []
-        for assumed in (False, True):  # verified-free routes stay ahead of assumed ones
-            ordered += order_by_strategy(
-                strategy_of(tier), [value for _, value in found if value.assumed is assumed],
-                lambda item: stats[item.key], prefer=lambda item: item.key == prefer)
+        for tier, routes in found.items():
+            routes.sort(key=lambda item: item[0])  # a stable base order for ties
+            for assumed in (False, True):  # verified-free routes stay ahead of assumed ones
+                ordered += order_by_strategy(
+                    strategy_of(tier), [value for _, value in routes if value.assumed is assumed],
+                    lambda item: stats[item.key], prefer=lambda item: item.key == prefer)
         return ordered
 
 

@@ -135,7 +135,7 @@ class Relay:
                     raise
                 if remaining:
                     # The failure may have cooled routes that share its upstream: drop them.
-                    live = {item.key for tier in turn.tiers for item in await self._registry.eligible(tier)}
+                    live = {item.key for item in await self._registry.eligible(*turn.tiers)}
                     remaining = [item for item in remaining if item.key in live]
                 if not remaining:
                     if not (images and images_rejected and only_rejections):
