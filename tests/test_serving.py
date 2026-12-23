@@ -2,7 +2,9 @@
 import asyncio
 import json
 import time
+from contextlib import aclosing
 
+import anyio
 import httpx
 import pytest
 from seed import give_tier
@@ -18,6 +20,7 @@ from freerouter.pins import PinStore
 from freerouter.registry import Registry
 from freerouter.serving import Serving
 from freerouter.sources import Source
+from freerouter.streaming import with_idle_ticks
 
 SOURCES = [Source("omniroute", "https://omni.invalid", "mock-key"),
            Source("freellmapi", "https://free.invalid", "mock-key")]
@@ -246,6 +249,25 @@ async def test_a_caller_that_leaves_stops_the_upstream_call(service):
         call.cancel()
         await asyncio.wait_for(stopped.wait(), 5)
         await asyncio.gather(call, return_exceptions=True)
+
+
+async def test_a_disconnect_waits_until_the_provider_stream_is_closed():
+    closed = []
+
+    async def provider():
+        try:
+            yield 1
+            await asyncio.sleep(30)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await asyncio.sleep(0.02)  # closing a real connection takes a moment
+            closed.append(True)
+
+    with anyio.move_on_after(0.05) as left:  # a cancel scope cancels every await again, as when an app disconnects
+        async with aclosing(provider()) as chunks, aclosing(with_idle_ticks(chunks, 15)) as events:
+            async for _ in events:
+                pass
+    assert left.cancelled_caught and closed == [True]
 
 
 async def test_models_and_token_count(service):

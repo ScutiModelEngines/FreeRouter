@@ -56,7 +56,8 @@ async def with_idle_ticks(source: AsyncIterator[Item], interval: float) -> Async
     finally:
         if pending:
             pending.cancel()
-            await asyncio.wait({pending})
+            with anyio.CancelScope(shield=True):  # the source can only be closed once this read has ended
+                await asyncio.wait({pending})
 
 
 def _frame(event: tuple[str, dict]) -> bytes:
