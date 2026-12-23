@@ -233,6 +233,19 @@ async def test_models_page_shows_a_ready_route(site):
     assert overview_data["recent"]["success_rate"] == 1 and overview_data["routes"]["qualified"] == 1
 
 
+async def test_the_models_page_can_start_with_the_last_list(site):
+    await site.sign_in()
+    await site.connect_omniroute()
+    lists = lambda: sum(call.url.path == "/v1/models" for call in site.calls)
+    first = (await site.client.get("/api/freemodels?cached=1")).json()
+    before = lists()
+    again = (await site.client.get("/api/freemodels?cached=1")).json()
+    assert before and lists() == before  # no provider was asked again
+    assert first["sources"] == again["sources"] == [{"router": "omniroute", "available": 1, "disabled": 0}]
+    await site.client.get("/api/freemodels")
+    assert lists() > before
+
+
 async def test_pins_and_the_freellmapi_switch(site):
     await site.sign_in()
     pin = {"id": "freemodels-gemini-4-neon", "pinned": True}

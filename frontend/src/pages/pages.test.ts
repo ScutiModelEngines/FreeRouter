@@ -428,6 +428,28 @@ test('the expired warning renews every assignment and goes away', async () => {
   expect(renewFreeModelsEvidence).toHaveBeenCalledOnce()
 })
 
+test('models: a first visit starts with the last list of the server, a later one with the saved list', async () => {
+  const api = fakeTransport()
+  const never = new Promise<never>(() => {})
+  const getFreeModels = vi.fn((off?: boolean, signal?: AbortSignal, cached?: boolean) => cached ? api.getFreeModels(off, signal) : never)
+  const first = await open('/models', { getFreeModels })
+  expect(first.page.findAll('.smart-tier-list .freemodels-tier-button')).toHaveLength(4)
+  expect(getFreeModels.mock.calls.map((call) => call[2])).toEqual([true, undefined])
+  first.page.unmount()
+
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('full') })
+  const { page: fresh } = await open('/models') // too big to save whole: the candidates are left out
+  await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('freerouter.models')!).candidates).toEqual([]))
+  setItem.mockRestore()
+  fresh.unmount()
+
+  getFreeModels.mockClear()
+  const later = await open('/models', { getFreeModels })
+  expect(later.page.findAll('.smart-tier-list .freemodels-tier-button')).toHaveLength(4)
+  expect(getFreeModels.mock.calls.map((call) => call[2])).toEqual([undefined])
+  later.page.unmount()
+})
+
 test('the dashboard shows every provider and its labels while loading, then five routes per list', async () => {
   let answer!: (overview: Overview) => void
   const overview = await fakeTransport().getOverview()

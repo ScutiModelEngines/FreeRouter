@@ -80,7 +80,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
 
     getOverview: (signal) => get('overview', signal),
 
-    getFreeModels: (includeDisabled, signal) => get('freemodels' + (includeDisabled ? '?unavailable=1' : ''), signal),
+    getFreeModels: (includeDisabled, signal, cached) => get(`freemodels?unavailable=${+!!includeDisabled}&cached=${+!!cached}`, signal),
     getFreeModelsChoices: (signal) => get('freemodels/choices', signal),
     getFreeModelsAdmin: (signal) => get('freemodels/admin', signal),
     putFreeModelsAdmin: (email, password) => put('freemodels/admin', { email, password }),

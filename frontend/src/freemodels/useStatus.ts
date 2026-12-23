@@ -9,6 +9,13 @@ function saved(): FreeModels | null {
   try { return JSON.parse(localStorage.getItem(STATUS_KEY) ?? 'null') } catch { return null }
 }
 
+function save(status: FreeModels) {
+  // Some browsers have no room for the thousands of candidates, which only Benchmark needs.
+  for (const value of [status, { ...status, candidates: [] }]) {
+    try { return localStorage.setItem(STATUS_KEY, JSON.stringify(value)) } catch { /* full or blocked */ }
+  }
+}
+
 export function useStatus(api: Transport) {
   const data = shallowRef<FreeModels | null>(saved())
   const error = ref('')
@@ -23,10 +30,15 @@ export function useStatus(api: Transport) {
     error.value = ''
     loading.value = true
     try {
+      if (!data.value) {
+        const last = await api.getFreeModels(includeDisabled, own.signal, true).catch(() => null) // the fresh load reports a failure
+        if (own.signal.aborted) return
+        data.value = last
+      }
       const next = await api.getFreeModels(includeDisabled, own.signal)
       if (own.signal.aborted) return
       data.value = next
-      try { localStorage.setItem(STATUS_KEY, JSON.stringify(next)) } catch { /* storage full or blocked */ }
+      save(next)
     } catch (failure) {
       if (!own.signal.aborted) error.value = errorText(failure)
     } finally {

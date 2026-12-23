@@ -195,7 +195,8 @@ export interface Transport {
 
   getOverview(signal?: AbortSignal): Promise<Overview>
 
-  getFreeModels(includeDisabled?: boolean, signal?: AbortSignal): Promise<FreeModels>
+  /** `cached`: the last list the server fetched, at once; it may be old. */
+  getFreeModels(includeDisabled?: boolean, signal?: AbortSignal, cached?: boolean): Promise<FreeModels>
   getFreeModelsChoices(signal?: AbortSignal): Promise<FreeModelsChoices>
   getFreeModelsAdmin(signal?: AbortSignal): Promise<{ admin_login: boolean }>
   putFreeModelsAdmin(email: string, password: string): Promise<{ admin_login: boolean }>

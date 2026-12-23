@@ -51,7 +51,8 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
     async def get_state(request: Request) -> Response:
         await auth.require_admin(request)
         data = await views.state(registry, pinned, sources,
-                                 request.query_params.get("unavailable") == "1")
+                                 request.query_params.get("unavailable") == "1",
+                                 cached=request.query_params.get("cached") == "1")
         data["admin_login"] = await asyncio.to_thread(sources.login) is not None
         body = await asyncio.to_thread(_encoded, data)
         headers = {**_NO_STORE, "vary": "accept-encoding"}

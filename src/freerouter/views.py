@@ -104,9 +104,9 @@ def _sorted_routes(routes: list[dict], choice: str, scores: dict[tuple, float]) 
 
 
 async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
-                include_unavailable: bool) -> dict:
+                include_unavailable: bool, cached: bool = False) -> dict:
     """The whole models page, apart from the saved dashboard login."""
-    rows = await registry.list_candidates(include_unavailable=include_unavailable)
+    rows = await registry.list_candidates(cached=cached, include_unavailable=include_unavailable)
     return await asyncio.to_thread(_state, rows, await pinned.get(), await _scores(registry, rows),
                                    await asyncio.to_thread(sources.load))
 
