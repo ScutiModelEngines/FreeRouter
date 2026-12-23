@@ -68,6 +68,35 @@ test('every signed-in page renders the demo data without an error', async () => 
   }
 })
 
+test('connections: test all skips a provider without a key, and saving sends a key only when one was typed', async () => {
+  const testConnection = vi.fn(async (id: string) => ({ ok: id !== 'omniroute', message: id === 'omniroute' ? 'refused' : 'Connected.' }))
+  const saveConnection = vi.fn(async () => {})
+  const { page } = await open('/connections', { testConnection, saveConnection })
+  const card = (name: string) => page.findAll('.link-card').find((item) => item.find('h3').text() === name)!
+  expect(card('9Router').text()).toContain('Needs a key')
+  expect(card('OmniRoute').text()).toContain('Down')
+  await page.findAll('button').find((button) => button.text() === 'Test all')!.trigger('click')
+  await flushPromises()
+  expect(testConnection.mock.calls.map(([id]) => id)).toEqual(['freellmapi', 'omniroute', 'freeclaudecode', 'openllm', 'opencode'])
+  expect(card('OmniRoute').text()).toContain('Test failed')
+  expect(card('OmniRoute').text()).toContain('refused')
+  expect(card('FreeLLMAPI').text()).toContain('Connected')
+
+  await page.find('[aria-label="Edit OmniRoute"]').trigger('click')
+  const form = page.findAll('dialog form').find((item) => item.text().includes('OmniRoute connection'))!
+  await form.trigger('submit')
+  await flushPromises()
+  expect(saveConnection).toHaveBeenLastCalledWith('omniroute', { url: 'http://omniroute:20128' })
+  expect(card('OmniRoute').text()).not.toContain('refused')
+  await page.find('[aria-label="Edit OmniRoute"]').trigger('click')
+  // Save shows its result for a second.
+  await vi.waitFor(() => expect(form.find('[data-pressing]').exists()).toBe(false), 3000)
+  await form.find('input[autocomplete="new-password"]').setValue(' new ')
+  await form.trigger('submit')
+  await flushPromises()
+  expect(saveConnection).toHaveBeenLastCalledWith('omniroute', { url: 'http://omniroute:20128', key: 'new' })
+})
+
 test('dashboard tiles link to their provider, unknown numbers are words, a failed refresh keeps the data', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const overview = await fakeTransport().getOverview()

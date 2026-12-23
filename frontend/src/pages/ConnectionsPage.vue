@@ -1,21 +1,107 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import type { Connection } from '../api/api'
 import ConnectionCard from '../dashboard/ConnectionCard.vue'
+import ConnectionDialog from '../dashboard/ConnectionDialog.vue'
+import { linkState } from '../dashboard/link-state'
+import type { LinkTest } from '../dashboard/link-state'
 import LoginCard from '../dashboard/LoginCard.vue'
-import { useApi, usePoll } from '../dashboard/util'
+import { errorText, PROVIDER_IDS, useApi, usePoll } from '../dashboard/util'
+import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
 
 const api = useApi()
 const { data: connections, error, restart } = usePoll((signal) => api.listConnections(signal))
+// Health and route counts are extras: the page works without them.
+const { data: overview, error: overviewError } = usePoll((signal) => api.getOverview(signal), 15_000)
+
+const tests = reactive<Record<string, LinkTest>>({})
+const aborter = new AbortController()
+onBeforeUnmount(() => aborter.abort())
+
+const links = computed(() => connections.value?.map((connection) => {
+  const provider = overview.value?.providers.find((item) => item.id === connection.id)
+  const healthy = overview.value || overviewError.value ? provider?.healthy ?? null : undefined
+  return { connection, routes: provider?.available, test: tests[connection.id], state: linkState(connection, healthy, tests[connection.id]) }
+}))
+const ready = computed(() => links.value?.filter((link) => link.state.tone === 'ok').length)
+const testable = computed(() => connections.value?.filter((item) => item.has_key || !item.needs_key) ?? [])
+
+async function run(id: string) {
+  if (tests[id]?.busy) return
+  tests[id] = { busy: true, ok: false, message: '' }
+  const mine = tests[id]
+  try {
+    Object.assign(mine, await api.testConnection(id, aborter.signal))
+  } catch (caught) {
+    mine.message = errorText(caught)
+  } finally {
+    mine.busy = false
+  }
+  if (!mine.ok) throw new Error(mine.message)
+}
+
+const allButton = ref<HTMLButtonElement>()
+async function runAll() {
+  await press(allButton.value!, async () => {
+    const results = await Promise.allSettled(testable.value.map((item) => run(item.id)))
+    if (results.some((item) => item.status === 'rejected')) throw new Error()
+  }, { lazy: true, loading: 'Testing', done: 'All passed', fail: 'Some failed' })
+}
+
+const editing = ref(false)
+const target = ref<string>()
+const edited = computed(() => connections.value?.find((item) => item.id === target.value))
+function edit(connection: Connection) {
+  target.value = connection.id
+  editing.value = true
+}
+function saved() {
+  delete tests[target.value!] // it tested the old values
+  void restart()
+}
 </script>
 
 <template>
   <div class="page dash">
     <h2 class="sr-only">Connections</h2>
+    <section class="summary" aria-label="Providers">
+      <div class="grow">
+        <h3>Providers</h3>
+        <p class="small muted">The gateways FreeRouter sends requests to. Save a key for each one, then test the link.</p>
+      </div>
+      <p class="ready" role="status"><template v-if="links"><strong>{{ ready }}</strong> <span class="muted">of {{ links.length }} ready</span></template></p>
+      <button ref="allButton" class="primary" type="button" :disabled="!testable.length" @click="runAll">Test all</button>
+    </section>
+
     <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
-    <div v-if="connections" class="dash-grid">
-      <ConnectionCard v-for="connection in connections" :key="connection.id" :connection="connection" @changed="restart()" />
-      <LoginCard />
+    <div class="links">
+      <div class="cards">
+        <ConnectionCard v-for="link in links" :key="link.connection.id" v-bind="link" :run="() => run(link.connection.id)" @edit="edit(link.connection)" />
+        <template v-if="!links && !error">
+          <div v-for="id in PROVIDER_IDS" :key="id" class="skeleton" />
+          <p class="sr-only" role="status">Loading connections…</p>
+        </template>
+      </div>
     </div>
-    <p v-else-if="!error" class="muted" role="status">Loading connections…</p>
+    <LoginCard />
+
+    <ConnectionDialog v-model:open="editing" :connection="edited" @saved="saved" />
   </div>
 </template>
+
+<style scoped>
+.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.summary h3 { font-size: 15px; }
+.summary .grow { flex: 1 1 260px; }
+.ready { min-height: 1lh; font-variant-numeric: tabular-nums; }
+.ready strong { font-size: 20px; }
+.primary { min-width: 104px; }
+/* Three, two or one per row, so the six providers never leave a hole. */
+.links { container-type: inline-size; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@container (min-width: 560px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 860px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+@media (max-width: 699px) { .ready { flex: 1; } }
+</style>

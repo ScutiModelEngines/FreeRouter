@@ -1,101 +1,73 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import { ref } from 'vue'
 import type { Connection } from '../api/api'
 import Icon from '../ui/Icon.vue'
-import PasswordField from '../ui/PasswordField.vue'
 import { press } from '../ui/usePress'
-import ConfirmDialog from './ConfirmDialog.vue'
-import { errorText, useApi } from './util'
+import type { LinkState, LinkTest } from './link-state'
+import { count } from './util'
 
-const props = defineProps<{ connection: Connection }>()
-const emit = defineEmits<{ changed: [] }>()
+const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; run: () => Promise<void> }>()
+const emit = defineEmits<{ edit: [] }>()
 
-const api = useApi()
-const id = useId()
-const url = ref(props.connection.url)
-// The server may tidy a saved address.
-watch(() => props.connection.url, (value) => { url.value = value })
-const key = ref('')
-const urlError = ref('')
-const result = ref({ text: '', ok: true })
-const removing = ref(false)
-const saveButton = ref<HTMLButtonElement>()
-const testButton = ref<HTMLButtonElement>()
-const aborter = new AbortController()
-onBeforeUnmount(() => aborter.abort())
-
-async function save() {
-  urlError.value = url.value.trim() ? '' : 'Enter the address.'
-  if (urlError.value) return
-  result.value = { text: '', ok: true }
-  await press(saveButton.value!, async () => {
-    try {
-      await api.saveConnection(props.connection.id, { url: url.value.trim(), ...(key.value.trim() ? { key: key.value.trim() } : {}) })
-      key.value = ''
-      emit('changed')
-    } catch (error) {
-      urlError.value = errorText(error)
-      throw error
-    }
-  }, { lazy: true, loading: 'Saving', done: 'Saved' })
-}
-
-async function test() {
-  result.value = { text: '', ok: true }
-  await press(testButton.value!, async () => {
-    try {
-      const answer = await api.testConnection(props.connection.id, aborter.signal)
-      result.value = { text: answer.message, ok: answer.ok }
-      if (!answer.ok) throw new Error(answer.message)
-    } catch (error) {
-      if (!aborter.signal.aborted) result.value = { text: errorText(error), ok: false }
-      throw error
-    }
-  }, { lazy: true, loading: 'Testing', done: 'Passed' })
-}
-
-async function removeKey() {
-  // The saved address, so an unsaved edit of the field is not stored along the way.
-  await api.saveConnection(props.connection.id, { url: props.connection.url, key: '' })
-  emit('changed')
-}
+const button = ref<HTMLButtonElement>()
+const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connected' })
 </script>
 
 <template>
-  <form class="connections-card" :aria-labelledby="`${id}-title`" novalidate @submit.prevent="save">
-    <div class="connections-card-head">
-      <h3 :id="`${id}-title`">{{ connection.label }}</h3>
-      <span class="muted small">{{ connection.has_key ? 'Key saved' : connection.needs_key ? 'No key saved' : 'No key needed' }}</span>
+  <article class="link-card" :data-tone="state.tone">
+    <div class="wire" aria-hidden="true">
+      <span class="end"><Icon name="routes" /></span>
+      <span class="line"><span class="pulse" /><Icon v-if="state.tone === 'fail'" name="close" /></span>
+      <span class="end far"><Icon :name="`p-${connection.id}`" /></span>
     </div>
-    <div class="connections-field">
-      <label class="connections-label" :for="`${id}-url`">Address</label>
-      <input :id="`${id}-url`" v-model="url" type="url" autocomplete="off" spellcheck="false" :placeholder="connection.default_url"
-        :aria-invalid="!!urlError" :aria-describedby="`${id}-error`">
-      <span :id="`${id}-error`" class="field-error" role="alert">{{ urlError }}</span>
-    </div>
-    <div class="connections-field">
-      <label class="connections-label" :for="`${id}-key`">Key</label>
-      <span class="row">
-        <PasswordField :id="`${id}-key`" v-model="key" secret="key" autocomplete="new-password"
-          :placeholder="connection.has_key ? 'Saved. Type to replace it.' : 'Paste the key'" />
-        <button v-if="connection.has_key" class="icon-button error" type="button" :aria-label="`Remove the ${connection.label} key`"
-          title="Remove key" @click="removing = true"><Icon name="trash" /></button>
-      </span>
-    </div>
-    <div class="row wrap">
-      <button ref="saveButton" class="secondary" type="submit">Save</button>
-      <button ref="testButton" class="secondary" type="button" title="Tests the saved connection" @click="test">Test saved</button>
-    </div>
-    <p class="result" :class="result.ok ? 'positive' : 'error'" role="status">{{ result.text }}</p>
-
-    <ConfirmDialog v-model:open="removing" title="Remove this key?" action="Remove key" :work="removeKey">
-      FreeRouter forgets the saved {{ connection.label }} key.
-    </ConfirmDialog>
-  </form>
+    <header>
+      <div class="titles">
+        <h3>{{ connection.label }}</h3>
+        <p class="small state" role="status"><span class="dot" />{{ state.text }}</p>
+      </div>
+      <button ref="button" class="icon-button" type="button" :aria-label="`Test ${connection.label}`" title="Test" @click="start"><Icon name="pulse" /></button>
+      <button class="icon-button" type="button" aria-haspopup="dialog" :aria-label="`Edit ${connection.label}`" title="Edit" @click="emit('edit')"><Icon name="edit" /></button>
+    </header>
+    <dl>
+      <div class="wide"><dt>Address</dt><dd class="mono" :title="connection.url">{{ connection.url || 'Not set' }}</dd></div>
+      <div><dt>Key</dt><dd>{{ connection.has_key ? 'Saved' : connection.needs_key ? 'Not saved' : 'Not needed' }}</dd></div>
+      <div><dt>Usable routes</dt><dd>{{ count(routes) }}</dd></div>
+    </dl>
+    <p class="small message" :class="{ error: test && !test.busy && !test.ok }">{{ test && !test.busy ? test.message : test ? 'Asking for the model list.' : state.text === 'Needs a key' ? 'Save a key before you test.' : 'Not tested since this page opened.' }}</p>
+  </article>
 </template>
 
 <style scoped>
-.connections-card { gap: 12px; align-content: start; }
-.row input { flex: 1; }
-.result { min-height: 22px; overflow-wrap: anywhere; }
+.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
+.link-card:hover { border-color: var(--edge); }
+.link-card[data-tone=ok] { --tone: var(--positive); }
+.link-card[data-tone=busy] { --tone: var(--accent); }
+.link-card[data-tone=fail] { --tone: var(--error); }
+
+.wire { display: flex; align-items: center; gap: 8px; }
+.end { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--radius); background: var(--hover); color: var(--muted); }
+.far { width: 44px; height: 44px; background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); transition: background-color .2s, color .2s; }
+.far .icon { width: 22px; height: 22px; }
+.line { position: relative; flex: 1; height: 16px; overflow: hidden; }
+.line::before { content: ""; position: absolute; inset: 7px 0 auto; border-top: 2px solid var(--tone); transition: border-color .2s; }
+[data-tone=idle] .line::before { border-top-style: dashed; opacity: .6; }
+[data-tone=busy] .line::before { opacity: .3; }
+.line .icon { position: absolute; inset: 0 auto auto calc(50% - 14px); width: 28px; height: 16px; background: var(--surface); color: var(--tone); }
+.pulse { position: absolute; top: 7px; left: -30%; width: 30%; height: 2px; border-radius: var(--radius); background: var(--tone); opacity: 0; }
+[data-tone=busy] .pulse { opacity: 1; animation: travel 1.1s ease-in-out infinite; }
+@keyframes travel { to { left: 100%; } }
+
+header { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.titles { flex: 1; min-width: 0; }
+h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.state { display: flex; align-items: center; gap: 6px; color: var(--tone); }
+.dot { width: 6px; height: 6px; background: var(--tone); }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.wide { grid-column: 1 / -1; }
+dt { color: var(--muted); font-size: 12px; }
+dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mono { font-weight: 400; }
+/* Room for two lines, so a longer answer does not move the cards. */
+.message { min-height: calc(2lh + 13px); padding-block-start: 12px; border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
+.message.error { color: var(--error); }
 </style>
