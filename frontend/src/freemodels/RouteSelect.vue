@@ -59,6 +59,11 @@ function toggleProvider(router: string) {
   emit('changed')
 }
 
+function clearSelected() {
+  props.selected.clear()
+  emit('changed')
+}
+
 async function fetchCatalog() {
   error.value = ''
   const result = await press(fetchButton.value!, () => props.reload(), { lazy: true, tip: 'Catalog fetched' })
@@ -89,7 +94,10 @@ async function enable(row: RouteCandidate, event: Event) {
       <button ref="fetchButton" type="button" class="icon-button" aria-label="Fetch catalog" title="Fetch catalog" @click="fetchCatalog"><Icon name="refresh" /></button>
     </div>
     <div class="freemodels-route-notes small muted">
-      <span role="status">{{ countText }}</span>
+      <span class="freemodels-route-count">
+        <span role="status">{{ countText }}</span>
+        <button v-if="selected.size" type="button" class="icon-button" aria-label="Clear selected routes" title="Clear selected routes" @click="clearSelected"><Icon name="close" /></button>
+      </span>
       <span>Select none to use every route of the chosen providers.</span>
     </div>
     <p class="small error" role="alert" :hidden="!error">{{ error }}</p>

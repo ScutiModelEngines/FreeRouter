@@ -121,7 +121,9 @@
 .freemodels-filter { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .freemodels-filter .icon-button { width: 36px; height: 36px; }
 .freemodels-filter input { flex: 1 1 220px; min-width: 0; width: 100%; padding: 8px 12px; }
-.freemodels-route-notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.freemodels-route-count { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; }
+.freemodels-route-count .icon-button { width: 28px; height: 28px; }
+.freemodels-route-notes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
 .freemodels-providers { display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
 .freemodels-provider-toggle { padding: 4px 14px; min-height: 32px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
 .freemodels-provider-toggle:hover { border-color: var(--muted); }
@@ -133,10 +135,11 @@
 .freemodels-route-card .freemodels-route-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .freemodels-route-card:has(.icon-button) .freemodels-route { padding-inline-end: 48px; }
 .freemodels-route-card .icon-button { position: absolute; inset-block-start: 50%; inset-inline-end: 8px; translate: 0 -50%; }
-.freemodels-route { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.freemodels-route { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
 .freemodels-route:hover { border-color: var(--muted); }
-.freemodels-route:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
-.freemodels-route input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.freemodels-route:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.freemodels-route:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.freemodels-route input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } /* the card's colour shows the choice */
 .freemodels-route-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .freemodels-route-text strong { font-weight: 600; }
 .freemodels-evidence-form { display: grid; gap: 12px; min-width: 0; }
@@ -159,6 +162,19 @@
 .bench-actions .primary:disabled { background: var(--pressed-bg); }
 .bench-panel > .freemodels-routes { margin: 0; }
 .bench-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+/* The arrows sit in a layer as wide as the button, so -100% is just outside its left edge. */
+.bench-panel .bench-continue { position: relative; overflow: hidden; padding-inline-end: 50px; }
+.bench-arrows { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 12px; pointer-events: none; }
+.bench-arrows .icon { width: 14px; height: 14px; stroke-width: 2.2; }
+.bench-arrows .icon + .icon { margin-inline-start: -5px; }
+.bench-continue.sliding .bench-arrows { animation: bench-arrows 700ms; }
+@keyframes bench-arrows {
+  0% { transform: none; animation-timing-function: ease-in; }
+  35% { transform: translateX(50px); opacity: 1; }
+  35.1% { transform: translateX(-100%); opacity: .35; animation-timing-function: ease-out; }
+  85% { opacity: .35; }
+  100% { transform: none; opacity: 1; }
+}
 .bench-head > :first-child { flex: 1 1 320px; display: grid; gap: 2px; min-width: 0; }
 .bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { background: var(--panel); min-height: 36px; }
 .bench-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
@@ -191,6 +207,7 @@
   .bench-steps a { flex: 1; justify-content: center; }
   .bench-actions, .bench-head > a { flex: 1 1 100%; }
   .bench-actions button { flex: 1 1 auto; }
-  .freemodels-route input { width: 20px; height: 20px; }
+  .freemodels-route-count, .freemodels-route-count .icon-button { min-height: 44px; }
+  .freemodels-route-count .icon-button { width: 44px; }
   .freemodels-route-list { max-height: 55vh; }
 }

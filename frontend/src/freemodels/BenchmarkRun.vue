@@ -3,6 +3,7 @@ import { computed, inject, nextTick, onUnmounted, reactive, ref, watch } from 'v
 import { useRouter } from 'vue-router'
 import { transportKey } from '../api/api'
 import type { FreeModels } from '../api/api'
+import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import { errorText, ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
 import { buildPreview, type PlanView } from './preview'
@@ -21,6 +22,8 @@ const selected = reactive(new Map<string, SelectedRoute>())
 /** Providers switched off here are skipped when no routes are picked by hand. */
 const off = reactive(new Set<string>())
 const plan = reactive({ message: '', error: '', view: null as PlanView | null, previewId: '', eligible: 0 })
+/** The arrows of Continue to plan run one full pass, also when the pointer leaves early. */
+const sliding = ref(false)
 const settings = ref<InstanceType<typeof RunSettings>>()
 const results = ref<InstanceType<typeof RunResults>>()
 const previewButton = ref<HTMLButtonElement>()
@@ -128,7 +131,11 @@ async function cancel() {
           <h3 id="bench-setup-title">Providers and routes</h3>
           <p class="small muted">Choose which providers to test, or pick single routes.</p>
         </div>
-        <RouterLink class="primary" to="/benchmark/plan">Continue to plan</RouterLink>
+        <RouterLink class="primary bench-continue" :class="{ sliding }" to="/benchmark/plan" @pointerenter="sliding = true"
+          @focus="sliding = true" @animationend="sliding = false" @animationcancel="sliding = false">
+          Continue to plan
+          <span class="bench-arrows" aria-hidden="true"><Icon v-for="n in 3" :key="n" name="chevron" /></span>
+        </RouterLink>
       </header>
       <RouteSelect :data="data" :loading="loading" :selected="selected" :off="off" :reload="reload" @changed="invalidate('Routes changed. Preview again before starting.')" />
     </section>
