@@ -7,14 +7,23 @@
 .analysis-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .analysis-bar nav.segmented { width: min(100%, 580px); }
 .analysis-bar nav .icon { display: none; }
-.analysis-bar div.segmented { width: min(100%, 360px); }
-.analysis-bar button { white-space: nowrap; }
-.analysis-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.analysis-tiles > div { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.analysis-tiles dt { color: var(--muted); }
-.analysis-tiles dd { min-height: 32px; margin: 0; font-size: 24px; font-weight: 650; line-height: 32px; }
+.analysis-bar .dropdown-button { min-width: 148px; justify-content: space-between; white-space: nowrap; }
+/* One leading number with its graph; the other three stand beside it. */
+.summary { display: grid; grid-template: repeat(3, minmax(0, 1fr)) / minmax(0, 2.4fr) minmax(240px, 1fr); gap: 12px 16px; height: 264px; margin: 0; }
+.summary > div { box-sizing: border-box; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.summary dd { margin: 0; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; }
+.summary-lead { grid-row: 1 / -1; display: flex; flex-direction: column; overflow: hidden; }
+.summary-lead dt { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 20px 0; font-size: 15px; font-weight: 600; }
+.summary-lead dd { min-height: 76px; padding: 0 20px; font-size: 72px; line-height: 76px; }
+.summary-lead .summary-graph { flex: 1; min-height: 0; margin-block-start: 8px; padding: 0; }
+.summary-graph svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.summary-graph .area { fill: color-mix(in srgb, var(--chart-1) 22%, var(--surface)); }
+.summary-graph .trace { fill: none; stroke: var(--chart-1); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.summary-side { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; }
+.summary-side dt { color: var(--muted); }
+.summary-side dd { font-size: 28px; line-height: 32px; }
 .analysis-charts { display: flex; flex-wrap: wrap; gap: 16px; transition: opacity .15s; }
-.analysis-charts[aria-busy="true"] { animation: freemodels-pulse 1.2s ease-in-out infinite; }
+:is(.analysis-charts, .summary)[aria-busy="true"] { animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .analysis-skeleton { flex: 1 0 100%; height: 320px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 
 .chart-panel { display: flex; flex-direction: column; gap: 12px; flex: 1 1 min(100%, 340px); box-sizing: border-box; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -65,11 +74,17 @@
 .bar-note { grid-column: 1 / -1; overflow-wrap: anywhere; }
 
 @media (max-width: 699px) {
-  .analysis-bar :is(nav, div).segmented { width: 100%; }
-  .analysis-bar .segmented :is(a, button) { min-height: 44px; padding: 0; }
+  .analysis-bar { flex-wrap: nowrap; }
+  .analysis-bar nav.segmented { flex: 1; width: auto; min-width: 0; }
+  .analysis-bar .dropdown-button { min-width: 0; min-height: 44px; }
+  .analysis-bar .segmented a { min-height: 44px; padding: 0; }
   .analysis-bar nav .icon { display: block; width: 20px; height: 20px; }
   .analysis-bar nav span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .analysis-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .summary { grid-template: 208px auto / repeat(3, minmax(0, 1fr)); gap: 8px; height: auto; }
+  .summary-lead { grid-area: 1 / 1 / 2 / -1; }
+  .summary-lead dd { min-height: 64px; font-size: 60px; line-height: 64px; }
+  .summary-side { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 2px; padding: 10px 12px; }
+  .summary-side dd { font-size: 22px; line-height: 28px; }
   .heat { --heat-name: 72px; }
   .heat-cells { gap: 1px; }
   .heat-foot .heat-cells span:nth-child(even) { visibility: hidden; }

@@ -2,6 +2,7 @@
 import {computed, ref, watch} from "vue"
 import {useRoute} from "vue-router"
 import Icon from "../ui/Icon.vue"
+import {useNavOrder} from "./useNavOrder"
 
 const props = defineProps<{crumb?: string}>()
 const emit = defineEmits<{signOut: []}>()
@@ -18,6 +19,7 @@ const NAV = [
 ] as const
 
 const route = useRoute()
+const {items, drag, place, shift, down, track, up, cancel, click, key} = useNavOrder(NAV)
 const collapsed = ref(localStorage.getItem("freerouter.sidebar") === "collapsed")
 const tip = ref<{text: string; top: number} | null>(null)
 
@@ -25,7 +27,7 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + "/")
 }
 
-const activeIndex = computed(() => NAV.findIndex((entry) => isActive(entry.to)))
+const activeIndex = computed(() => items.value.findIndex((entry) => isActive(entry.to)))
 
 const crumbs = computed(() => {
   const metaTitle = typeof route.meta?.title === "string" ? route.meta.title : ""
@@ -44,13 +46,13 @@ function toggle() {
 
 function showTip(target: EventTarget | null, text: string) {
   const host = (target as HTMLElement | null)?.closest<HTMLElement>(".shell-nav")
-  if (!collapsed.value || !host) return
+  if (!collapsed.value || !host || drag.value) return
   const box = host.getBoundingClientRect()
   tip.value = {text, top: box.top + box.height / 2}
 }
 function hideTip() { tip.value = null }
 
-watch(() => route.path, () => { tip.value = null })
+watch([() => route.path, () => !drag.value], hideTip)
 </script>
 
 <template>
@@ -66,8 +68,11 @@ watch(() => route.path, () => { tip.value = null })
     </header>
 
     <div class="shell-body">
-      <nav class="shell-rail" :class="{selected: activeIndex >= 0}" :style="{'--at': Math.max(activeIndex, 0)}" aria-label="Main">
-        <RouterLink v-for="item in NAV" :key="item.to" :to="item.to" class="shell-nav"
+      <nav class="shell-rail" :class="{selected: activeIndex >= 0, dragging: drag, 'dragging-page': drag?.from === activeIndex}"
+        :style="{'--at': place(Math.max(activeIndex, 0))}" aria-label="Main">
+        <RouterLink v-for="(item, index) in items" :key="item.to" :to="item.to" class="shell-nav" :class="{held: drag?.from === index}" :style="shift(index)"
+          draggable="false" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          @pointerdown="down($event, index)" @pointermove="track" @pointerup="up" @pointercancel="cancel" @click.capture="click" @keydown="key($event, index)"
           :aria-current="isActive(item.to) ? 'page' : undefined"
           @mouseenter="showTip($event.currentTarget, item.label)" @mouseleave="hideTip" @focus="showTip($event.currentTarget, item.label)" @blur="hideTip">
           <Icon :name="item.icon" />
@@ -96,7 +101,7 @@ watch(() => route.path, () => { tip.value = null })
     </div>
 
     <nav class="shell-tabs" aria-label="Main">
-      <RouterLink v-for="item in NAV" :key="item.to" :to="item.to" class="shell-tab"
+      <RouterLink v-for="item in items" :key="item.to" :to="item.to" class="shell-tab"
         :aria-current="isActive(item.to) ? 'page' : undefined">
         <Icon :name="item.icon" />
         <span>{{ item.label }}</span>

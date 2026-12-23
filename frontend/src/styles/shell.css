@@ -25,6 +25,13 @@
 .shell.collapsed .shell-nav span { clip-path: inset(0 100% 0 0); }
 .shell-rail .shell-nav:hover { color: var(--text); background: var(--surface); }
 .shell-rail .shell-nav[aria-current="page"] { color: var(--accent); background: none; font-weight: 600; }
+/* Dragging a page: the held one follows the pointer, the others make room. */
+.shell-rail a.shell-nav { touch-action: none; user-select: none; }
+.shell-rail.dragging .shell-nav { cursor: grabbing; }
+.shell-rail.dragging .shell-nav:not(.held) { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.shell-rail .shell-nav.held { z-index: 2; color: var(--text); background: var(--surface); }
+.shell-rail .shell-nav.held[aria-current="page"] { color: var(--accent); }
+.shell-rail.dragging-page::before { transition: none; }
 .shell-nav:active { transform: scale(.97); }
 .shell-nav:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .shell-tip { position: fixed; z-index: 50; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }

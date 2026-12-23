@@ -42,7 +42,7 @@ const none = computed(() => !props.data.totals.requests)
 </script>
 
 <template>
-  <ChartPanel class="wide" title="Requests" :legend="series" :empty="none" :table="tableOf('Time', names.labels, series, number)">
+  <ChartPanel class="wide" title="Requests by result" :legend="series" :empty="none" :table="tableOf('Time', names.labels, series, number)">
     <TimeChart label="Requests over time" kind="columns" :series="series" v-bind="names" :format="number" />
   </ChartPanel>
   <ChartPanel class="wide" title="Busiest hours" note="Requests by weekday and hour, in your time zone." :empty="none" :table="hourTable">
