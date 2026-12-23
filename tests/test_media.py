@@ -10,8 +10,10 @@ from starlette.testclient import TestClient
 
 from freerouter.app import build_app
 from freerouter.auth import COOKIE, Auth
+from freerouter.media import KINDS
+from freerouter.media.catalog import MediaCatalog
 from freerouter.settings_db import SettingsDb
-from freerouter.sources import SourceStore
+from freerouter.sources import Source, SourceStore
 
 LISTS = {
     "image": [{"id": "a/paid", "type": "image", "pricing": {"prompt": "0.1", "completion": "0"}},
@@ -189,3 +191,36 @@ def test_the_page_chooses_a_model_and_tests_it(site):
     after = site.get("/api/media").json()["kinds"][4]
     assert after["state"] == "ready" and after["last"]["ok"]
     assert site.put("/api/media/image", json={"model": None}, headers=ui).json()["chosen"] is None
+
+
+def test_pages_answer_from_an_old_list_while_a_request_waits_for_the_new_one(monkeypatch):
+    async def run():
+        gate, asked = asyncio.Event(), []
+        gate.set()
+
+        async def upstream(request):
+            asked.append(request)
+            await gate.wait()
+            return httpx.Response(200, json={"data": [{"id": f"a/{len(asked)}:free", "type": "image"}]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as http:
+            catalog, sources = MediaCatalog(http), [Source("omniroute", "http://omni.invalid", "k")]
+            names = lambda routes: [route.model_id for route in routes]  # noqa: E731
+            monkeypatch.setattr("freerouter.media.catalog.TTL", 0)
+            assert names(await catalog.routes(KINDS["image"], sources, stale=True)) == ["a/1:free"]
+            await asyncio.sleep(0)
+            gate.clear()
+            assert names(await catalog.routes(KINDS["image"], sources, stale=True)) == ["a/1:free"]  # at once
+            waiting = [asyncio.create_task(catalog.routes(KINDS["image"], sources)) for _ in range(2)]
+            await asyncio.sleep(0.01)
+            waiting[0].cancel()  # an app that leaves does not stop the list for the other one
+            await asyncio.sleep(0)
+            assert not waiting[1].done()
+            gate.set()
+            assert names(await waiting[1]) == ["a/2:free"] and len(asked) == 2
+            gate.clear()
+            await catalog.routes(KINDS["image"], sources, stale=True)
+            await catalog.stop()
+            assert not catalog._loading
+
+    asyncio.run(run())

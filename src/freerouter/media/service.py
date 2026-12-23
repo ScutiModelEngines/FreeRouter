@@ -65,6 +65,17 @@ class Media:
         self._failed: dict[Place, float] = {}  # when it last failed
         self._answered: dict[str, MediaRoute] = {}
         self._last: dict[str, dict] = {}
+        self._warming: asyncio.Future | None = None
+
+    def start(self) -> None:
+        """Loads every list now, so the first page does not wait for them."""
+        self._warming = asyncio.gather(*map(self.view, KINDS.values()), return_exceptions=True)
+
+    async def stop(self) -> None:
+        if self._warming:
+            self._warming.cancel()
+            await asyncio.gather(self._warming, return_exceptions=True)
+        await self._catalog.stop()
 
     def routes(self) -> list[Route]:
         return [Route(kind.path, self._endpoint(kind), methods=["POST"]) for kind in KINDS.values()]
@@ -96,13 +107,14 @@ class Media:
         saved = parse_json(self._settings.get(f"media.{kind.id}") or "null")
         return tuple(saved) if isinstance(saved, list) and len(saved) == 2 else None
 
-    async def _known(self, kind: Kind) -> tuple[list[Source], list[MediaRoute], tuple[str, str] | None]:
+    async def _known(self, kind: Kind,
+                     stale: bool = False) -> tuple[list[Source], list[MediaRoute], tuple[str, str] | None]:
         sources, saved = await asyncio.gather(asyncio.to_thread(self._load_sources),
                                               asyncio.to_thread(self._saved, kind))
-        return sources, await self._catalog.routes(kind, sources), saved
+        return sources, await self._catalog.routes(kind, sources, stale), saved
 
     async def options(self, kind: Kind) -> list[MediaRoute]:
-        return (await self._known(kind))[1]
+        return (await self._known(kind, stale=True))[1]
 
     async def choose(self, kind: Kind, model: tuple[str, str] | None) -> None:
         name = f"media.{kind.id}"
@@ -127,7 +139,7 @@ class Media:
         return until if until > time.time() else None
 
     async def view(self, kind: Kind) -> dict:
-        _, routes, saved = await self._known(kind)
+        _, routes, saved = await self._known(kind, stale=True)
         line = self._line_up(kind, routes, saved)
         awake = [route for route in line if self._rests_until(kind, route) is None]
         chosen_gone = saved is not None and all((route.router, route.model_id) != saved for route in routes)

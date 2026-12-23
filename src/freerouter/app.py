@@ -139,10 +139,12 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
         if transport is None:  # a test transport never starts the loops
             await autoprobe.start()
             await watch.start()
+            media.start()
         try:
             yield
         finally:
             try:
+                await media.stop()
                 await watch.stop()
                 await autoprobe.stop()  # probes use the client and the log
                 await benchmarks.shutdown()  # its runs still use the client

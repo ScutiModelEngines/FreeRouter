@@ -48,9 +48,17 @@ class MediaCatalog:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
         self._lists: dict[tuple[str, str], tuple[float, list[MediaRoute]]] = {}  # until when, and the routes
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._loading: dict[tuple[str, str], asyncio.Task[list[MediaRoute]]] = {}
 
-    async def routes(self, kind: Kind, sources: list[Source]) -> list[MediaRoute]:
+    async def stop(self) -> None:
+        tasks = list(self._loading.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def routes(self, kind: Kind, sources: list[Source], stale: bool = False) -> list[MediaRoute]:
+        """`stale` answers at once from an old list while a new one loads. Never use it to pick a route: a price
+        may have changed."""
         found: list[MediaRoute] = []
         for source in sources:
             if source.name == "freellmapi":
@@ -58,20 +66,26 @@ class MediaCatalog:
             elif source.name == "omniroute":
                 found.extend(MediaRoute(source.name, model, False) for model in kind.fixed)
                 if kind.catalog:
-                    found.extend(await self._listed(kind, source))
+                    found.extend(await self._listed(kind, source, stale))
         return found
 
-    async def _listed(self, kind: Kind, source: Source) -> list[MediaRoute]:
+    async def _listed(self, kind: Kind, source: Source, stale: bool) -> list[MediaRoute]:
         name = (kind.id, connection_fingerprint(source))
-        async with self._locks.setdefault(kind.id, asyncio.Lock()):
-            until, routes = self._lists.get(name, (0.0, []))
-            if time.monotonic() < until:
-                return routes
-            fresh = await self._load(kind, source)
-            if fresh is not None:
-                routes = fresh
-            self._lists[name] = (time.monotonic() + (RETRY if fresh is None else TTL), routes)
-            return routes
+        saved = self._lists.get(name)
+        if saved and time.monotonic() < saved[0]:
+            return saved[1]
+        task = self._loading.get(name)
+        if task is None:
+            task = self._loading[name] = asyncio.create_task(self._refresh(name, kind, source))
+            task.add_done_callback(lambda _: self._loading.pop(name, None))
+        # Shielded: others may wait for the same list when this request is cancelled.
+        return saved[1] if saved and stale else await asyncio.shield(task)
+
+    async def _refresh(self, name: tuple[str, str], kind: Kind, source: Source) -> list[MediaRoute]:
+        fresh = await self._load(kind, source)
+        routes = self._lists.get(name, (0.0, []))[1] if fresh is None else fresh
+        self._lists[name] = (time.monotonic() + (RETRY if fresh is None else TTL), routes)
+        return routes
 
     async def _load(self, kind: Kind, source: Source) -> list[MediaRoute] | None:
         try:
