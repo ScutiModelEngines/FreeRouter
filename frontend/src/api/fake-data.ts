@@ -6,6 +6,8 @@ const now = Math.floor(Date.now() / 1000)
 export const clients: Client[] = [
   { id: 'demo0001', name: 'Demo laptop', created: now - 9 * 86400, last_used: now - 120 },
   { id: 'demo0002', name: 'Demo script', created: now - 86400, last_used: null, rate: 30, expires: now + 29 * 86400 },
+  { id: 'demo0003', name: 'Demo tablet', created: now - 27 * 86400, last_used: now - 5 * 3600, expires: now + 3 * 86400 },
+  { id: 'demo0004', name: 'Demo old server', created: now - 40 * 86400, last_used: now - 12 * 86400, rate: 10, expires: now - 10 * 86400 },
 ]
 
 const connection = (id: string, label: string, url: string, has_key = true): Connection =>

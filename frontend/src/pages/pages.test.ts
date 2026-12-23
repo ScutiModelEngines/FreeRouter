@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { ApiError, transportKey } from '../api/api'
 import type { Overview, SessionRow, Transport } from '../api/api'
 import { fakeTransport } from '../api/fake'
+import { keyState } from '../dashboard/util'
 import { byDay } from '../sessions/format'
 import AppDialog from '../ui/AppDialog.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
@@ -149,7 +150,7 @@ test('a new key shows once, cannot be dismissed by accident, and is gone after D
   const { page } = await open('/keys', {
     createClient: async ({ name }) => ({ id: 'x', name, created: 1, last_used: null, token: 'fr_mock' }),
   })
-  await page.findAll('button').find((button) => button.text() === 'New key')!.trigger('click')
+  await page.findAll('button').find((button) => button.text().startsWith('New key'))!.trigger('click')
   const dialog = page.find('dialog')
   await dialog.find('input').setValue('bridge')
   await dialog.find('form').trigger('submit')
@@ -161,6 +162,13 @@ test('a new key shows once, cannot be dismissed by accident, and is gone after D
   await flushPromises()
   expect((dialog.element as HTMLDialogElement).open).toBe(false)
   expect(page.html()).not.toContain('fr_mock')
+})
+
+test('a key card says when its key expires', () => {
+  const now = 1_000_000_000
+  const state = (last_used: number | null, expires?: number) => keyState({ id: 'x', name: 'x', created: 0, last_used, expires }, now).text
+  expect([state(1), state(null), state(1, now + 30 * 86400), state(1, now + 86400), state(1, now)])
+    .toEqual(['Active', 'Not used yet', 'Active', 'Expires soon', 'Expired'])
 })
 
 test('a dialog without the dismissible prop closes on Escape', async () => {

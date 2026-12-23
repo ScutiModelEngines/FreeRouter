@@ -1,5 +1,6 @@
 import { inject, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { transportKey, UnauthorizedError } from '../api/api'
+import type { Client } from '../api/api'
 import { ROUTER_LABELS } from '../lib/freemodels-ui'
 
 export const useApi = () => inject(transportKey)!
@@ -21,6 +22,21 @@ export const percent = (value: number | null | undefined) => value == null ? 'No
 export const millis = (value: number | null | undefined) => value == null ? 'No data' : Math.round(value) + ' ms'
 export const when = (seconds: number | null | undefined, never = 'No data') =>
   seconds == null ? never : new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+/** "2 minutes ago", "in 29 days". */
+export function relative(seconds: number, now = Date.now() / 1000): string {
+  const delta = seconds - now
+  const [size, unit] = ([[86400, 'day'], [3600, 'hour'], [60, 'minute']] as const).find(([length]) => Math.abs(delta) >= length) ?? [1, 'second']
+  return relativeFormat.format(Math.trunc(delta / size), unit)
+}
+
+const SOON = 7 * 86400
+export function keyState(client: Client, now = Date.now() / 1000): { text: string; tone: 'ok' | 'idle' | 'soon' | 'expired' } {
+  if (client.expires && client.expires <= now) return { text: 'Expired', tone: 'expired' }
+  if (client.expires && client.expires - now < SOON) return { text: 'Expires soon', tone: 'soon' }
+  return client.last_used ? { text: 'Active', tone: 'ok' } : { text: 'Not used yet', tone: 'idle' }
+}
 
 export const health = (healthy: boolean | null) =>
   healthy === null ? { text: 'Not checked', dot: '' } : healthy ? { text: 'Healthy', dot: 'ok' } : { text: 'Down', dot: 'fail' }

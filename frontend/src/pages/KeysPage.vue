@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Client } from '../api/api'
-import ClientTable from '../dashboard/ClientTable.vue'
 import ConfirmDialog from '../dashboard/ConfirmDialog.vue'
+import KeyCard from '../dashboard/KeyCard.vue'
 import NewKeyDialog from '../dashboard/NewKeyDialog.vue'
 import { useApi, usePoll } from '../dashboard/util'
+import CopyButton from '../ui/CopyButton.vue'
+import Icon from '../ui/Icon.vue'
 import '../dashboard/pages.css'
 
 const api = useApi()
@@ -12,6 +14,8 @@ const { data: clients, error, restart } = usePoll((signal) => api.listClients(si
 const creating = ref(false)
 const revoking = ref(false)
 const target = ref<Client>()
+// The page's own address, so it also holds behind a proxy path.
+const address = new URL('.', document.baseURI).href.replace(/\/$/, '')
 
 function ask(client: Client) {
   target.value = client
@@ -25,13 +29,35 @@ async function revoke() {
 
 <template>
   <div class="page dash">
-    <div class="dash-head end">
-      <h2 class="sr-only">Client keys</h2>
-      <button class="primary" type="button" @click="creating = true">New key</button>
-    </div>
+    <h2 class="sr-only">Client keys</h2>
+    <section class="connect" aria-label="Connect an app">
+      <div class="intro">
+        <h3>Connect an app</h3>
+        <p class="small muted">Give the app this address and one of the keys below. It speaks the Anthropic Messages API.</p>
+      </div>
+      <div class="value">
+        <span class="small muted">Base address</span>
+        <div class="box"><code>{{ address }}</code><CopyButton label="Copy base address" :get-text="() => address" /></div>
+      </div>
+      <div class="value">
+        <span class="small muted">Key header</span>
+        <div class="box"><code>x-api-key</code><CopyButton label="Copy key header" :get-text="() => 'x-api-key'" /></div>
+      </div>
+    </section>
+
     <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
-    <ClientTable v-if="clients" :clients="clients" revocable @revoke="ask" />
-    <p v-else-if="!error" class="muted" role="status">Loading keys…</p>
+    <div class="cards">
+      <button class="new" type="button" aria-haspopup="dialog" @click="creating = true">
+        <span class="plus"><Icon name="plus" /></span>
+        <strong>New key</strong>
+        <span class="small muted">{{ clients && !clients.length ? 'No keys yet. Create the first one.' : 'One key per app, so you can revoke it alone.' }}</span>
+      </button>
+      <KeyCard v-for="client in clients" :key="client.id" :client="client" @revoke="ask(client)" />
+      <template v-if="!clients && !error">
+        <div v-for="index in 2" :key="index" class="skeleton" />
+        <p class="sr-only" role="status">Loading keys…</p>
+      </template>
+    </div>
 
     <NewKeyDialog v-model:open="creating" @created="restart()" />
     <ConfirmDialog v-model:open="revoking" title="Revoke this key?" action="Revoke" :work="revoke">
@@ -39,3 +65,23 @@ async function revoke() {
     </ConfirmDialog>
   </div>
 </template>
+
+<style scoped>
+.connect { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, .8fr); gap: 16px 24px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.intro, .value { display: grid; gap: 4px; min-width: 0; }
+.intro h3 { font-size: 15px; }
+.box { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.box code { display: block; padding: 8px 40px 8px 12px; overflow-wrap: anywhere; }
+.box :deep(.icon-button) { top: calc(50% - 14px); width: 28px; height: 28px; }
+.box :deep(.icon-button)::after { content: ""; position: absolute; inset: -6px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); grid-auto-rows: minmax(188px, auto); gap: 16px; }
+.new { display: grid; place-content: center; justify-items: center; gap: 4px; padding: 16px; border: 1px dashed var(--edge); }
+.new:hover:not(:disabled) { border-color: var(--accent); }
+.new strong { font-size: 15px; }
+.plus { display: grid; place-items: center; width: 40px; height: 40px; margin-block-end: 6px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); transition: transform .2s cubic-bezier(.2, .8, .3, 1.4); }
+.new:hover .plus { transform: rotate(90deg); }
+.skeleton { border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+@media (max-width: 899px) { .connect { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 699px) { .cards { grid-auto-rows: auto; } .new { min-height: 150px; } .skeleton { min-height: 188px; } }
+</style>
