@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import math
 import re
@@ -52,7 +53,12 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         data = await views.state(registry, pinned, sources,
                                  request.query_params.get("unavailable") == "1")
         data["admin_login"] = await asyncio.to_thread(sources.login) is not None
-        return Response(await asyncio.to_thread(_encoded, data), media_type="application/json", headers=_NO_STORE)
+        body = await asyncio.to_thread(_encoded, data)
+        headers = {**_NO_STORE, "vary": "accept-encoding"}
+        if "gzip" in request.headers.get("accept-encoding", ""):  # several MB of similar rows
+            body = await asyncio.to_thread(gzip.compress, body, 5)
+            headers["content-encoding"] = "gzip"
+        return Response(body, media_type="application/json", headers=headers)
 
     async def get_admin(request: Request) -> Response:
         await auth.require_admin(request)

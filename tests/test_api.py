@@ -253,6 +253,9 @@ async def test_pins_and_the_freellmapi_switch(site):
     assert (await site.client.post("/api/freemodels/enable", json=enable)).json() == {"result": "enabled"}
     state = await site.client.get("/api/freemodels")
     assert state.json()["admin_login"] is True and "mock-pass" not in state.text
+    assert state.headers["content-encoding"] == "gzip"
+    plain = await site.client.get("/api/freemodels", headers={"accept-encoding": "identity"})
+    assert "content-encoding" not in plain.headers and plain.json().keys() == state.json().keys()
 
 
 def test_the_models_page_data_is_the_same_json_when_encoded_row_by_row():
