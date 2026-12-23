@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AppDialog from '../ui/AppDialog.vue'
 import CopyButton from '../ui/CopyButton.vue'
 import Icon from '../ui/Icon.vue'
 import { setups } from './setups'
 
-const props = defineProps<{ root: string }>()
+const props = defineProps<{ root: string, openai: boolean }>()
 const open = defineModel<boolean>('open')
-const examples = setups(props.root)
+const examples = computed(() => setups(props.root).filter((setup) => setup.protocol.startsWith('OpenAI') === props.openai))
 </script>
 
 <template>

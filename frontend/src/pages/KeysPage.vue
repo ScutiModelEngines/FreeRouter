@@ -75,7 +75,7 @@ async function revoke() {
     <ConfirmDialog v-model:open="revoking" title="Revoke this key?" action="Revoke" :work="revoke">
       “{{ target?.name }}” stops working at once. This cannot be undone.
     </ConfirmDialog>
-    <SetupDialog v-model:open="examples" :root="root" />
+    <SetupDialog v-model:open="examples" :root="root" :openai="openai" />
   </div>
 </template>
 
