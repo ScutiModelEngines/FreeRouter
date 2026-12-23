@@ -18,6 +18,7 @@ from . import fcc_admin
 from .api import account, analysis, connections, freemodels, move, overview
 from .api import autoprobe as autoprobe_api
 from .api import media as media_api
+from .api import playground
 from .api import sessions as sessions_api
 from .auth import Auth
 from .autoprobe import AutoProbe
@@ -171,6 +172,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *serving.routes(),
             *media.routes(),
             *media_api.routes(auth, media),
+            *playground.routes(auth, serving),
             *account.routes(auth),
             *connections.routes(auth, sources, registry, http),
             *overview.routes(auth, registry, sources, http, history),

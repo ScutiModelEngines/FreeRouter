@@ -51,6 +51,25 @@ export async function requestFile(path: string, options: RequestOptions): Promis
   }
 }
 
+/** The `data` of each event of a streamed answer; a failure before the stream is still JSON. */
+export async function* requestEvents<T>(path: string, options: RequestOptions): AsyncGenerator<T> {
+  const response = await send(path, options)
+  if (!response.ok) await read(path, response)
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      const lines = (rest + value).split('\n')
+      rest = lines.pop()!
+      for (const line of lines) if (line.startsWith('data: ')) yield JSON.parse(line.slice(6)) as T
+    }
+  } catch (error) {
+    throw unreadable(error, 'The answer broke off.', 0)
+  }
+}
+
 async function read<T>(path: string, response: Response): Promise<T> {
   if (response.status === 204) return undefined as T
   let data: unknown

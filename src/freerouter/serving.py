@@ -172,15 +172,17 @@ class Serving:
 
     async def _answer(self, request: Request, wire_type: Callable[[object], Wire]) -> Response:
         try:
-            return await self._routed(request, wire_type)
+            client = await self._auth.require_client(request)
+            session = session_id(request)
+            trace = Trace(self._log, str(client["id"]), session)
+            return await self.routed(request, wire_type, trace, _scope(client, session))
         except RouterError as error:
             error.openai = wire_type is not AnthropicWire
             raise
 
-    async def _routed(self, request: Request, wire_type: Callable[[object], Wire]) -> Response:
-        client = await self._auth.require_client(request)
-        session = session_id(request)
-        trace = Trace(self._log, str(client["id"]), session)
+    async def routed(self, request: Request, wire_type: Callable[[object], Wire], trace: Trace,
+                     scope: str) -> Response:
+        """Answer a request whose sender is already checked."""
         streaming = False
         try:
             try:
@@ -193,7 +195,7 @@ class Serving:
             wire = wire_type(body)
             body = wire.request
             trace.body(body)
-            turn = await self._turn(body, _scope(client, session), trace, wire)
+            turn = await self._turn(body, scope, trace, wire)
             if body.get("stream") is True:
                 response = await self._stream(turn)
                 streaming = True  # the stream records the turn when it ends

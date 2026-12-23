@@ -155,7 +155,12 @@ export interface MediaKind {
 }
 export interface MediaAnswer { blob: Blob; provider: string | null }
 
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+
 export interface Transport {
+  /** Streams the answer to `onText`. The result is the route that answered. */
+  chat(model: string, messages: ChatMessage[], onText: (text: string) => void, signal?: AbortSignal): Promise<MediaPlace | undefined>
+
   getMedia(signal?: AbortSignal): Promise<{ kinds: MediaKind[] }>
   getMediaModels(kind: MediaKindId, signal?: AbortSignal): Promise<{ models: MediaModel[] }>
   putMediaModel(kind: MediaKindId, model: MediaPlace | null): Promise<MediaKind>

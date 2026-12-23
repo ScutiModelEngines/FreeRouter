@@ -58,6 +58,11 @@ class Trace:
             model = body.get("model")
             self.public_model = _storable(model) if isinstance(model, str) else ""
 
+    @property
+    def route(self) -> RouteKey | None:
+        """The route being tried or answering now."""
+        return self._open[0] if self._open else None
+
     def attempt(self, route: RouteKey) -> None:
         self._open = (route, time.monotonic())
         self.reported_model = None

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApi, usePoll } from '../dashboard/util'
+import ChatTest from '../media/ChatTest.vue'
 import KindTest from '../media/KindTest.vue'
 import ModelDialog from '../media/ModelDialog.vue'
 import { stateOf } from '../media/state'
@@ -11,8 +12,14 @@ import '../dashboard/pages.css'
 const route = useRoute()
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getMedia(signal), 15_000)
-const at = computed(() => Math.max(0, data.value?.kinds.findIndex((item) => item.id === route.params.kind) ?? 0))
-const kind = computed(() => data.value?.kinds[at.value])
+const { data: choices, error: choicesError, restart: reloadChoices } = usePoll((signal) => api.getFreeModelsChoices(signal))
+const chatting = computed(() => !route.params.kind || route.params.kind === 'chat')
+const kind = computed(() => data.value?.kinds.find((item) => item.id === route.params.kind))
+const tabs = computed(() => [
+  { id: 'chat', label: 'Chat', ...(choices.value?.models.some((model) => model.available) ? { text: 'Ready', dot: 'ok' } : { text: choices.value ? 'No route is ready' : 'Not loaded yet', dot: '' }) },
+  ...(data.value?.kinds ?? []).map((item) => ({ id: item.id, label: item.label, ...stateOf(item) })),
+])
+const at = computed(() => Math.max(0, tabs.value.findIndex((tab) => tab.id === route.params.kind)))
 const choosing = ref(false)
 </script>
 
@@ -23,16 +30,19 @@ const choosing = ref(false)
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
       <button v-if="!data" class="secondary" type="button" @click="restart()">Retry</button>
     </p>
-    <div v-if="data || !error" class="split">
-      <nav v-if="data" class="kinds" aria-label="Kinds" :style="{ '--at': at, '--n': data.kinds.length }">
-        <RouterLink v-for="(item, index) in data.kinds" :key="item.id" :to="`/playground/${item.id}`" :aria-current="index === at ? 'page' : undefined" :title="`${item.label}: ${stateOf(item).text}`">
-          <Icon :name="`m-${item.id}`" /><span>{{ item.label }}</span><i class="dot" :class="stateOf(item).dot" aria-hidden="true" />
+    <div class="split">
+      <nav v-if="data || error" class="kinds" aria-label="Kinds" :style="{ '--at': at, '--n': tabs.length }">
+        <RouterLink v-for="(item, index) in tabs" :key="item.id" :to="`/playground/${item.id}`" :aria-current="index === at ? 'page' : undefined" :title="`${item.label}: ${item.text}`">
+          <Icon :name="`m-${item.id}`" /><span>{{ item.label }}</span><i class="dot" :class="item.dot" aria-hidden="true" />
         </RouterLink>
       </nav>
       <div v-else class="kinds ghost" />
       <!-- Kept alive, so each kind keeps its input and answer, and a running test goes on. -->
-      <KeepAlive v-if="kind"><KindTest :key="kind.id" :kind="kind" @tested="restart()" @choose="choosing = true" /></KeepAlive>
-      <div v-else class="ghost"><p class="sr-only" role="status">Loading kinds…</p></div>
+      <KeepAlive>
+        <ChatTest v-if="chatting || (data && !kind)" key="chat" :models="choices?.models" :failed="choicesError" @retry="reloadChoices()" />
+        <KindTest v-else-if="kind" :key="kind.id" :kind="kind" @tested="restart()" @choose="choosing = true" />
+      </KeepAlive>
+      <div v-if="!chatting && !data && !error" class="ghost"><p class="sr-only" role="status">Loading kinds…</p></div>
     </div>
     <ModelDialog v-model:open="choosing" :kind="kind" @saved="restart()" />
   </div>
@@ -48,10 +58,11 @@ const choosing = ref(false)
 .kinds a:focus-visible { outline-offset: -2px; }
 .kinds span { flex: 1; }
 .ghost { min-height: 52px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.playground:has(.chat) { flex: 1 1 0; min-height: 460px; }
 @media (min-width: 900px) { .playground { flex: 1 1 0; min-height: 460px; } }
 @media (max-width: 899px) {
   .split { grid-template: auto 1fr / minmax(0, 1fr); }
-  .kinds { grid-template: 44px / repeat(var(--n, 8), minmax(0, 1fr)); }
+  .kinds { grid-template: 44px / repeat(var(--n, 9), minmax(0, 1fr)); }
   .kinds:not(.ghost)::before { inset: 4px auto auto 4px; width: calc((100% - 8px) / var(--n)); height: 44px; transform: translateX(calc(var(--at) * 100%)); }
   .kinds a { justify-content: center; padding: 0; }
   .kinds span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }

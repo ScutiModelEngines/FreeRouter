@@ -17,7 +17,7 @@ from .media import KINDS
 from .providers import PROVIDER_IDS
 
 _NOT_PAGES = ("/api", "/v1", "/admin")  # JSON 404 below these, never the page
-_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/media", "/playground", "/connections", "/keys", "/login", "/setup", "/sessions",
+_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/media", "/playground", "/playground/chat", "/connections", "/keys", "/login", "/setup", "/sessions",
            "/analysis", "/analysis/speed", "/analysis/reliability", "/analysis/tokens", "/analysis/benchmarks",
            "/analysis/requested-models", "/analysis/client-keys", "/analysis/fastest-models",
            "/analysis/slowest-models", "/analysis/failing-models", "/analysis/token-models",

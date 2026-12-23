@@ -591,8 +591,35 @@ test('playground: every kind has its own example, runs, and keeps its input and 
   page.unmount()
 })
 
+test('playground: chat streams, keeps its turns, gives a failed question back and can be stopped', async () => {
+  const chat = vi.fn(fakeTransport().chat)
+  const { page, router } = await open('/playground', { chat })
+  const button = (label: string) => page.findAll('.chat button').find((item) => item.text() === label || item.attributes('aria-label') === label)!
+  const send = async (text: string) => { await page.find('.chat textarea').setValue(text); await page.find('.chat form').trigger('submit') }
+  const field = () => (page.find('.chat textarea').element as HTMLTextAreaElement).value
+  await send('one two')
+  await router.push('/playground/rerank') // the answer goes on
+  await flushPromises()
+  await router.push('/playground/chat')
+  await vi.waitFor(() => expect(page.find('.thread').text()).toMatch(/message 1: one two.*OmniRoute · demo\/chat-1:free/), 3000)
+
+  await send('fail')
+  await vi.waitFor(() => expect(page.find('.chat [role=alert]').text()).toContain('no route answered'), 3000)
+  expect(page.findAll('.message')).toHaveLength(2)
+  expect(field()).toBe('fail')
+
+  await send('again')
+  expect(chat.mock.lastCall![1].map((message) => message.role)).toEqual(['user', 'assistant', 'user'])
+  await vi.waitFor(() => expect(page.findAll('.message')[3].text()).toContain('Demo'), 3000)
+  await button('Stop').trigger('click')
+  await vi.waitFor(() => expect(page.findAll('.message')[3].text()).toContain('Stopped after'), 3000)
+  await button('New chat').trigger('click')
+  expect(page.findAll('.message')).toHaveLength(0)
+  page.unmount()
+})
+
 test('playground: a kind without a model asks for one, then runs', async () => {
-  const { page } = await open('/playground')
+  const { page } = await open('/playground/embedding')
   await page.findAll('form button').find((item) => item.text() === 'Choose model')!.trigger('click')
   await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3))
   await page.findAll('.option')[0].trigger('click')
