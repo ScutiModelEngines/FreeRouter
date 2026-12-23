@@ -1,4 +1,6 @@
 """The /api routes: sign-in, client keys, connections, overview and the FreeModels admin API."""
+import time
+
 import httpx
 import pytest
 from seed import give_tier
@@ -32,9 +34,10 @@ class Site:
         transport = httpx.MockTransport(self.upstream)
         registry = self.registry = Registry(folder, self.sources.load, transport)
         self.http = httpx.AsyncClient(transport=transport)
+        self.checks = ProviderHistory(folder)
         app = Starlette(routes=[
             *account.routes(self.auth), *connections.routes(self.auth, self.sources, registry, self.http),
-            *overview.routes(self.auth, registry, self.sources, self.http),
+            *overview.routes(self.auth, registry, self.sources, self.http, self.checks),
             *freemodels.routes(self.auth, registry, PinnedModels(folder), self.sources),
         ], exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box:29659", headers=UI)
@@ -110,6 +113,25 @@ async def test_the_watch_saves_connected_providers_only(site, tmp_path):
     assert set(found) == {"omniroute", "freeclaudecode"}
     assert (found["omniroute"]["healthy"], found["omniroute"]["cooled"]) == ([1], [0])
     assert (found["freeclaudecode"]["healthy"], found["freeclaudecode"]["cooled"]) == ([0], [None])
+
+
+async def test_the_dashboard_warns_only_after_a_connected_provider_was_down_for_a_while(site):
+    async def down_since():
+        tiles = (await site.client.get("/api/overview")).json()["providers"]
+        return {tile["id"]: tile["down_since"] for tile in tiles if tile["down_since"]}
+
+    now = time.time()
+    await site.sign_in()
+    site.checks.add(now - 1200, [("freeclaudecode", False, None), ("omniroute", False, 0)])
+    assert await down_since() == {}  # not connected
+    site.checks.add(now - 1200, [("freeclaudecode", True, 0)])
+    site.checks.add(now - 600, [("freeclaudecode", False, None), ("omniroute", False, 0)])
+    fcc = {"url": "http://fcc:80", "key": "mock-key"}
+    assert (await site.client.put("/api/connections/freeclaudecode", json=fcc)).status_code == 204
+    await site.connect_omniroute()  # answers again, so its old failures do not count
+    assert await down_since() == {}
+    site.checks.add(now - 1200, [("freeclaudecode", False, None)])
+    assert await down_since() == {"freeclaudecode": now - 1200}
 
 
 async def test_every_other_route_needs_a_session_and_the_ui_header(site):

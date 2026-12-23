@@ -71,12 +71,13 @@ export const named: FreeModel[] = [
 const provider = (
   id: string, label: string, dashboard: 'frame' | 'proxy' | 'link', port: number | null,
   healthy: boolean | null, available: number | null, disabled: number | null, cooled: number | null, connected = true,
-) => ({ id, label, dashboard, port, connected, healthy, available, disabled, cooled })
+  down_since: number | null = null,
+) => ({ id, label, dashboard, port, connected, healthy, available, disabled, cooled, down_since })
 
 export const overview: Overview = {
   providers: [
     provider('freellmapi', 'FreeLLMAPI', 'frame', 29652, true, 12, 3, 0),
-    provider('omniroute', 'OmniRoute', 'frame', 29651, false, null, null, null),
+    provider('omniroute', 'OmniRoute', 'frame', 29651, false, null, null, null, true, now - 7800),
     provider('freeclaudecode', 'FreeClaudeCode', 'proxy', 29657, true, 4, 0, 0),
     provider('openllm', 'OpenLLM', 'link', null, true, 5, 0, 1),
   ],

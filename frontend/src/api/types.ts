@@ -21,6 +21,8 @@ export type DashboardKind = 'frame' | 'proxy' | 'link'
 export interface OverviewProvider {
   id: string; label: string; dashboard: DashboardKind; port: number | null; connected: boolean
   healthy: boolean | null; available: number | null; disabled: number | null; cooled: number | null
+  /** Unix seconds of the first failed check, once a connected provider has been down for 15 minutes. */
+  down_since: number | null
 }
 export interface Overview {
   providers: OverviewProvider[]

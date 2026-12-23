@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 KEEP = 400 * 24 * 3600.0  # seconds
+MAX_GAP = 3600.0  # after a longer time without checks, what came before says nothing about now
 
 
 class ProviderHistory:
@@ -27,6 +28,17 @@ class ProviderHistory:
         with self._connect() as db:
             db.executemany("INSERT OR REPLACE INTO checks VALUES (?, ?, ?, ?)", [(at, *check) for check in checks])
             db.execute("DELETE FROM checks WHERE at < ?", (at - KEEP,))
+
+    def down_since(self, provider: str, now: float) -> float | None:
+        """When the checks of a provider began to fail, if the latest one failed."""
+        first, later = None, now
+        with self._connect() as db:
+            for at, healthy in db.execute("SELECT at, healthy FROM checks WHERE provider = ? ORDER BY at DESC",
+                                          (provider,)):
+                if healthy or later - at > MAX_GAP:
+                    break
+                first = later = at
+        return first
 
     def series(self, start: float, size: float, buckets: int) -> dict:
         """For each provider and bucket: checks made, checks passed, and the average of its routes in cooldown."""

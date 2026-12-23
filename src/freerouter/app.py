@@ -156,7 +156,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *serving.routes(),
             *account.routes(auth),
             *connections.routes(auth, sources, registry, http),
-            *overview.routes(auth, registry, sources, http),
+            *overview.routes(auth, registry, sources, http, history),
             *freemodels.routes(auth, registry, pinned, sources),
             *benchmarks.routes(auth),
             *move.routes(auth, sources, registry, pins, pinned),

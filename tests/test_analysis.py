@@ -11,7 +11,7 @@ from freerouter.analysis import DAY, HOUR, Analysis
 from freerouter.api import analysis
 from freerouter.auth import Auth
 from freerouter.errors import RouterError
-from freerouter.provider_history import KEEP, ProviderHistory
+from freerouter.provider_history import KEEP, MAX_GAP, ProviderHistory
 from freerouter.sessionlog import Attempt, SessionLog, SessionStore, TurnRecord
 from freerouter.settings_db import SettingsDb
 
@@ -81,6 +81,17 @@ def test_provider_checks_become_series_and_old_ones_go(tmp_path):
         {"name": "b", "checked": [1, 0, 0], "healthy": [0, 0, 0], "cooled": [None, None, None]}]}
     history.add(MONDAY + KEEP + 1, [])
     assert history.series(MONDAY, HOUR, 3)["since"] == MONDAY + 300
+
+
+def test_down_since_stops_at_a_good_check_and_at_a_long_gap(tmp_path):
+    history = ProviderHistory(tmp_path)
+    assert history.down_since("a", 0) is None
+    for at, healthy in ((0, False), (300, True), (600, False), (900, False)):
+        history.add(at, [("a", healthy, 0), ("b", True, 0)])
+    assert history.down_since("a", 1000) == 600 and history.down_since("b", 1000) is None
+    assert history.down_since("a", 901 + MAX_GAP) is None
+    history.add(1000 + MAX_GAP, [("a", False, 0)])
+    assert history.down_since("a", 1001 + MAX_GAP) == 1000 + MAX_GAP
 
 
 async def test_older_turns_are_counted_at_the_start_and_go_with_their_session(tmp_path):

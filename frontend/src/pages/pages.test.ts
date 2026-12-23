@@ -135,6 +135,16 @@ test('dashboard tiles link to their provider, unknown numbers are words, a faile
   expect(calls).toBe(2)
 })
 
+test('the dashboard warns about a provider that stays down', async () => {
+  const { page } = await open('/dashboard')
+  expect(page.findAll('.down a').map((link) => link.attributes('href'))).toEqual(['/dashboard/omniroute'])
+  expect(page.find('.down').text()).toContain('OmniRoute is down. Checks started to fail 2 hours ago.')
+  page.unmount()
+  const overview = await fakeTransport().getOverview()
+  const { page: fine } = await open('/dashboard', { getOverview: async () => ({ ...overview, providers: overview.providers.map((item) => ({ ...item, down_since: null })) }) })
+  expect(fine.find('.down').exists()).toBe(false)
+})
+
 test('a provider page frames, proxies, reports a dead provider and refuses an unknown one', async () => {
   const overview = await fakeTransport().getOverview()
   for (const provider of overview.providers) provider.healthy = provider.id !== 'freellmapi'

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import ClientTable from '../dashboard/ClientTable.vue'
+import DownWarning from '../dashboard/DownWarning.vue'
 import ProviderTile from '../dashboard/ProviderTile.vue'
 import RouteTable from '../dashboard/RouteTable.vue'
 import { PROVIDER_IDS, useApi, usePoll } from '../dashboard/util'
@@ -25,6 +26,7 @@ watch(() => JSON.stringify(data.value?.overview.tiers), (_now, before) => { if (
 
 const loading = computed(() => !data.value && !error.value)
 const ids = computed(() => data.value?.overview.providers.map((provider) => provider.id) ?? PROVIDER_IDS)
+const down = computed(() => data.value?.overview.providers.filter((provider) => provider.down_since !== null) ?? [])
 const RECENT = 5
 const LISTS = [
   { kind: 'recent', title: 'Recently used routes', to: '/routes' },
@@ -41,6 +43,7 @@ const LISTS = [
       <span v-else-if="loading" class="sr-only">Loading the dashboard…</span>
     </p>
     <div v-if="error && !data"><button class="secondary" type="button" @click="restart()">Retry</button></div>
+    <DownWarning v-if="down.length" :providers="down" />
     <div class="dash-tiles">
       <div class="dash-grid">
         <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="data?.overview.providers.find((item) => item.id === id)" />

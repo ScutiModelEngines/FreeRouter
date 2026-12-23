@@ -14,6 +14,7 @@ from ..auth import Auth
 from ..choices import LABELS
 from ..errors import RouterError
 from ..provider_health import check_all, tile
+from ..provider_history import ProviderHistory
 from ..providers import PROVIDERS
 from ..registry import TIERS, Registry, RouteKey, public_model_id
 from ..registry.model import _key_id
@@ -22,6 +23,7 @@ from ..sources import SourceStore
 
 HEALTH_TTL = 10.0
 RECENT_ROUTES = 100
+DOWN_AFTER = 900.0  # seconds of failed checks before the dashboard warns
 
 
 async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dict]]]:
@@ -68,7 +70,16 @@ def _overview(rows: list[dict], history: dict[tuple, list[dict]]) -> dict:
     }
 
 
-def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.AsyncClient) -> list[Route]:
+def _down_since(checks: ProviderHistory, tiles: list[dict]) -> dict[str, float]:
+    """The connected providers that have been down for a while. Blocking."""
+    now = time.time()
+    since = {item["id"]: checks.down_since(item["id"], now)
+             for item in tiles if item["connected"] and item["healthy"] is False}
+    return {name: at for name, at in since.items() if at is not None and now - at >= DOWN_AFTER}
+
+
+def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.AsyncClient,
+           checks: ProviderHistory) -> list[Route]:
     lock = asyncio.Lock()
     checked: tuple[float, list[bool | None]] = (0.0, [])
 
@@ -91,6 +102,8 @@ def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.Asy
         connected = {source.name for source in usable}
         tiles = [tile(provider, state, provider.id in connected, rows)
                  for provider, state in zip(PROVIDERS.values(), healthy)]
+        down = await asyncio.to_thread(_down_since, checks, tiles)
+        tiles = [{**item, "down_since": down.get(item["id"])} for item in tiles]
         return JSONResponse({"providers": tiles, **_overview(rows, history)}, headers={"cache-control": "no-store"})
 
     return [Route("/api/overview", overview, methods=["GET"])]
