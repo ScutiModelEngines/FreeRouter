@@ -136,6 +136,14 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
                 return JSONResponse(row)
         raise RouterError(409, "The route changed before the evidence could be saved.")
 
+    async def renew_evidence(request: Request) -> Response:
+        await auth.require_admin(request)
+        require_ui(request)
+        await body_fields(request, set(), set())
+        renewed = await registry.renew_expired()
+        registry.invalidate_discovery()
+        return JSONResponse({"renewed": renewed}, headers=_NO_STORE)
+
     return [
         Route("/api/freemodels", get_state),
         Route("/api/freemodels/choices", get_choices),
@@ -144,4 +152,5 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         Route("/api/freemodels/enable", enable_route, methods=["POST"]),
         Route("/api/freemodels/pinned", put_pinned, methods=["PUT"]),
         Route("/api/freemodels/evidence", put_evidence, methods=["PUT"]),
+        Route("/api/freemodels/evidence/renew", renew_evidence, methods=["POST"]),
     ]

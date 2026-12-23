@@ -26,7 +26,7 @@ You need Docker Compose 2.24 or newer, and the `OpenCodeService` folder beside t
 
 3. Read the setup code with `docker compose logs freerouter`, open `http://<host>:29659/setup` and set the admin password.
 4. On **Connections**, save the key of each provider. The addresses are already right.
-5. On **Benchmark**, choose the routes under Setup, preview and start the run under Plan, and watch it under Results. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one with the add button of "Other named models" on **Models**, which lasts at most seven days. A tier is ready once it has a tested route.
+5. On **Benchmark**, choose the routes under Setup, preview and start the run under Plan, and watch it under Results. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one with the add button of "Other named models" on **Models**, which lasts at most seven days. When assignments expire, the warning on **Models** renews all of them with no expiry; do that only if the routes are still free. A tier is ready once it has a tested route.
 6. On **Keys**, create a client key. It is shown once.
 
 If you already use FreeModels in ClaudeBridge, skip steps 4 to 6 and see [Move from ClaudeBridge](#move-from-claudebridge).
@@ -146,7 +146,7 @@ It moves the provider keys, the FreeLLMAPI login, tiers, history, pinned models 
 
 - **A provider's page is empty in FreeRouter.** Open FreeRouter by a name listed in `SERVICE_FRAME_ANCESTORS`, add the address you use, or choose "Open in new tab".
 - **An error says `secret.key` is missing or does not match.** Restore the right `data/secret.key`. FreeRouter does not overwrite the saved keys.
-- **No tier is ready.** Run a benchmark. If the Models page says assignments expired, give those routes a tier again there.
+- **No tier is ready.** Run a benchmark. If the Models page says assignments expired, renew them from that warning, if the routes are still free.
 - **FreeClaudeCode's admin page answers 403 on port 29657.** That is intended: it has no sign-in, so it is only available inside FreeRouter.
 
 ## Develop

@@ -66,6 +66,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     enableFreeModelsRoute: (router, modelId) => post('freemodels/enable', { router, model_id: modelId }),
     putFreeModelsPinned: (id, pinned) => put('freemodels/pinned', { id, pinned }),
     putFreeModelsEvidence: (evidence) => put('freemodels/evidence', evidence),
+    renewFreeModelsEvidence: () => post('freemodels/evidence/renew', {}),
     previewFreeModelsBenchmark: (routes, maxRequests, timeoutSeconds, options, signal) =>
       post('freemodels/benchmark/preview', {
         // The server refuses a route with any other field.

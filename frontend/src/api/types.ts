@@ -169,6 +169,7 @@ export interface Transport {
   enableFreeModelsRoute(router: string, modelId: string): Promise<{ result: 'enabled' | 'already enabled' }>
   putFreeModelsPinned(id: string, pinned: boolean): Promise<FreeModelsChoices>
   putFreeModelsEvidence(evidence: RouteEvidence): Promise<RouteCandidate>
+  renewFreeModelsEvidence(): Promise<{ renewed: number }>
   /** `maxRequests` null tests every route (full sweep). */
   previewFreeModelsBenchmark(routes: BenchmarkRoute[], maxRequests: number | null, timeoutSeconds: number, options?: BenchmarkOptions, signal?: AbortSignal): Promise<BenchmarkPreview>
   startFreeModelsBenchmark(previewId: string): Promise<{ id: string }>

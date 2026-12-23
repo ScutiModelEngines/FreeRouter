@@ -108,6 +108,11 @@ export function fakeTransport(): Transport {
       Object.assign(row, { tier: evidence.tier, free_verified: true, free_verified_until: evidence.free_verified_until, assignment_expired: false })
       return copy(row)
     },
+    async renewFreeModelsEvidence() {
+      const rows = candidates.filter((row) => row.assignment_expired)
+      for (const row of rows) Object.assign(row, { free_verified: true, assignment_expired: false })
+      return { renewed: rows.length }
+    },
     async previewFreeModelsBenchmark(routes, maxRequests, _timeout, options) {
       const asked = routes.length ? routes : candidates.filter((row) => options?.routers?.includes(row.router) ?? true)
       const off = (route: BenchmarkRoute) => !options?.include_disabled

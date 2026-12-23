@@ -147,8 +147,6 @@ class EvaluateMixin:
         manual = bool(evidence is not None and fingerprint_ok and (not expired or renewed) and not contradicted)
         if price == "no" or not route.available or not fingerprint or key is None:
             manual = False
-        assignment_expired = bool(evidence is not None and expired and not renewed and fingerprint_ok
-                                  and not contradicted and route.available and price != "no")
         tier = preferred_tier or service_tier or (evidence["tier"] if manual else None)
         verified = price != "no" and (manual and not evidence["assumed"] or route.exact and price == "yes")
         assumed_allowed = bool(route.exact and not lookup_pending and price is None and tier)
@@ -166,6 +164,9 @@ class EvaluateMixin:
             if manual and evidence["assumed"] and (assumed_allowed or imported_assumed):
                 approval = RouteEvidence(key, tier, fingerprint, evidence["free_verified_until"],
                                          assumed=True, imported=imported)
+        # Only a route that does not work without the lapsed assignment needs a renewal.
+        assignment_expired = bool(evidence is not None and expired and not renewed and fingerprint_ok
+                                  and not contradicted and route.available and price != "no" and approval is None)
         history = state["local"].get(key_id, []) if key_id is not None else []
         recent_success = self._recent_success(history, now)
         cooldown_until = self._cooldown_until(state, route)

@@ -7,7 +7,7 @@ import os
 import tempfile
 import time
 
-from .model import (SIBLING_COOLDOWN_CAP, TIERS, RouteEvidence, RouteKey, _key_id, _MAX_HISTORY,
+from .model import (NO_EXPIRY, SIBLING_COOLDOWN_CAP, TIERS, RouteEvidence, RouteKey, _key_id, _MAX_HISTORY,
                     _number, _validate_key)
 from .state import _empty_state, _normalise_state, load_state
 
@@ -115,6 +115,21 @@ class StoreMixin:
             }
 
         await self._mutate(change)
+
+    async def renew_expired(self) -> int:
+        """Give every expired assignment its tier again with no expiry: the user's word that it is still free."""
+        keys = {_key_id(RouteKey(row["router"], row["model_id"], row["upstream_id"]))
+                for row in await self.list_candidates() if row["assignment_expired"]}
+        if not keys:
+            return 0
+
+        def change(state: dict) -> int:
+            found = keys & state["evidence"].keys()
+            for key_id in found:
+                state["evidence"][key_id] = {**state["evidence"][key_id], "free_verified_until": NO_EXPIRY}
+            return len(found)
+
+        return await self._mutate(change)
 
     async def record_probe(self, key: RouteKey, *, passed: bool, first_ms: float | None,
                            total_ms: float | None, benchmark_only: bool = False) -> None:

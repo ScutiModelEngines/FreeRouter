@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { FreeModel, FreeModels } from '../api/api'
+import { computed, inject, ref } from 'vue'
+import { transportKey, type FreeModel, type FreeModels } from '../api/api'
 import { activeTierRoutes, routeTotals } from '../lib/freemodels-ui'
 import Icon from '../ui/Icon.vue'
 import MenuPopover from '../ui/MenuPopover.vue'
@@ -9,6 +9,7 @@ import { routerLabel, tierLabel } from './constants'
 
 const props = defineProps<{ data: FreeModels | null; error: string; loading: boolean; reload: () => Promise<void> }>()
 const emit = defineEmits<{ open: [choice: FreeModel] }>()
+const api = inject(transportKey)!
 
 const RANK = ['extreme', 'heavy', 'standard', 'light']
 const key = (choice: FreeModel) => choice.id.replace(/^freemodels-/, '')
@@ -30,6 +31,11 @@ const badge = computed(() => {
   return `${active} / ${all} route${all === 1 ? '' : 's'}`
 })
 
+async function renew(event: Event) {
+  const result = await press(event.currentTarget as HTMLElement, () => api.renewFreeModelsEvidence(), { lazy: true, loading: 'Renewing', done: 'Renewed' })
+  if (result?.ok) await props.reload()
+}
+
 function refresh(event: Event) {
   void press(event.currentTarget as HTMLElement, () => props.reload(), { lazy: true, tip: 'Refreshed' })
 }
@@ -49,8 +55,9 @@ function refresh(event: Event) {
           <MenuPopover id="expired-note" :anchor="warning" aria-label="Expired tier assignments">
             <p class="expired-note small">
               {{ expired }} tier assignment{{ expired === 1 ? '' : 's' }} expired.
-              Give those routes a tier again with the add button of “Other named models” on the Models page to use them.
+              Renew them only if those routes are still free. They do not expire again, so a provider that starts to charge could bill you.
             </p>
+            <div class="expired-action"><button type="button" @click="renew">Renew all, no expiry</button></div>
           </MenuPopover>
         </template>
         <span class="connections-badge tiers-badge small" :data-ready="data && totals.active ? '' : undefined" role="status" title="Active routes out of all qualified routes. The rest are cooling down.">{{ badge }}</span>
@@ -87,4 +94,5 @@ function refresh(event: Event) {
 <style scoped>
 .tiers-badge { width: auto; }
 .expired-note { max-width: 280px; margin: 0; padding: 6px 8px; line-height: 1.5; }
+.expired-action { display: flex; justify-content: flex-end; padding: 2px 8px 6px; }
 </style>

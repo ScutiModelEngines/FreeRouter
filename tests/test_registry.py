@@ -66,6 +66,24 @@ async def test_a_moved_verified_tier_renews_until_the_price_is_unknown(tmp_path,
     row.pop("free")
     assert await tier_models(registry, "light") == []
     assert [item["assignment_expired"] for item in await registry.list_candidates()] == [True]
+    assert await registry.renew_expired() == 1
+    assert await tier_models(registry, "light") == [model]
+    assert [item["assignment_expired"] for item in await registry.list_candidates()] == [False]
+    assert await registry.renew_expired() == 0
+    row["free"] = False  # a paid catalog price still ends it
+    assert await tier_models(registry, "light") == []
+
+
+async def test_an_expired_assignment_of_a_route_that_works_without_it_needs_no_renewal(tmp_path, monkeypatch):
+    model = "openrouter/org/plain-model:free"
+    registry = make(tmp_path, [OMNI], {"omni.invalid": [
+        {"id": model, "owned_by": "openrouter", "free": True, "tier": "light"}]})
+    await give_tier(registry, "omniroute", model)
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 2 * 24 * 3600)
+    registry.invalidate_discovery()
+    [item] = await registry.list_candidates()
+    assert item["free_verified"] and not item["assignment_expired"]
 
 
 async def test_cooldown_scope(tmp_path):

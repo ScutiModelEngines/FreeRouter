@@ -352,6 +352,16 @@ test('the add button of the other named models opens the evidence form, which sa
   expect(putFreeModelsEvidence).toHaveBeenCalledOnce()
 })
 
+test('the expired warning renews every assignment and goes away', async () => {
+  const api = fakeTransport()
+  const renewFreeModelsEvidence = vi.fn(api.renewFreeModelsEvidence)
+  const { page } = await open('/models', { getFreeModels: api.getFreeModels, renewFreeModelsEvidence })
+  const renew = () => page.findAll('button').find((button) => button.text() === 'Renew all, no expiry')
+  await renew()!.trigger('click')
+  await vi.waitFor(async () => { await flushPromises(); expect(renew()).toBeUndefined() })
+  expect(renewFreeModelsEvidence).toHaveBeenCalledOnce()
+})
+
 test('the dashboard shows every provider and its labels while loading, then five routes per list', async () => {
   let answer!: (overview: Overview) => void
   const overview = await fakeTransport().getOverview()
