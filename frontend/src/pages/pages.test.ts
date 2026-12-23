@@ -9,7 +9,7 @@ import { fakeTransport } from '../api/fake'
 import { keyState } from '../dashboard/util'
 import { byDay } from '../sessions/format'
 import AppDialog from '../ui/AppDialog.vue'
-import { axis, duration } from '../analysis/format'
+import { axis, change, duration, points } from '../analysis/format'
 import AnalysisPage from './AnalysisPage.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -364,10 +364,12 @@ test('the analysis page draws every view, switches a chart to its table and asks
   const { page } = await open('/analysis', { getAnalysis: asked })
   expect(page.text()).toContain('Demo laptop')
   expect(page.text()).toContain('Deleted key (demo-gone)')
-  await page.find('[aria-label="Show table: Requests by result"]').trigger('click')
+  expect(page.find('.stat-tiles').text()).toContain('12% ↑')
+  expect(page.find('.chart-peak').exists()).toBe(true)
+  await page.findAll('.stats .segmented button')[1].trigger('click')
+  expect(page.find('.stat-tiles').text()).toContain('Failed requests')
+  await page.find('[aria-label="Show table: General stats"]').trigger('click')
   expect(page.findAll('.chart-table tbody tr')).toHaveLength(29)
-  expect(page.find('.summary-lead').text()).toContain('Requests Last 7 days')
-  expect(page.find('.summary-graph .trace').attributes('d')).toMatch(/^M0.00 /)
   await page.findAll('.select-menu button').find((button) => button.text() === 'Last 24 hours')!.trigger('click')
   await vi.waitFor(() => expect(page.findAll('.chart-table tbody tr')).toHaveLength(25))
   expect(asked.mock.calls.map(([range]) => range)).toEqual(['7d', '24h'])
@@ -377,5 +379,6 @@ test('chart axes end on clean numbers at or above the highest value', () => {
   expect(axis(1)).toEqual([0, .5, 1])
   expect(axis(37)).toEqual([0, 10, 20, 30, 40])
   expect(axis(9000)).toEqual([0, 5000, 10000])
+  expect([change(110, 100), change(80, 100), change(5, 0), change(100, 100), points(.9, .95), points(null, .5)]).toEqual(['10% ↑', '20% ↓', undefined, 'Same', '5 pts ↓', undefined])
   expect([duration(640), duration(1500), duration(90_000), duration(null)]).toEqual(['640 ms', '1.5 s', '1.5 min', 'No data'])
 })

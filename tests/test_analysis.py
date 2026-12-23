@@ -50,6 +50,8 @@ def test_turns_become_series_and_lists(tmp_path):
     # b's time leaves out the 300 ms that a took first.
     assert [(item["name"], item["typical"]) for item in result["speed"]["providers"]] == [("a", 50.0), ("b", 40.0)]
     assert result["speed"]["first"]["typical"] == [50.0, 340.0, None] and not result["speed"]["fastest"]
+    assert result["speed"]["first"]["spread"] == [2, 0, 0, 0] and result["speed"]["total"]["all"]["count"] == 2
+    assert result["totals"]["failed"] == 1 and result["totals"]["answer_tokens"] == 17
     assert (result["tokens"]["reported"], result["tokens"]["unreported"]) == (1, 1)
 
 
@@ -96,6 +98,11 @@ async def test_the_address_needs_a_sign_in_and_checks_its_range(tmp_path):
         for name in ("24h", "7d", "30d", "all"):
             answer = await client.get("/api/analysis", params={"range": name, "offset": 480})
             assert answer.status_code == 200 and answer.json()["totals"]["requests"] == 1, name
+            assert answer.json()["previous"] is None, name  # nothing was recorded before
+        for days in (1.5, 1.6, 4):
+            store.add(turn(time.time() - days * DAY, [tried("a", "answered")]))
+        answer = await client.get("/api/analysis", params={"range": "24h"})
+        assert (answer.json()["totals"]["requests"], answer.json()["previous"]["requests"]) == (1, 2)
         for bad in ({"range": "1y"}, {"offset": "x"}, {"offset": "9999"}):
             assert (await client.get("/api/analysis", params=bad)).status_code == 400
         assert "messages" not in json.dumps(answer.json())

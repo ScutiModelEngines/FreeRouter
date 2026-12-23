@@ -1,6 +1,7 @@
 """Turns the numbers of saved turns into the series and lists of the Analysis page. Unknown numbers are None, never 0."""
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import statistics
@@ -18,6 +19,8 @@ MIN_ANSWERS = 3  # answers a model needs before its speed is listed
 RESULTS = ("answered", "failed", "stopped")
 REASONS = ("timeout", "rate_limited", "rejected", "error")
 TOKENS = ("input", "cached", "output")
+# Seconds that split the answers in four groups, from quick to slow.
+FIRST_STEPS, TOTAL_STEPS = (1, 3, 10), (5, 15, 60)
 OTHER = None  # the name of what is below the top of a list
 
 
@@ -32,6 +35,17 @@ def _slow(values: list[float]) -> float | None:
 
 def _speed(values: list[float]) -> dict:
     return {"count": len(values), "typical": _typical(values), "slow": _slow(values)}
+
+
+def _spread(values: list[float], steps: tuple[int, ...]) -> list[int]:
+    groups = [0] * (len(steps) + 1)
+    for value in values:
+        groups[bisect.bisect_right(steps, value / 1000)] += 1
+    return groups
+
+
+def _flat(buckets: list[list[float]]) -> list[float]:
+    return [value for bucket in buckets for value in bucket]
 
 
 def _top(counts: Mapping[Any, Counter], size) -> list[tuple[Any, Counter]]:
@@ -70,10 +84,10 @@ class Analysis:
 
     def add_all(self, turns: Iterable[Mapping[str, Any]]) -> Analysis:
         for turn in turns:
-            self._add(turn)
+            self.add(turn)
         return self
 
-    def _add(self, turn: Mapping[str, Any]) -> None:
+    def add(self, turn: Mapping[str, Any]) -> None:
         bucket = min(max(int((turn["at"] - self.start) // self.size), 0), self._buckets - 1)
         left = turn["status"] == CLIENT_LEFT
         result = "stopped" if left else "failed" if turn["failed"] else "answered"
@@ -117,15 +131,19 @@ class Analysis:
                 if route:
                     self._route_tokens[route][name] += turn[name]
 
+    def totals(self) -> dict:
+        firsts, answered, failed = _flat(self._first), sum(self._results["answered"]), sum(self._results["failed"])
+        reported = self._reported["yes"]
+        tokens = sum(map(sum, self._tokens.values())) if reported else None
+        return {"requests": sum(map(sum, self._results.values())), "failed": failed,
+                "success_rate": answered / (answered + failed) if answered + failed else None,
+                "first_ms": _typical(firsts), "first_slow_ms": _slow(firsts),
+                "tokens": tokens, "answer_tokens": tokens / reported if reported else None}
+
     def result(self) -> dict:
-        firsts = [value for bucket in self._first for value in bucket]
-        answered, failed = sum(self._results["answered"]), sum(self._results["failed"])
         return {
             "start": self.start, "bucket_s": self.size, "buckets": self._buckets,
-            "totals": {"requests": sum(map(sum, self._results.values())),
-                       "success_rate": answered / (answered + failed) if answered + failed else None,
-                       "first_ms": _typical(firsts),
-                       "tokens": sum(map(sum, self._tokens.values())) if self._reported["yes"] else None},
+            "totals": self.totals(),
             "traffic": {**self._results, "hours": self._hours,
                         "models": self._result_list(self._models), "clients": self._result_list(self._clients),
                         "providers": [{"name": name, "answered": sum(item[0] for item in tries)}
@@ -155,10 +173,17 @@ class Analysis:
     def _speeds(self) -> dict:
         models = sorted((self._route(route, _speed(values)) for route, values in self._route_first.items()
                          if len(values) >= MIN_ANSWERS), key=lambda item: item["typical"])
-        return {"first": {"typical": list(map(_typical, self._first)), "slow": list(map(_slow, self._first))},
-                "total": {"typical": list(map(_typical, self._total)), "slow": list(map(_slow, self._total))},
+        return {"first": {"typical": list(map(_typical, self._first)), "slow": list(map(_slow, self._first)),
+                          **self._whole(self._first, FIRST_STEPS)},
+                "total": {"typical": list(map(_typical, self._total)), "slow": list(map(_slow, self._total)),
+                          **self._whole(self._total, TOTAL_STEPS)},
                 "providers": [{"name": name, **_speed(values)} for name, values in self._provider_first.items()],
                 "fastest": models[:TOP], "slowest": models[TOP:][-TOP:][::-1]}
+
+    @staticmethod
+    def _whole(buckets: list[list[float]], steps: tuple[int, ...]) -> dict:
+        values = _flat(buckets)
+        return {"all": _speed(values), "steps": steps, "spread": _spread(values, steps)}
 
     def _failing(self) -> list[dict]:
         ranked = sorted(((route, counts) for route, counts in self._routes.items() if counts["failed"]),

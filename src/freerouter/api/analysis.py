@@ -19,9 +19,14 @@ MAX_OFFSET = 14 * 60  # minutes
 
 def _analyse(store: SessionStore, length: int | None, offset_s: int) -> dict:
     now = time.time()
-    start = now - length if length else store.first_turn_at() or now
-    analysis = Analysis(start, now, offset_s)
-    return {**analysis.add_all(store.turn_stats(analysis.start)).result(), "complete": store.stats_filled()}
+    first = store.first_turn_at() or now
+    analysis = Analysis(now - length if length else first, now, offset_s)
+    # The same length of time just before, only when it was recorded in full.
+    before_start = 2 * analysis.start - now
+    before = Analysis(before_start, analysis.start) if first <= before_start else None
+    for turn in store.turn_stats(before_start if before else analysis.start):
+        (before if before and turn["at"] < analysis.start else analysis).add(turn)
+    return {**analysis.result(), "previous": before.totals() if before else None, "complete": store.stats_filled()}
 
 
 def routes(auth: Auth, store: SessionStore) -> list[Route]:

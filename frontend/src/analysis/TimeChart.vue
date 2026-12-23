@@ -14,9 +14,10 @@ const props = defineProps<{
   top?: number
 }>()
 
-const HEIGHT = 220, LEFT = 52, RIGHT = 12, TOP = 10, BOTTOM = 26, GAP = 2
+const LEFT = 52, RIGHT = 12, TOP = 28, BOTTOM = 26, GAP = 2
 const box = ref<HTMLElement>()
 const width = ref(600)
+const height = ref(300)
 const at = ref<number | null>(null)
 
 const size = computed(() => props.labels.length)
@@ -26,7 +27,7 @@ const values = computed(() => axis(props.top ?? (Math.max(...props.labels.map((_
   return props.kind === 'columns' ? sum(all) : Math.max(...all)
 }), 0) || 1)))
 const x = (index: number) => LEFT + (index + .5) * slot.value
-const y = (value: number) => TOP + (1 - value / values.value[values.value.length - 1]) * (HEIGHT - TOP - BOTTOM)
+const y = (value: number) => TOP + (1 - value / values.value[values.value.length - 1]) * (height.value - TOP - BOTTOM)
 
 const shown = computed(() => thinned(props.ticks, 64 / slot.value))
 
@@ -49,6 +50,16 @@ const lines = computed(() => props.series.map(({ name, color, values: points }) 
   alone: points.flatMap((value, index) => value !== null && (points[index - 1] ?? null) === null && (points[index + 1] ?? null) === null
     ? [{ x: x(index), y: y(value) }] : []),
 })))
+
+/** One series of columns stays neutral; the pressed or highest column has the color. */
+const solo = computed(() => props.kind === 'columns' && props.series.length === 1)
+const peak = computed(() => {
+  if (!solo.value) return null
+  const all = props.series[0].values.map((value) => value ?? 0)
+  const value = Math.max(...all, 0), index = all.indexOf(value)
+  return value ? { index, left: x(index), top: y(value), text: props.format(value) } : null
+})
+const lit = computed(() => at.value ?? peak.value?.index)
 
 const tip = computed(() => {
   const index = at.value
@@ -73,7 +84,10 @@ function key(event: KeyboardEvent) {
 let watcher: ResizeObserver | undefined
 onMounted(() => {
   if (typeof ResizeObserver === 'undefined') return
-  watcher = new ResizeObserver(([entry]) => { width.value = entry.contentRect.width || width.value })
+  watcher = new ResizeObserver(([entry]) => { 
+    width.value = entry.contentRect.width || width.value
+    height.value = entry.contentRect.height || height.value
+  })
   watcher.observe(box.value!)
 })
 onBeforeUnmount(() => watcher?.disconnect())
@@ -82,17 +96,17 @@ onBeforeUnmount(() => watcher?.disconnect())
 <template>
   <div ref="box" class="time-chart" tabindex="0" role="group" :aria-label="`${label}. Use the left and right arrow keys to read the values.`"
     @pointermove="point" @pointerdown="point" @pointerleave="at = null" @blur="at = null" @focus="at ??= size - 1" @keydown="key">
-    <svg :width="width" :height="HEIGHT" aria-hidden="true">
+    <svg :width="width" :height="height" aria-hidden="true">
       <g v-for="value in values" :key="value">
         <line class="grid" :x1="LEFT" :x2="width - RIGHT" :y1="y(value)" :y2="y(value)" />
         <text :x="LEFT - 8" :y="y(value) + 4" text-anchor="end">{{ format(value) }}</text>
       </g>
-      <text v-for="tick in shown" :key="tick.at" :x="x(tick.at)" :y="HEIGHT - 6" text-anchor="middle">{{ tick.text }}</text>
+      <text v-for="tick in shown" :key="tick.at" :x="x(tick.at)" :y="height - 6" text-anchor="middle">{{ tick.text }}</text>
       <template v-if="kind === 'columns'">
-        <path v-for="(part, index) in columns" :key="index" :d="part.path" :style="{ fill: part.color }" :class="{ dim: tip && tip.index !== part.index }" />
+        <path v-for="(part, index) in columns" :key="index" :d="part.path" :style="{ fill: solo && part.index !== lit ? 'var(--chart-bar)' : part.color }" :class="{ dim: !solo && tip && tip.index !== part.index }" />
       </template>
       <template v-else>
-        <line v-if="tip" class="cross" :x1="tip.left" :x2="tip.left" :y1="TOP" :y2="HEIGHT - BOTTOM" />
+        <line v-if="tip" class="cross" :x1="tip.left" :x2="tip.left" :y1="TOP" :y2="height - BOTTOM" />
         <g v-for="item in lines" :key="item.name" :style="{ stroke: item.color, fill: item.color }">
           <path class="trace" :d="item.path" />
           <circle v-for="dot in item.alone" :key="dot.x" :cx="dot.x" :cy="dot.y" r="4" stroke="none" />
@@ -104,6 +118,7 @@ onBeforeUnmount(() => watcher?.disconnect())
         </template>
       </template>
     </svg>
+    <span v-if="peak && !tip" class="chart-peak small" :style="{ left: `${peak.left}px`, top: `${peak.top}px` }">{{ peak.text }}</span>
     <div v-if="tip" class="chart-tip small" :class="{ flip: tip.flip }" role="status" :style="{ left: tip.left + 'px' }">
       <span class="muted">{{ tip.title }}</span>
       <span v-for="row in tip.rows" :key="row.name"><i :style="{ background: row.color }" /><strong>{{ row.value === null ? 'No data' : format(row.value) }}</strong> {{ row.name }}</span>

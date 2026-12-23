@@ -12,7 +12,6 @@ import { useRoute } from 'vue-router'
 import BenchmarkCharts from '../analysis/BenchmarkCharts.vue'
 import ReliabilityCharts from '../analysis/ReliabilityCharts.vue'
 import SpeedCharts from '../analysis/SpeedCharts.vue'
-import SummaryCards from '../analysis/SummaryCards.vue'
 import TokenCharts from '../analysis/TokenCharts.vue'
 import TrafficCharts from '../analysis/TrafficCharts.vue'
 import { useApi, usePoll } from '../dashboard/util'
@@ -22,7 +21,7 @@ import '../dashboard/pages.css'
 import '../analysis/analysis.css'
 
 const VIEWS = [
-  ['traffic', 'Traffic', '/analysis', 'pulse'], ['speed', 'Speed', '/analysis/speed', 'clock'],
+  ['traffic', 'Overview', '/analysis', 'pulse'], ['speed', 'Speed', '/analysis/speed', 'clock'],
   ['reliability', 'Reliability', '/analysis/reliability', 'check'], ['tokens', 'Tokens', '/analysis/tokens', 'models'],
   ['benchmarks', 'Benchmarks', '/analysis/benchmarks', 'benchmark'],
 ] as const
@@ -33,8 +32,6 @@ const RANGES: { value: AnalysisRange; label: string }[] = [
 const route = useRoute()
 const view = computed(() => String(route.params.view || 'traffic'))
 const viewAt = computed(() => Math.max(0, VIEWS.findIndex(([id]) => id === view.value)))
-/** The time that the numbers on screen are for. */
-const period = computed(() => RANGES.find(({ value }) => value === (data.value?.range ?? range.value))!.label)
 
 const api = useApi()
 const { data, error, restart } = usePoll(async (signal) => {
@@ -71,7 +68,6 @@ function pick(next: string) {
       <button class="secondary" type="button" @click="restart()">Retry</button>
     </p>
     <p v-if="data && !data.analysis.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
-    <SummaryCards v-if="data || !error" :data="data?.analysis" :view="view" :period="period" :aria-busy="busy" />
     <div v-if="data" class="analysis-charts" :aria-busy="busy">
       <TrafficCharts v-if="view === 'traffic'" :data="data.analysis" :model-names="data.modelNames" :client-names="data.clientNames" />
       <SpeedCharts v-else-if="view === 'speed'" :data="data.analysis" />
@@ -81,6 +77,7 @@ function pick(next: string) {
     </div>
     <div v-else-if="!error" class="analysis-charts" role="status">
       <span class="sr-only">Loading the charts…</span>
+      <div class="analysis-top"><div class="analysis-skeleton" /><div class="analysis-side"><div class="analysis-skeleton" /><div class="analysis-skeleton" /></div></div>
       <div class="analysis-skeleton" /><div class="analysis-skeleton" />
     </div>
   </div>

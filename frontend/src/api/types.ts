@@ -97,13 +97,20 @@ export interface ResultCounts { answered: number; failed: number; stopped: numbe
 /** The rows below the top of a list are one row with no name. */
 export interface AnalysisModel { provider: string | null; model: string | null }
 export interface AnalysisSpeed { count: number; typical: number | null; slow: number | null }
-interface SpeedSeries { typical: (number | null)[]; slow: (number | null)[] }
+/** `spread` counts the answers below each of `steps` seconds, then the slower ones. */
+export interface SpeedSeries { typical: (number | null)[]; slow: (number | null)[]; all: AnalysisSpeed; steps: number[]; spread: number[] }
+export interface AnalysisTotals {
+  requests: number; failed: number; success_rate: number | null; first_ms: number | null; first_slow_ms: number | null
+  tokens: number | null; answer_tokens: number | null
+}
 /** Every list of a series holds one value for each of `buckets`, the first at `start` (Unix seconds). */
 export interface AnalysisData {
   start: number; bucket_s: number; buckets: number
   /** False while turns from before this page are still being counted. */
   complete: boolean
-  totals: { requests: number; success_rate: number | null; first_ms: number | null; tokens: number | null }
+  totals: AnalysisTotals
+  /** The same length of time just before. Null when it was not recorded in full. */
+  previous: AnalysisTotals | null
   traffic: Record<keyof ResultCounts, number[]> & {
     /** Monday first, 24 hours each. */
     hours: number[][]

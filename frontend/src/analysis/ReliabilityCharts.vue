@@ -5,8 +5,10 @@ import { providerLabel } from '../dashboard/util'
 import BarList from './BarList.vue'
 import ChartPanel from './ChartPanel.vue'
 import HeatGrid from './HeatGrid.vue'
-import TimeChart from './TimeChart.vue'
-import { bucketLabels, modelBar, number, share, sum, tableOf, thinned } from './format'
+import DonutPanel from './DonutPanel.vue'
+import StatsPanel from './StatsPanel.vue'
+import { bucketLabels, change, modelBar, number, points, share, sum, thinned } from './format'
+import type { StatTab } from './format'
 
 const props = defineProps<{ data: AnalysisData }>()
 const reliability = computed(() => props.data.reliability)
@@ -32,27 +34,48 @@ const reasons = computed(() => [
   { name: 'Rejected', color: 'var(--chart-3)', values: reliability.value.reasons.rejected },
   { name: 'Other error', color: 'var(--chart-4)', values: reliability.value.reasons.error },
 ])
-const noFailure = computed(() => !reasons.value.some((item) => sum(item.values)))
+const failures = computed(() => reasons.value.map(({ name, color, values }) => ({ name, color, value: sum(values) })))
+const tabs = computed<StatTab[]>(() => {
+  const { totals, previous, traffic: { answered, failed } } = props.data
+  const tries = sum(failures.value.map((item) => item.value))
+  const all = sum(reliability.value.providers.flatMap((item) => item.tried))
+  return [
+    { label: 'Success rate', kind: 'lines', format: share, top: 1, empty: totals.success_rate === null,
+      series: [{ name: 'Success rate', color: 'var(--chart-1)', values: answered.map((value, index) => value + failed[index] ? value / (value + failed[index]) : null) }],
+      tiles: [
+        { label: 'Success rate', value: share(totals.success_rate), change: points(totals.success_rate, previous?.success_rate) },
+        { label: 'Failed requests', value: number(totals.failed), change: change(totals.failed, previous?.failed) },
+      ] },
+    { label: 'Failed tries', kind: 'columns', format: number, empty: !tries, series: reasons.value, tiles: [
+      { label: 'Failed tries', value: number(tries) },
+      { label: 'Of all tries', value: all ? share(tries / all) : 'No data' },
+    ] },
+  ]
+})
 
 const failover = computed(() => {
   const { first, other, none } = reliability.value.failover
-  const total = first + other + none
-  return total ? ([['First route answered', first], ['Another route answered', other], ['No route answered', none]] as const)
-    .map(([name, value]) => ({ name, value, text: share(value / total), note: `${number(value)} requests` })) : []
+  return [
+    { name: 'First route', color: 'var(--chart-1)', value: first }, { name: 'Another route', color: 'var(--chart-4)', value: other },
+    { name: 'No route', color: 'var(--chart-bad)', value: none },
+  ]
 })
 const models = computed(() => reliability.value.models.map((item) => {
-  const { name, where } = modelBar(item)
-  return { name, value: item.failed, text: number(item.failed), note: `${where} · of ${number(item.tried)} tries` }
+  const { name, where, icon } = modelBar(item)
+  return { name, icon, value: item.failed, text: number(item.failed), note: `${where} · of ${number(item.tried)} tries` }
 }))
 </script>
 
 <template>
-  <ChartPanel class="wide" title="Success by provider" note="Tries that gave an answer. An outlined box means the provider was not used." :empty="!providers.length" :table="providerTable">
+  <div class="analysis-top">
+    <StatsPanel title="Reliability" icon="check" :tabs="tabs" :names="names" />
+    <div class="analysis-side">
+      <DonutPanel title="Failover: who answered" icon="routes" :slices="failover" unit="requests" />
+      <DonutPanel title="Why routes failed" icon="info" :slices="failures" unit="tries" />
+    </div>
+  </div>
+  <ChartPanel class="wide" title="Success by provider" icon="connections" note="Tries that gave an answer. An outlined box means the provider was not used." :empty="!providers.length" :table="providerTable">
     <HeatGrid :rows="providers" :columns="columns" low="0%" high="100%" />
   </ChartPanel>
-  <ChartPanel class="wide" title="Why routes failed" note="FreeRouter tries another route after most of these." :legend="reasons" :empty="noFailure" :table="tableOf('Time', names.labels, reasons, number)">
-    <TimeChart label="Failed tries over time" kind="columns" :series="reasons" v-bind="names" :format="number" />
-  </ChartPanel>
-  <ChartPanel title="Failover" note="Which route gave the answer." :empty="!failover.length"><BarList :bars="failover" /></ChartPanel>
-  <ChartPanel title="Models that fail most" note="Failed tries." :empty="!models.length"><BarList :bars="models" /></ChartPanel>
+  <ChartPanel class="wide" title="Models that fail most" icon="models" note="Failed tries." :empty="!models.length"><BarList :bars="models" /></ChartPanel>
 </template>

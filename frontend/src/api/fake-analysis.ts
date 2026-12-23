@@ -19,15 +19,26 @@ export function fakeAnalysis(range: AnalysisRange): AnalysisData {
   const route = (index: number) => ({ provider: PROVIDERS[index % 5], model: `demo/${MODELS[index]}` })
   const speed = (index: number) => ({ count: 80 - index * 5, typical: 320 + index * 190, slow: 900 + index * 640 })
   const failed = list((index) => busy * noise(index + 40) * 1.6)
+  const stopped = list((index) => busy * noise(index + 80))
   const input = list((index) => answered[index] * 2100)
   const cached = list((index) => answered[index] * 3400 * noise(index + 7))
   const output = list((index) => answered[index] * 420)
   const requests = total(answered)
+  const tokens = total(input) + total(cached) + total(output)
+  const totals = {
+    requests: requests + total(failed) + total(stopped), failed: total(failed), success_rate: requests / (requests + total(failed)), first_ms: 640, first_slow_ms: 2900,
+    tokens, answer_tokens: tokens / requests,
+  }
+  const spread = (...parts: number[]) => parts.map((part) => Math.round(part * requests))
   return {
     start, bucket_s: size, buckets, complete: true,
-    totals: { requests: requests + total(failed), success_rate: requests / (requests + total(failed)), first_ms: 640, tokens: total(input) + total(cached) + total(output) },
+    totals,
+    previous: range === 'all' ? null : {
+      requests: Math.round(totals.requests * .89), failed: Math.round(totals.failed * 1.2), success_rate: totals.success_rate - .03, first_ms: 720, first_slow_ms: 2700,
+      tokens: Math.round(tokens * .84), answer_tokens: tokens / requests * .95,
+    },
     traffic: {
-      answered, failed, stopped: list((index) => busy * noise(index + 80)),
+      answered, failed, stopped,
       hours: Array.from({ length: 7 }, (_, day) => Array.from({ length: 24 }, (_, hour) =>
         Math.round(Math.max(0, Math.sin((hour - 7) / 5)) * (day > 4 ? 9 : 24) + noise(day * 24 + hour) * 4))),
       models: ['freemodels-standard', 'freemodels-light', 'freemodels-heavy', 'freemodels-extreme', 'demo-named', null].map((name, index) => {
@@ -36,11 +47,11 @@ export function fakeAnalysis(range: AnalysisRange): AnalysisData {
       }),
       clients: [['demo0001', 0.7], ['demo0002', .2], ['demo-gone', .1]].map(([name, share]) =>
         ({ name: String(name), answered: Math.round(requests * Number(share)), failed: Math.round(9 * Number(share)), stopped: 0 })),
-      providers: PROVIDERS.map((name, index) => ({ name, answered: Math.round(requests / (index * 1.4 + 2.2)) })),
+      providers: PROVIDERS.map((name, index) => ({ name, answered: Math.round(requests / (index * 1.4 + 2.2) / 1.326) })),
     },
     speed: {
-      first: { typical: list((index) => 520 + noise(index) * 320), slow: list((index) => 1700 + noise(index + 9) * 1900) },
-      total: { typical: list((index) => 3100 + noise(index + 3) * 1500), slow: list((index) => 9000 + noise(index + 5) * 8000) },
+      first: { typical: list((index) => 520 + noise(index) * 320), slow: list((index) => 1700 + noise(index + 9) * 1900), all: { count: requests, typical: 640, slow: 2900 }, steps: [1, 3, 10], spread: spread(.62, .27, .08, .03) },
+      total: { typical: list((index) => 3100 + noise(index + 3) * 1500), slow: list((index) => 9000 + noise(index + 5) * 8000), all: { count: requests, typical: 3900, slow: 14200 }, steps: [5, 15, 60], spread: spread(.58, .33, .07, .02) },
       providers: PROVIDERS.map((name, index) => ({ name, ...speed(index) })),
       fastest: MODELS.slice(0, 10).map((_, index) => ({ ...route(index), ...speed(index) })),
       slowest: [11, 10].map((index) => ({ ...route(index), ...speed(index) })),
