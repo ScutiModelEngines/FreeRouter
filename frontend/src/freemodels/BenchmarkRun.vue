@@ -6,6 +6,7 @@ import type { FreeModels } from '../api/api'
 import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import { errorText, ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
+import ExcludedRoutes from './ExcludedRoutes.vue'
 import { buildPreview, type PlanView } from './preview'
 import RouteSelect from './RouteSelect.vue'
 import RunResults from './RunResults.vue'
@@ -186,22 +187,7 @@ async function resume() {
             </tbody>
           </table>
         </div>
-        <details v-if="plan.view.excluded.length">
-          <summary>Excluded routes ({{ plan.view.excluded.length }})</summary>
-          <ul class="bench-reasons small muted">
-            <li v-for="[reason, count] in plan.view.reasons" :key="reason">{{ count }} × {{ reason }}</li>
-          </ul>
-          <div class="table-wrap bench-table small" role="region" aria-label="Excluded routes" tabindex="0">
-            <table>
-              <thead><tr><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Reason</th></tr></thead>
-              <tbody>
-                <tr v-for="(row, index) in plan.view.excluded" :key="index">
-                  <td>{{ routerLabel(row.router) }}</td><td>{{ row.model_id }}</td><td class="bench-note">{{ row.reason }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </details>
+        <ExcludedRoutes v-if="plan.view.excluded.length" :routes="plan.view.excluded" :reasons="plan.view.reasons" />
       </div>
     </section>
     <RunResults ref="results" title="Live results" :hidden="step !== 'results'" :snapshot="snapshot" :waiting="running" :error="runError">

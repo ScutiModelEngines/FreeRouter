@@ -14,6 +14,7 @@ import { LISTS } from '../analysis/list-info'
 import AnalysisListPage from './AnalysisListPage.vue'
 import AnalysisPage from './AnalysisPage.vue'
 import type { BenchmarkSnapshot } from '../api/api'
+import ExcludedRoutes from '../freemodels/ExcludedRoutes.vue'
 import RunResults from '../freemodels/RunResults.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -286,6 +287,17 @@ test('benchmark results show 50 rows per page, and a live run stays on its newes
   await press('Next')
   expect(rows()[0]).toBe('past-51')
   panel.unmount()
+})
+
+test('excluded routes of a plan show 50 rows per page', async () => {
+  const routes = Array.from({ length: 60 }, (_, index) => ({ router: 'omniroute', model_id: `model-${index + 1}`, reason: 'Route is paid.' }))
+  const list = mount(ExcludedRoutes, { props: { routes, reasons: [['Route is paid.', 60]] } })
+  expect(list.text()).toContain('Excluded routes (60)')
+  expect(list.findAll('tbody tr')).toHaveLength(50)
+  await list.findAll('.pager button')[1].trigger('click')
+  expect(list.findAll('tbody tr')).toHaveLength(10)
+  expect(list.find('tbody').text()).toContain('model-51')
+  list.unmount()
 })
 
 test('a session opens beside the list, and a label on its turn shows in the list', async () => {
