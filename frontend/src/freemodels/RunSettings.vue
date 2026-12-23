@@ -9,7 +9,7 @@ const disabled = ref(false)
 const invalid = ref('')
 const cap = ref<HTMLInputElement>()
 const timeout = ref<HTMLInputElement>()
-const parallel = ref<HTMLInputElement>()
+const parallel = ref(4)
 
 function onLimit() {
   invalid.value = ''
@@ -26,7 +26,6 @@ function read(): { error: string } | { cap: number | null; timeout: number; para
   const fields = [
     { key: 'cap', input: cap.value!, min: 2, max: 200, label: 'Request cap', optional: true },
     { key: 'timeout', input: timeout.value!, min: 1, max: 600, label: 'Timeout', optional: false },
-    { key: 'parallel', input: parallel.value!, min: 1, max: 16, label: 'Parallel routes', optional: false },
   ]
   const values: (number | null)[] = []
   for (const { key, input, min, max, label, optional } of fields) {
@@ -44,7 +43,7 @@ function read(): { error: string } | { cap: number | null; timeout: number; para
     values.push(value)
   }
   invalid.value = ''
-  return { cap: values[0], timeout: values[1]!, parallel: values[2]!, assume: pricing.assume, smart: pricing.smart, disabled: disabled.value }
+  return { cap: values[0], timeout: values[1]!, parallel: parallel.value, assume: pricing.assume, smart: pricing.smart, disabled: disabled.value }
 }
 
 defineExpose({ read })
@@ -66,8 +65,11 @@ defineExpose({ read })
     </div>
     <div class="connections-field">
       <label class="connections-label" :for="`${id}-parallel`">Parallel routes</label>
-      <input :id="`${id}-parallel`" ref="parallel" type="number" name="parallel" min="1" max="16" step="1" inputmode="numeric"
-        value="4" autocomplete="off" :aria-describedby="`${id}-parallel-hint`" :aria-invalid="invalid === 'parallel' || undefined" @input="onLimit" />
+      <div class="slider">
+        <input :id="`${id}-parallel`" v-model.number="parallel" type="range" name="parallel" min="1" max="16" autocomplete="off"
+          :aria-describedby="`${id}-parallel-hint`" @input="onLimit" />
+        <output class="number" :for="`${id}-parallel`">{{ parallel }}</output>
+      </div>
       <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. A provider with one account runs one at a time.</span>
     </div>
     <label class="bench-check bench-option">
@@ -84,3 +86,10 @@ defineExpose({ read })
     </label>
   </div>
 </template>
+
+<style scoped>
+.slider { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.slider input[type=range], .slider input[type=range]:focus { flex: 1; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); cursor: pointer; }
+.slider output { min-width: 2ch; font-weight: 600; text-align: end; }
+@media (max-width: 767px) { .slider input[type=range], .slider input[type=range]:focus { height: 44px; } }
+</style>

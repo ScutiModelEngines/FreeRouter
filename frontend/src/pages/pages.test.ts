@@ -18,6 +18,7 @@ import ExcludedRoutes from '../freemodels/ExcludedRoutes.vue'
 import ScheduledRoutes from '../freemodels/ScheduledRoutes.vue'
 import type { SelectedRoute } from '../freemodels/constants'
 import RouteSelect from '../freemodels/RouteSelect.vue'
+import RunSettings from '../freemodels/RunSettings.vue'
 import RunResults from '../freemodels/RunResults.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -305,6 +306,15 @@ test('benchmark results show 50 rows per page, and a live run stays on its newes
   await press('Next')
   expect(rows()[0]).toBe('past-51')
   panel.unmount()
+})
+
+test('the parallel routes slider shows its number and gives it to the plan', async () => {
+  const settings = mount(RunSettings)
+  await settings.find('input[type=range]').setValue('9')
+  expect(settings.find('output').text()).toBe('9')
+  expect(settings.vm.read()).toMatchObject({ cap: null, timeout: 60, parallel: 9 })
+  expect(settings.emitted('changed')).toHaveLength(1)
+  settings.unmount()
 })
 
 test('excluded routes of a plan show 50 rows per page', async () => {
