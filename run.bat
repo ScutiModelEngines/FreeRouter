@@ -3,11 +3,7 @@ rem FreeRouter menu. Deploy copies the stack files only and starts nothing.
 cd /d "%~dp0"
 set HOST=lex@scutiserver1.local
 set DEST=/media/ZimaOS-HD/Apps/ModelEngines/FreeRouter
-set OLD=/DATA/Apps/ModelEngines
 if /i "%~1"=="deploy" goto deploy
-if /i "%~1"=="backup" goto backup
-if /i "%~1"=="move" goto move
-if /i "%~1"=="back" goto back
 if /i "%~1"=="chat" goto chat
 if /i "%~1"=="update" goto update
 if /i "%~1"=="setup-update" goto setupupdate
@@ -25,22 +21,16 @@ echo   2  OmniRoute benchmark and adjustments
 echo   3  OmniRoute reliability report ^(last 7 days, asks before reordering combos^)
 echo   4  FreeLLMAPI benchmark and adjustments
 echo   5  FreeLLMAPI reliability report ^(last 7 days, asks before reordering combos^)
-echo   6  Back up the old provider stacks on the server ^(asks first^)
-echo   7  Move the old provider stacks into FreeRouter ^(asks first^)
-echo   8  Go back to the old provider stacks ^(asks first^)
-echo   9  Test a real chat ^(sends three small requests with the key in .env.client^)
+echo   6  Test a real chat ^(sends three small requests with the key in .env.client^)
 echo   U  Update FreeRouter on the server and restart it ^(no password after option S^)
 echo   S  Set up updates without a password ^(once, asks first^)
 echo   Q  Quit
 echo.
-choice /c 123456789USQ /n /m "What do you want to do? "
-if errorlevel 12 exit /b 0
-if errorlevel 11 goto setupupdate
-if errorlevel 10 goto update
-if errorlevel 9 goto chat
-if errorlevel 8 goto back
-if errorlevel 7 goto move
-if errorlevel 6 goto backup
+choice /c 123456USQ /n /m "What do you want to do? "
+if errorlevel 9 exit /b 0
+if errorlevel 8 goto setupupdate
+if errorlevel 7 goto update
+if errorlevel 6 goto chat
 if errorlevel 5 goto llmreport
 if errorlevel 4 goto llmweekly
 if errorlevel 3 goto omnireport
@@ -58,26 +48,6 @@ rem DOCKER_CONFIG: /root is read-only on ZimaOS and the image builder must write
 echo Done. On the server: sudo DOCKER_CONFIG=/tmp/docker-config-root docker compose up -d --build
 pause
 exit /b 0
-
-:backup
-scp tools\backup_old_stacks.sh %HOST%:/tmp/ || goto fail
-ssh -t %HOST% "sudo bash /tmp/backup_old_stacks.sh %OLD% /media/HDD320-1/Backups"
-pause
-exit /b %errorlevel%
-
-:move
-call :pack || goto fail
-scp "%TEMP%\freerouter.tgz" tools\migrate_old_stacks.sh %HOST%:/tmp/ || goto fail
-del "%TEMP%\freerouter.tgz"
-ssh -t %HOST% "sudo bash /tmp/migrate_old_stacks.sh /tmp/freerouter.tgz"
-pause
-exit /b %errorlevel%
-
-:back
-scp tools\migrate_old_stacks.sh %HOST%:/tmp/ || goto fail
-ssh -t %HOST% "sudo bash /tmp/migrate_old_stacks.sh back"
-pause
-exit /b %errorlevel%
 
 :update
 call :pack || goto fail

@@ -68,7 +68,7 @@ Codex warns that it has no metadata for the model and uses its defaults.
 - `n` above 1, `logprobs`, audio and the old `functions` field are refused. `seed`, penalties and reasoning settings are ignored.
 - There are no embeddings, image or audio endpoints.
 
-`run.bat` option 9 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
+`run.bat` option 6 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
 
 ## How Smart routing behaves
 
@@ -118,18 +118,6 @@ docker compose up -d omniroute
 ```
 
 `fcc` is built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
-
-## Move from the separate stacks
-
-The move is done, and option 7 no longer works: it needs the 9Router and OpenCode folders, which were removed on 2026-12-23.
-
-For a server that still runs the providers as separate stacks. Use the `run.bat` menu; each step asks before it changes anything and needs the server's `sudo` password.
-
-1. **Option 6, back up.** It stops one stack at a time, archives its folder and Docker volumes, starts it again and checks the archives.
-2. **Option 7, move.** It builds the images while the old stacks run, then stops them, copies their `data/`, `.env` and OpenCode's WARP registration into FreeRouter, and starts the stack. If starting fails, it starts the old stacks again by itself.
-3. **Option 8, go back.** It stops FreeRouter and starts the old stacks. What the providers saved after the move stays in FreeRouter's folder only.
-
-The old folders and volumes are copied, never changed or deleted. Remove them yourself when you no longer need a way back.
 
 ## Move from ClaudeBridge
 
