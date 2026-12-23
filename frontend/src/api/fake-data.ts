@@ -1,5 +1,5 @@
 // Demo data for ?fake=1. Nothing here is real.
-import type { Client, Connection, FreeModel, Overview, RouteCandidate } from './types'
+import type { BenchmarkCoverage, Client, Connection, FreeModel, Overview, RouteCandidate } from './types'
 
 const now = Math.floor(Date.now() / 1000)
 
@@ -54,6 +54,12 @@ export const tiers: FreeModel[] = ['Light', 'Standard', 'Heavy', 'Extreme'].map(
   const routes = candidates.filter((row) => row.tier === tier && row.qualified)
   return { id: `freemodels-${tier}`, label, available: routes.some((row) => row.smart_eligible), routes }
 })
+
+export const coverage: BenchmarkCoverage[] = [
+  ['Demo Alpha', 'Ready'], ['Demo Beta', 'Test scheduled'],
+  ['Demo Gamma', 'Found in catalog; exact model not verified'], ['Demo Delta', 'Found in catalog; exact model not verified'],
+  ['Demo Epsilon', 'Not listed in available catalogs'],
+].map(([label, status]) => ({ id: `freemodels-${label.toLowerCase().replace(' ', '-')}`, label, status, reasons: [] }))
 
 export const named: FreeModel[] = [
   {

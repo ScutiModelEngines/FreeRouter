@@ -201,8 +201,6 @@
 .bench-option .connections-hint { font-weight: 400; }
 .bench-check:has(input:disabled) { color: var(--muted); cursor: default; }
 .bench-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block-start: 16px; border-top: 1px solid var(--line); }
-.bench-coverage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
-.bench-coverage li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .bench-reasons { padding: 0; list-style: none; }
 .bench-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 .bench-totals strong { font-size: 18px; line-height: 1.2; }

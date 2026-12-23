@@ -126,7 +126,7 @@ export function fakeTransport(): Transport {
         eligible: copy(previews.get(preview)!),
         excluded: [{ router: 'omniroute', model_id: 'demo/delta', upstream_id: 'demo', reason: 'Route is paid.' },
           ...asked.filter(off).map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id, reason: 'Disabled in its service.' }))],
-        coverage: tiers.map(({ id, label, available }) => ({ id, label, reasons: [], status: available ? 'Ready' : 'No eligible route' })),
+        coverage: [...tiers.map(({ id, label, available }) => ({ id, label, reasons: [], status: available ? 'Ready' : 'No eligible route' })), ...copy(demo.coverage)],
         full_sweep: maxRequests === null,
         parallel: options?.parallel ?? 4,
         deferred: all.length - eligible.length,

@@ -19,6 +19,7 @@ import ScheduledRoutes from '../freemodels/ScheduledRoutes.vue'
 import type { SelectedRoute } from '../freemodels/constants'
 import RouteSelect from '../freemodels/RouteSelect.vue'
 import RunSettings from '../freemodels/RunSettings.vue'
+import PlanCoverage from '../freemodels/PlanCoverage.vue'
 import RunResults from '../freemodels/RunResults.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -284,6 +285,21 @@ test('a benchmark goes from the plan to its results, and a past run opens from t
   await vi.waitFor(() => expect(page.text()).toContain('Benchmark of'))
   expect(router.currentRoute.value.query.run).toBe('bench_demo0')
   page.unmount()
+})
+
+test('plan coverage counts only ready models and writes each missing reason once', () => {
+  const item = (label: string, status: string, reasons: string[] = []) => ({ id: label, label, status, reasons })
+  const panel = mount(PlanCoverage, { props: { coverage: [
+    item('Light', 'Ready'), item('Heavy', 'Test scheduled'), item('A', 'Not listed'), item('B', 'Not listed'),
+    item('C', 'No eligible route', ['Route is paid.']),
+  ] } })
+  const names = (label: string) => panel.findAll(`ul[aria-label="${label}"] li`).map((row) => row.text())
+  expect(panel.find('.coverage-lead').text()).toContain('1 of 5')
+  expect(names('Ready')).toEqual(['Light'])
+  expect(names('This run will test')).toEqual(['Heavy'])
+  expect(panel.find('summary').text()).toBe('Not ready (3)')
+  expect(panel.findAll('details h5').map((row) => row.text())).toEqual(['Not listed', 'No eligible route. Route is paid'])
+  expect(names('Not listed')).toEqual(['A', 'B'])
 })
 
 test('benchmark results show 50 rows per page, and a live run stays on its newest page', async () => {

@@ -7,6 +7,7 @@ import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import { errorText, ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
 import ExcludedRoutes from './ExcludedRoutes.vue'
+import PlanCoverage from './PlanCoverage.vue'
 import { buildPreview, type PlanView } from './preview'
 import RouteSelect from './RouteSelect.vue'
 import RunResults from './RunResults.vue'
@@ -169,12 +170,7 @@ async function resume() {
         <p role="status">{{ plan.view.headline }}</p>
         <p v-if="plan.view.warning" class="small error">{{ plan.view.warning }}</p>
         <p class="small muted">{{ plan.view.notes.join(' ') }}</p>
-        <ul v-if="plan.view.coverage.length" class="bench-coverage small" aria-label="Tier coverage">
-          <li v-for="tier in plan.view.coverage" :key="tier.id">
-            <span class="dot" :class="{ ok: tier.status !== 'No eligible route' }" />
-            <span><strong>{{ tier.label }}</strong> <span class="muted">{{ tier.status }}<template v-if="tier.status === 'No eligible route' && tier.reasons.length">. {{ tier.reasons.join(' ') }}</template></span></span>
-          </li>
-        </ul>
+        <PlanCoverage v-if="plan.view.coverage.length" :coverage="plan.view.coverage" />
         <ScheduledRoutes v-if="plan.view.routes.length" :routes="plan.view.routes" />
         <ExcludedRoutes v-if="plan.view.excluded.length" :routes="plan.view.excluded" :reasons="plan.view.reasons" />
       </div>
