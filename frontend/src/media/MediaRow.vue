@@ -6,7 +6,7 @@ import Icon from '../ui/Icon.vue'
 import { modelName, stateOf } from './state'
 
 const props = defineProps<{ kind: MediaKind }>()
-const emit = defineEmits<{ choose: []; test: [] }>()
+const emit = defineEmits<{ choose: [] }>()
 
 const state = computed(() => stateOf(props.kind))
 const last = computed(() => {
@@ -32,7 +32,7 @@ const last = computed(() => {
       <p class="small muted" :title="kind.last?.message ?? last">{{ last }}</p>
     </div>
     <div class="actions">
-      <button class="icon-button" type="button" aria-haspopup="dialog" :disabled="!kind.current" :aria-label="`Test ${kind.label}`" title="Test" @click="emit('test')"><Icon name="pulse" /></button>
+      <RouterLink class="icon-button" :to="`/playground/${kind.id}`" :aria-label="`Test ${kind.label} in the Playground`" title="Test in the Playground"><Icon name="playground" /></RouterLink>
       <button class="icon-button" type="button" aria-haspopup="dialog" :disabled="!kind.options" :aria-label="`Choose the ${kind.label} model`" title="Choose model" @click="emit('choose')"><Icon name="edit" /></button>
     </div>
   </li>

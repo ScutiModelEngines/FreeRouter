@@ -12,6 +12,7 @@ const NAV = [
   {to: "/models", label: "Models", icon: "models"},
   {to: "/routes", label: "Routes", icon: "routes"},
   {to: "/media", label: "Media", icon: "media"},
+  {to: "/playground", label: "Playground", icon: "playground"},
   {to: "/benchmark", label: "Benchmark", icon: "benchmark"},
   {to: "/analysis", label: "Analysis", icon: "analysis"},
   {to: "/sessions", label: "Sessions", icon: "clock"},

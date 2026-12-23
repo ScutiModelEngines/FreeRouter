@@ -28,6 +28,7 @@ import KeysPage from './KeysPage.vue'
 import LoginPage from './LoginPage.vue'
 import MediaPage from './MediaPage.vue'
 import ModelsPage from './ModelsPage.vue'
+import PlaygroundPage from './PlaygroundPage.vue'
 import ProviderPage from './ProviderPage.vue'
 import RoutesPage from './RoutesPage.vue'
 import SessionsPage from './SessionsPage.vue'
@@ -36,7 +37,7 @@ import SetupPage from './SetupPage.vue'
 const PAGES: Record<string, Component> = {
   '/dashboard': DashboardPage, '/routes/:view(cooldowns)?': RoutesPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
   '/analysis/:view(speed|reliability|tokens|benchmarks)?': AnalysisPage,
-  '/media': MediaPage, '/connections': ConnectionsPage, '/keys': KeysPage, '/sessions/:id?': SessionsPage, '/login': LoginPage, '/setup': SetupPage,
+  '/media': MediaPage, '/playground/:kind?': PlaygroundPage, '/connections': ConnectionsPage, '/keys': KeysPage, '/sessions/:id?': SessionsPage, '/login': LoginPage, '/setup': SetupPage,
 }
 
 beforeEach(() => {
@@ -553,35 +554,50 @@ test('chart axes end on clean numbers at or above the highest value', () => {
   expect([duration(640), duration(1500), duration(90_000), duration(null)]).toEqual(['640 ms', '1.5 s', '1.5 min', 'No data'])
 })
 
-test('media: each test opens with the example of its own kind and runs at once', async () => {
+test('media: a chosen model is saved and shown, and each kind links to its test', async () => {
   const { page } = await open('/media')
   await vi.waitFor(() => expect(page.find('.lead').text()).toContain('5 of 8'))
-  for (const [name, example] of [['Rerank', 'What do cats eat?'], ['Decisions', 'My order arrived broken, I want my money back.']]) {
-    await page.find(`button[aria-label="Test ${name}"]`).trigger('click')
-    expect((page.find('form.form :is(input, textarea)').element as HTMLInputElement).value).toBe(example)
-    await page.find('form.form').trigger('submit')
-    await vi.waitFor(() => expect(page.find('.answer').text()).toContain('answered in'), 3000)
-    await page.find('dialog[open] button[aria-label="Close"]').trigger('click')
-  }
-  page.unmount()
-})
-
-test('media: a chosen model is saved and shown, and a test shows its answer or its failure', async () => {
-  const { page } = await open('/media')
-  const press = (name: string) => page.find(`button[aria-label="${name}"]`).trigger('click')
-  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('5 of 8'))
-  await press('Choose the Embeddings model')
+  await page.find('button[aria-label="Choose the Embeddings model"]').trigger('click')
   await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3)) // no Automatic: vectors do not mix
   await page.findAll('.option')[0].trigger('click')
   await vi.waitFor(() => expect(page.find('.lead').text()).toContain('6 of 8'))
   expect(page.find('.media-row').text()).toContain('bge-m3')
+  expect(page.find('a[aria-label^="Test Rerank"]').attributes('href')).toBe('/playground/rerank')
+  page.unmount()
+})
 
-  await press('Test Embeddings')
-  await page.find('form.form').trigger('submit')
+test('playground: every kind has its own example, runs, and keeps its input and answer', async () => {
+  const { page, router } = await open('/playground/rerank')
+  const field = () => page.find('.inputs :is(input, textarea)')
+  const answer = () => page.find('.answer').text()
+  const show = async (kind: string) => { await router.push(`/playground/${kind}`); await flushPromises() }
+  expect((field().element as HTMLInputElement).value).toBe('What do cats eat?')
+  await field().setValue('What do dogs do?')
+  await page.find('form').trigger('submit')
+  await show('decision') // the rerank test goes on
+  expect((field().element as HTMLTextAreaElement).value).toBe('My order arrived broken, I want my money back.')
+  await page.find('form').trigger('submit')
+  await vi.waitFor(() => expect(answer()).toContain('answered in'), 3000)
+  await show('rerank')
+  await vi.waitFor(() => expect(answer()).toContain('0.980'), 3000)
+  expect((field().element as HTMLInputElement).value).toBe('What do dogs do?')
+
+  await show('transcription')
+  await page.find('form').trigger('submit')
+  expect(answer()).toBe('Choose a file first.')
+  await show('video')
+  await page.find('form').trigger('submit')
+  await vi.waitFor(() => expect(answer()).toContain('limit exhausted'), 3000)
+  page.unmount()
+})
+
+test('playground: a kind without a model asks for one, then runs', async () => {
+  const { page } = await open('/playground')
+  await page.findAll('form button').find((item) => item.text() === 'Choose model')!.trigger('click')
+  await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3))
+  await page.findAll('.option')[0].trigger('click')
+  await vi.waitFor(() => expect(page.find('form .primary').text()).toBe('Run test'))
+  await page.find('form').trigger('submit')
   await vi.waitFor(() => expect(page.find('.answer').text()).toContain('One vector of 1024 numbers.'), 3000)
-  await press('Test Transcription')
-  await flushPromises()
-  await page.find('form.form').trigger('submit')
-  expect(page.find('.answer').text()).toBe('Choose a file first.')
   page.unmount()
 })

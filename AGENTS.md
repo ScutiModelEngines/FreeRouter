@@ -19,7 +19,7 @@ Modules in `src/freerouter/`:
 - `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
 - `serving.py`, `serving_stream.py` - `/v1` routes, failover and the streamed answer. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over.
 - `wire.py` - what an API format must do; `openai/` - the two OpenAI formats, translated to and from the Anthropic form that routing, pins and records use.
-- `media/` - everything that is not chat (`kinds.py` lists the kinds): free routes, failover, no content kept. `api/media.py` serves the Media page.
+- `media/` - everything that is not chat (`kinds.py` lists the kinds): free routes, failover, no content kept. `api/media.py` serves the Media and Playground pages.
 - `gateway.py` - calls to a provider. `registry/` - discovery, tiers, evidence, history, cooldowns, imports.
 - `serving_record.py` builds the one record of each request; `sessionlog/` masks, queues and stores it in `sessions.db`.
 - `sessionlog/stats.py` - numbers of each turn in their own small table; `analysis.py` turns them into the charts of `/api/analysis`.

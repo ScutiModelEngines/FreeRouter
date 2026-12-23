@@ -83,7 +83,8 @@ These calls have the same addresses as in LocalRouter and take the same client k
 | `POST /v1/systemone` | `freemodels-decision` | `state`, `questions` |
 | `POST /v1/ocr` | `freemodels-ocr` | an uploaded `file`, or a `document` |
 
-- The **Media** page shows which model answers each kind. You can choose the model there and send a test.
+- The **Media** page shows which model answers each kind. You can choose the model there.
+- The **Playground** page sends a test to each kind and shows the answer: text, image, sound or video. A test uses your quota.
 - If a route fails, the next free one answers, and the failed one rests. The `x-freerouter-provider` header names the provider that answered.
 - **Embeddings never change model by themselves**, because vectors of different models do not mix. Choose the model on the Media page first.
 - Only free models are used by themselves: FreeLLMAPI's, and OmniRoute's with `:free` in the ID. OmniRoute often shows a price of zero for images and audio that do cost money, so its other models are used only if you choose them. A model that shows a price is never listed.

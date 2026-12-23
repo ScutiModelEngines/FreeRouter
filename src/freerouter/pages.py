@@ -13,14 +13,16 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 
+from .media import KINDS
 from .providers import PROVIDER_IDS
 
 _NOT_PAGES = ("/api", "/v1", "/admin")  # JSON 404 below these, never the page
-_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/media", "/connections", "/keys", "/login", "/setup", "/sessions",
+_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/media", "/playground", "/connections", "/keys", "/login", "/setup", "/sessions",
            "/analysis", "/analysis/speed", "/analysis/reliability", "/analysis/tokens", "/analysis/benchmarks",
            "/analysis/requested-models", "/analysis/client-keys", "/analysis/fastest-models",
            "/analysis/slowest-models", "/analysis/failing-models", "/analysis/token-models",
            "/benchmark", "/benchmark/plan", "/benchmark/results", "/benchmark/history",
+           *(f"/playground/{kind}" for kind in KINDS),
            *(f"/dashboard/{provider_id}" for provider_id in PROVIDER_IDS)}
 _SESSION_PAGE = re.compile(r"/sessions/[A-Za-z0-9_-]+")  # one session, by its ID
 _INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)

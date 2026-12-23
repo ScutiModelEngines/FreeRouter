@@ -4,7 +4,6 @@ import type { MediaKindId } from '../api/api'
 import { useApi, usePoll } from '../dashboard/util'
 import MediaRow from '../media/MediaRow.vue'
 import ModelDialog from '../media/ModelDialog.vue'
-import TestDialog from '../media/TestDialog.vue'
 import '../dashboard/pages.css'
 
 const api = useApi()
@@ -14,7 +13,6 @@ const ready = computed(() => data.value?.kinds.filter((kind) => kind.state === '
 const target = ref<MediaKindId>()
 const kind = computed(() => data.value?.kinds.find((item) => item.id === target.value))
 const choosing = ref(false)
-const testing = ref(false)
 </script>
 
 <template>
@@ -30,7 +28,7 @@ const testing = ref(false)
     </p>
     <div class="kinds">
       <ul v-if="data" aria-label="Kinds">
-        <MediaRow v-for="item in data.kinds" :key="item.id" :kind="item" @choose="target = item.id; choosing = true" @test="target = item.id; testing = true" />
+        <MediaRow v-for="item in data.kinds" :key="item.id" :kind="item" @choose="target = item.id; choosing = true" />
       </ul>
       <template v-else-if="!error">
         <div v-for="n in 8" :key="n" class="ghost" />
@@ -38,7 +36,6 @@ const testing = ref(false)
       </template>
     </div>
     <ModelDialog v-model:open="choosing" :kind="kind" @saved="restart()" />
-    <TestDialog v-model:open="testing" :kind="kind" @tested="restart()" />
   </div>
 </template>
 
