@@ -135,6 +135,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     freezes = FreezeWatch(stalls)
     media = Media(sources.load, http, settings, auth, session_log)
     serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log, media=media)
+    trial = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval=1)  # its pings show the progress
 
     async def stall_list(request: Request) -> Response:
         await auth.require_admin(request)
@@ -172,7 +173,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *serving.routes(),
             *media.routes(),
             *media_api.routes(auth, media),
-            *playground.routes(auth, serving),
+            *playground.routes(auth, trial),
             *account.routes(auth),
             *connections.routes(auth, sources, registry, http),
             *overview.routes(auth, registry, sources, http, history),

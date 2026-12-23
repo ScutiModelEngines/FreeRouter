@@ -619,14 +619,15 @@ test('playground: chat streams, keeps its turns, gives a failed question back an
   const button = (label: string) => page.findAll('.chat button').find((item) => item.text() === label || item.attributes('aria-label') === label)!
   const send = async (text: string) => { await page.find('.chat textarea').setValue(text); await page.find('.chat form').trigger('submit') }
   const field = () => (page.find('.chat textarea').element as HTMLTextAreaElement).value
+  expect((page.find('.chat select').element as HTMLSelectElement).value).toBe('freemodels-standard') // the demo has no route on Light
   await send('one two')
   await router.push('/playground/rerank') // the answer goes on
   await flushPromises()
   await router.push('/playground/chat')
-  await vi.waitFor(() => expect(page.find('.thread').text()).toMatch(/message 1: one two.*OmniRoute · demo\/chat-1:free/), 3000)
+  await vi.waitFor(() => expect(page.find('.thread').text()).toMatch(/demo\/slow-1 did not answer \(17.0 s\).*message 1: one two.*OmniRoute · demo\/chat-1:free/), 3000)
 
   await send('fail')
-  await vi.waitFor(() => expect(page.find('.chat [role=alert]').text()).toContain('no route answered'), 3000)
+  await vi.waitFor(() => expect(page.find('.chat [role=alert]').text()).toMatch(/no route answered.*slow-1 did not answer.*chat-1:free is at its limit/), 3000)
   expect(page.findAll('.message')).toHaveLength(2)
   expect(field()).toBe('fail')
 
@@ -637,6 +638,14 @@ test('playground: chat streams, keeps its turns, gives a failed question back an
   await vi.waitFor(() => expect(page.findAll('.message')[3].text()).toContain('Stopped after'), 3000)
   await button('New chat').trigger('click')
   expect(page.findAll('.message')).toHaveLength(0)
+  page.unmount()
+})
+
+test('playground: chat starts on Light when Light has a route', async () => {
+  const choices = await fakeTransport().getFreeModelsChoices()
+  const models = choices.models.map((model) => ({ ...model, available: true }))
+  const { page } = await open('/playground', { getFreeModelsChoices: async () => ({ ...choices, models }) })
+  expect((page.find('.chat select').element as HTMLSelectElement).value).toBe('freemodels-light')
   page.unmount()
 })
 

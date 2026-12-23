@@ -61,15 +61,20 @@ export function fakeTransport(): Transport {
 
     ...fakeMedia(),
 
-    async chat(_model, messages, onText, signal) {
+    async chat(_model, messages, onText, onProgress, signal) {
       const question = messages[messages.length - 1].content
+      const failed = [{ router: 'freellmapi', model_id: 'demo/slow-1', outcome: 'timeout', ms: 17000 }]
+      const route = { router: 'omniroute', model_id: 'demo/chat-1:free' }
+      onProgress({ route, failed })
       for (const word of `Demo answer to message ${Math.ceil(messages.length / 2)}: ${question}`.split(/(?<= )/)) {
         await new Promise((resolve) => setTimeout(resolve, 60))
         signal?.throwIfAborted()
-        if (question === 'fail') throw new ApiError('Demo: no route answered.', 503)
+        if (question === 'fail') {
+          onProgress({ route: null, failed: [...failed, { ...route, outcome: 'rate_limited', ms: 400 }] })
+          throw new ApiError('Demo: no route answered.', 503)
+        }
         onText(word)
       }
-      return { router: 'omniroute', model_id: 'demo/chat-1:free' }
     },
 
     async getAuth() { return { setup: false, signed_in: signedIn } },

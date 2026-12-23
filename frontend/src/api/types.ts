@@ -157,9 +157,15 @@ export interface MediaAnswer { blob: Blob; provider: string | null }
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
+/** `route` is asked now or gave the answer; the `failed` ones were tried before it. */
+export interface ChatProgress {
+  route: MediaPlace | null
+  failed: (MediaPlace & { outcome: string; ms: number })[]
+}
+
 export interface Transport {
-  /** Streams the answer to `onText`. The result is the route that answered. */
-  chat(model: string, messages: ChatMessage[], onText: (text: string) => void, signal?: AbortSignal): Promise<MediaPlace | undefined>
+  /** Streams the answer to `onText`; `onProgress` also runs while no route has answered yet. */
+  chat(model: string, messages: ChatMessage[], onText: (text: string) => void, onProgress: (progress: ChatProgress) => void, signal?: AbortSignal): Promise<void>
 
   getMedia(signal?: AbortSignal): Promise<{ kinds: MediaKind[] }>
   getMediaModels(kind: MediaKindId, signal?: AbortSignal): Promise<{ models: MediaModel[] }>

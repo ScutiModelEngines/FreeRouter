@@ -15,15 +15,17 @@ function answer(body: string, status = 200) {
       controller.close()
     },
   }), { status }))
-  const parts: string[] = []
-  return { parts, done: httpTransport().chat('freemodels-light', question, (part) => parts.push(part)) }
+  const parts: string[] = [], progress = vi.fn()
+  return { parts, progress, done: httpTransport().chat('freemodels-light', question, (part) => parts.push(part), progress) }
 }
 afterEach(() => vi.unstubAllGlobals())
 
-test('a streamed answer gives its text in order and the route that answered', async () => {
-  const { parts, done } = answer(frame({ type: 'message_start' }) + frame({ type: 'ping' }) + text('Héllo ') + text('🙂')
-    + frame({ type: 'route', router: 'omniroute', model_id: 'm' }) + frame({ type: 'message_stop' }))
-  expect(await done).toMatchObject({ router: 'omniroute', model_id: 'm' })
+test('a streamed answer gives its text in order and its progress', async () => {
+  const route = { type: 'route', route: { router: 'omniroute', model_id: 'm' }, failed: [] }
+  const { parts, progress, done } = answer(frame({ type: 'message_start' }) + frame({ type: 'ping' }) + text('Héllo ') + text('🙂')
+    + frame(route) + frame({ type: 'message_stop' }))
+  await done
+  expect(progress).toHaveBeenCalledExactlyOnceWith(route)
   expect(parts).toEqual(['Héllo ', '🙂'])
 })
 

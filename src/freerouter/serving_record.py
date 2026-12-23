@@ -63,6 +63,11 @@ class Trace:
         """The route being tried or answering now."""
         return self._open[0] if self._open else None
 
+    @property
+    def ended(self) -> tuple[Attempt, ...]:
+        """The routes tried before `route`."""
+        return tuple(self._attempts)
+
     def attempt(self, route: RouteKey) -> None:
         self._open = (route, time.monotonic())
         self.reported_model = None

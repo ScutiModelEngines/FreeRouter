@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
 import { ApiError, request, requestEvents, requestFile, UnauthorizedError } from './http'
 import type { RequestOptions } from './http'
-import type { BenchmarkSummary, ChatMessage, MediaModel, Transport } from './types'
+import type { BenchmarkSummary, ChatMessage, ChatProgress, Transport } from './types'
 
 export { ApiError, UnauthorizedError } from './http'
 export type * from './types'
@@ -10,16 +10,15 @@ export const transportKey: InjectionKey<Transport> = Symbol('transport')
 
 const part = encodeURIComponent
 
-type ChatEvent = { type: 'content_block_delta'; delta: { text?: string } } | { type: 'route' } & Pick<MediaModel, 'router' | 'model_id'>
+type ChatEvent = { type: 'content_block_delta'; delta: { text?: string } } | { type: 'route' } & ChatProgress
   | { type: 'error'; error: { message: string } } | { type: 'message_stop' }
 
-async function chat(path: string, body: { model: string; messages: ChatMessage[] }, onText: (text: string) => void, signal?: AbortSignal) {
-  let route: Pick<MediaModel, 'router' | 'model_id'> | undefined
+async function chat(path: string, body: { model: string; messages: ChatMessage[] }, onText: (text: string) => void, onProgress: (progress: ChatProgress) => void, signal?: AbortSignal) {
   for await (const event of requestEvents<ChatEvent>(path, { method: 'POST', body, signal })) {
     if (event.type === 'content_block_delta') onText(event.delta.text ?? '')
-    else if (event.type === 'route') route = event
+    else if (event.type === 'route') onProgress(event)
     else if (event.type === 'error') throw new ApiError(event.error.message, 502)
-    else if (event.type === 'message_stop') return route
+    else if (event.type === 'message_stop') return
   }
   throw new ApiError('The answer broke off.', 0)
 }
@@ -40,7 +39,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
   const remove = <T>(path: string) => call<T>(path, { method: 'DELETE' })
 
   return {
-    chat: (model, messages, onText, signal) => call('playground/chat', {}, (path) => chat(path, { model, messages }, onText, signal)),
+    chat: (model, messages, onText, onProgress, signal) => call('playground/chat', {}, (path) => chat(path, { model, messages }, onText, onProgress, signal)),
 
     // The minutes ahead of UTC, so days start at the viewer's midnight.
     getAnalysis: (range, signal, full) => get(`analysis?range=${range}&offset=${-new Date().getTimezoneOffset()}${full ? '&full=1' : ''}`, signal),

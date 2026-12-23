@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId } from 'vue'
-import type { ChatMessage, FreeModel } from '../api/api'
+import type { ChatMessage, ChatProgress, FreeModel } from '../api/api'
 import { errorText, providerLabel, useApi } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
 
@@ -15,16 +15,23 @@ const groups = computed(() => GROUPS
   .filter((group) => group.models.length))
 const picked = ref('')
 const model = computed({
-  get: () => picked.value || groups.value[0]?.models[0].id || '',
+  get: () => {
+    const first = groups.value[0]?.models ?? []
+    return picked.value || (first.find((item) => item.id === 'freemodels-light') ?? first[0])?.id || '' // Light has the most routes
+  },
   set: (value) => { picked.value = value },
 })
 const state = computed(() => !props.models ? { text: props.failed ? 'Models not loaded' : 'Loading models…', dot: props.failed ? 'fail' : '' }
   : model.value ? { text: 'Ready', dot: 'ok' } : { text: 'No route is ready', dot: 'fail' })
 
-interface Shown extends ChatMessage { note?: string }
+interface Shown extends ChatMessage { note?: string; progress?: ChatProgress }
 const thread = ref<Shown[]>([])
 const text = ref('')
 const error = ref('')
+const lost = ref<ChatProgress['failed']>([])
+const REASONS: Record<string, string> = { timeout: 'did not answer', rate_limited: 'is at its limit', rejected: 'refused the request' }
+const reason = (item: ChatProgress['failed'][number]) =>
+  `${providerLabel(item.router)} · ${item.model_id} ${REASONS[item.outcome] ?? 'failed'} (${(item.ms / 1000).toFixed(1)} s)`
 const running = ref<AbortController>()
 const list = ref<HTMLElement>()
 const field = ref<HTMLTextAreaElement>()
@@ -48,10 +55,13 @@ async function send() {
   const answer = reactive<Shown>({ role: 'assistant', content: '' })
   thread.value.push({ role: 'user', content }, answer)
   text.value = error.value = ''
+  lost.value = []
   void follow(true)
   try {
-    const route = await api.chat(model.value, messages, (part) => { answer.content = (answer.content + part).trimStart(); void follow() }, mine.signal)
+    await api.chat(model.value, messages, (part) => { answer.content = (answer.content + part).trimStart(); void follow() },
+      (progress) => { answer.progress = progress; void follow() }, mine.signal)
     if (!answer.content.trim()) throw new Error('The model sent an empty answer.')
+    const route = answer.progress?.route
     answer.note = `${route ? `${providerLabel(route.router)} · ${route.model_id} · ` : ''}${seconds()} seconds`
   } catch (caught) {
     if (!mine.signal.aborted) error.value = errorText(caught)
@@ -59,6 +69,7 @@ async function send() {
     else if (thread.value.includes(answer)) {
       thread.value.splice(-2) // the question goes back, so it can be sent again
       text.value ||= content
+      if (!mine.signal.aborted) lost.value = answer.progress?.failed ?? []
     }
   } finally {
     if (running.value === mine) running.value = undefined
@@ -71,6 +82,7 @@ function clear() {
   running.value = undefined
   thread.value = []
   error.value = ''
+  lost.value = []
   field.value?.focus()
 }
 function enter(event: KeyboardEvent) {
@@ -104,13 +116,19 @@ function enter(event: KeyboardEvent) {
       <!-- Model text is untrusted: interpolation only, never v-html. -->
       <div v-for="(item, index) in thread" :key="index" class="message" :class="{ mine: item.role === 'user' }">
         <h4 class="sr-only">{{ item.role === 'user' ? 'You' : 'Answer' }}</h4>
+        <ul v-if="item.progress?.failed.length" class="failed small" aria-label="Routes that failed">
+          <li v-for="(one, at) in item.progress.failed" :key="at">{{ reason(one) }}</li>
+        </ul>
         <p v-if="item.content" class="text">{{ item.content }}</p>
-        <p v-else class="waiting small muted" role="status"><span class="spinner" /> Waiting for a route…</p>
+        <p v-else class="waiting small muted" role="status"><span class="spinner" /> <span>{{ item.progress?.route ? `Asking ${providerLabel(item.progress.route.router)} · ${item.progress.route.model_id}…` : 'Waiting for a route…' }}</span></p>
         <p v-if="item.note" class="small muted">{{ item.note }}</p>
       </div>
     </div>
     <form novalidate @submit.prevent="send">
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <div v-if="error" class="error" role="alert">
+        <p>{{ error }}</p>
+        <ul v-if="lost.length" class="failed small"><li v-for="(one, at) in lost" :key="at">{{ reason(one) }}</li></ul>
+      </div>
       <textarea ref="field" v-model="text" rows="3" aria-label="Message" placeholder="Message" @keydown.enter="enter" />
       <div class="run">
         <p class="small muted grow">Uses your quota. This chat is not saved.</p>
@@ -134,7 +152,8 @@ h3 { font-size: 18px; line-height: 1.3; }
 .message { display: grid; gap: 4px; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .mine .text { justify-self: end; max-width: 80%; padding: 8px 12px; border-radius: var(--radius); background: var(--hover); }
-.waiting { display: flex; align-items: center; gap: 8px; }
+.failed { max-height: 120px; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; color: var(--error); overflow-wrap: anywhere; }
+.waiting { overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; }
 .empty { margin: auto; }
 form { display: grid; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
 textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--edge); background: var(--panel); resize: none; }
