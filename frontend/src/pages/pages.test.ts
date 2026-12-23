@@ -18,7 +18,7 @@ import RoutesPage from './RoutesPage.vue'
 import SetupPage from './SetupPage.vue'
 
 const PAGES: Record<string, Component> = {
-  '/dashboard': DashboardPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
+  '/dashboard': DashboardPage, '/dashboard/routes/:view(cooldowns)?': RoutesPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
   '/connections': ConnectionsPage, '/keys': KeysPage, '/login': LoginPage, '/setup': SetupPage,
 }
 
@@ -235,15 +235,15 @@ test('the dashboard shows every provider and its labels while loading, then five
   await vi.waitFor(() => expect(page.find('.dash-value').exists()).toBe(false))
   expect(page.findAll('.dash-panels table').map((table) => table.findAll('tbody tr').length)).toEqual([5, 5])
   expect(page.text()).toContain('Smart tiers')
-  expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/dashboard/recent-routes', '/dashboard/cooldowns'])
+  expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/dashboard/routes', '/dashboard/routes/cooldowns'])
 })
 
-test('the route pages list everything', async () => {
+test('the routes page lists everything and switches lists with the segmented button', async () => {
   const overview = await fakeTransport().getOverview()
-  for (const [kind, rows] of [['recent', overview.recent_routes], ['cooldowns', overview.cooldowns]] as const) {
-    const page = mount(RoutesPage, { props: { kind }, global: { provide: { [transportKey as symbol]: fakeTransport() } } })
-    await vi.waitFor(() => expect(page.text()).toContain(`${rows.length} listed.`))
-    expect(page.findAll('tbody tr')).toHaveLength(rows.length)
-    page.unmount()
-  }
+  const { page, router } = await open('/dashboard/routes')
+  expect(page.findAll('tbody tr')).toHaveLength(overview.recent_routes.length)
+  await router.push(page.findAll('.segmented a')[1].attributes('href')!)
+  await flushPromises()
+  expect(page.find('.segmented [aria-current]').text()).toBe('Active cooldowns')
+  expect(page.findAll('tbody tr')).toHaveLength(overview.cooldowns.length)
 })
