@@ -114,25 +114,29 @@
 @container (max-width: 390px) {
   .freemodels-status .smart-tier-list { grid-template-columns: minmax(0, 1fr); }
 }
-.freemodels-routes { display: grid; gap: 8px; min-width: 0; padding: 0; border: 0; }
+.freemodels-routes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 0; border: 0; }
 .freemodels-routes legend { padding: 0; font-size: 12px; font-weight: 600; color: var(--text); }
 .freemodels-routes:focus { outline: none; }
 .freemodels-routes:focus-visible { outline: 1px solid var(--focus); outline-offset: 2px; }
-.freemodels-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.freemodels-filter { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.freemodels-filter .icon-button { width: 36px; height: 36px; }
 .freemodels-filter input { flex: 1 1 220px; min-width: 0; width: 100%; padding: 8px 12px; }
-.freemodels-route-count { white-space: nowrap; }
-.freemodels-source-line { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.freemodels-route-notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
 .freemodels-providers { display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.freemodels-provider-toggle { padding: 4px 12px; min-height: 32px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--muted); cursor: pointer; }
+.freemodels-provider-toggle { padding: 4px 14px; min-height: 32px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
 .freemodels-provider-toggle:hover { border-color: var(--muted); }
 .freemodels-provider-toggle[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-.freemodels-route-list { display: grid; gap: 6px; min-width: 0; max-height: min(52vh, 480px); overflow-y: auto; padding: 2px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+/* Cards have one size: long names are cut and shown in full in the tooltip. */
+.freemodels-route-list { display: grid; grid-auto-rows: 82px; gap: 8px; min-width: 0; max-height: min(52vh, 480px); overflow-y: auto; padding: 2px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.freemodels-route-card { position: relative; min-width: 0; content-visibility: auto; }
+.freemodels-route-card .freemodels-route { height: 100%; }
+.freemodels-route-card .freemodels-route-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.freemodels-route-card:has(.icon-button) .freemodels-route { padding-inline-end: 48px; }
+.freemodels-route-card .icon-button { position: absolute; inset-block-start: 50%; inset-inline-end: 8px; translate: 0 -50%; }
 .freemodels-route { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
 .freemodels-route:hover { border-color: var(--muted); }
 .freemodels-route:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .freemodels-route input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
-.freemodels-route:has(input:disabled) { cursor: default; }
-.freemodels-route:has(input:disabled) .freemodels-route-text { color: var(--muted); }
 .freemodels-route-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .freemodels-route-text strong { font-weight: 600; }
 .freemodels-evidence-form { display: grid; gap: 12px; min-width: 0; }

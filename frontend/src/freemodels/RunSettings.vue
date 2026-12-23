@@ -5,6 +5,7 @@ const emit = defineEmits<{ changed: [message: string] }>()
 
 const id = useId()
 const pricing = reactive({ assume: false, smart: false })
+const disabled = ref(false)
 const invalid = ref('')
 const cap = ref<HTMLInputElement>()
 const timeout = ref<HTMLInputElement>()
@@ -21,7 +22,7 @@ function onPricing() {
 }
 
 /** The checked limits, or the message of the first bad field, which is focused. */
-function read(): { error: string } | { cap: number | null; timeout: number; parallel: number; assume: boolean; smart: boolean } {
+function read(): { error: string } | { cap: number | null; timeout: number; parallel: number; assume: boolean; smart: boolean; disabled: boolean } {
   const fields = [
     { key: 'cap', input: cap.value!, min: 2, max: 200, label: 'Request cap', optional: true },
     { key: 'timeout', input: timeout.value!, min: 1, max: 600, label: 'Timeout', optional: false },
@@ -43,7 +44,7 @@ function read(): { error: string } | { cap: number | null; timeout: number; para
     values.push(value)
   }
   invalid.value = ''
-  return { cap: values[0], timeout: values[1]!, parallel: values[2]!, assume: pricing.assume, smart: pricing.smart }
+  return { cap: values[0], timeout: values[1]!, parallel: values[2]!, assume: pricing.assume, smart: pricing.smart, disabled: disabled.value }
 }
 
 defineExpose({ read })
@@ -70,7 +71,8 @@ defineExpose({ read })
       <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. A provider with one account runs one at a time.</span>
     </div>
   </div>
-  <div class="bench-checks" role="group" aria-label="Pricing options">
+  <div class="bench-checks" role="group" aria-label="Route options">
+    <label class="bench-check"><input v-model="disabled" type="checkbox" @change="onLimit" /> Include disabled routes (their service may refuse them)</label>
     <label class="bench-check"><input v-model="pricing.assume" type="checkbox" @change="onPricing" /> Benchmark assumed-free routes (may incur charges)</label>
     <label class="bench-check"><input v-model="pricing.smart" type="checkbox" :disabled="!pricing.assume" @change="onPricing" /> Allow passing assumed-free routes in Smart (may incur charges)</label>
   </div>

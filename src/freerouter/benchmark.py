@@ -103,7 +103,7 @@ class Benchmarks:
 
     async def _preview(self, request: Request) -> Response:
         body = await body_fields(request, {"routes", "routers", "max_requests", "timeout_seconds", "include_assumed",
-                                           "allow_assumed_smart", "parallel"}, {"timeout_seconds"})
+                                           "allow_assumed_smart", "include_disabled", "parallel"}, {"timeout_seconds"})
         parallel = body.get("parallel", BENCHMARK_PARALLEL)
         if type(parallel) is not int or not 1 <= parallel <= MAX_PARALLEL:
             raise RouterError(400, f"parallel must be an integer from 1 to {MAX_PARALLEL}.")
@@ -112,6 +112,9 @@ class Benchmarks:
         if (type(include_assumed) is not bool or type(allow_assumed_smart) is not bool
                 or (allow_assumed_smart and not include_assumed)):
             raise RouterError(400, "Smart opt-in requires benchmark opt-in for assumed-free routes.")
+        include_disabled = body.get("include_disabled", False)
+        if type(include_disabled) is not bool:
+            raise RouterError(400, "include_disabled must be true or false.")
         routes = body.get("routes", [])
         max_requests = body.get("max_requests")
         full_sweep = max_requests is None
@@ -139,7 +142,8 @@ class Benchmarks:
         automatic = not parsed_routes
         eligible, excluded, selected, rows = await validate_routes(
             self._registry, parsed_routes or None, include_assumed=include_assumed, automatic_catalog=automatic,
-            include_ready=full_sweep, include_unavailable=True, only_routers=only_routers)
+            include_ready=full_sweep, include_unavailable=True, include_disabled=include_disabled,
+            only_routers=only_routers)
         eligible_count = len(eligible)
         limit = eligible_count if full_sweep else max_requests // 2
         eligible, coverage = routing_plan(rows, eligible, excluded, limit=limit,
@@ -152,7 +156,7 @@ class Benchmarks:
         preview_id = self._previews.store("benchmark", {
             "routes": identities, "evidence": selected, "max_requests": request_ceiling,
             "timeout_seconds": timeout_seconds, "parallel": parallel, "automatic": automatic,
-            "include_assumed": include_assumed, "full_sweep": full_sweep,
+            "include_assumed": include_assumed, "include_disabled": include_disabled, "full_sweep": full_sweep,
             "allow_assumed_smart": allow_assumed_smart})
         return JSONResponse({"preview_id": preview_id, "eligible": eligible, "excluded": excluded, "deferred": deferred,
                              "coverage": coverage, "full_sweep": full_sweep, "parallel": parallel,
@@ -166,7 +170,7 @@ class Benchmarks:
             raise RouterError(400, "The benchmark preview has no eligible routes.")
         eligible, excluded, selected, _ = await validate_routes(
             self._registry, routes, include_assumed=preview["include_assumed"],
-            automatic_catalog=preview["automatic"])
+            automatic_catalog=preview["automatic"], include_disabled=preview["include_disabled"])
         if excluded or len(eligible) != len(routes) or any(
                 selected[key].connection_fingerprint != original.connection_fingerprint
                 or selected[key].tier != original.tier or selected[key].assumed != original.assumed
@@ -179,7 +183,8 @@ class Benchmarks:
         run = BenchmarkRun(
             id=run_id, routes=list(selected.values()), allow_assumed_smart=preview["allow_assumed_smart"],
             max_requests=preview["max_requests"], timeout_seconds=preview["timeout_seconds"],
-            parallel=preview["parallel"], full_sweep=preview["full_sweep"])
+            parallel=preview["parallel"], full_sweep=preview["full_sweep"],
+            include_disabled=preview["include_disabled"])
         self._runs[run_id] = run
         self._prune_runs()
         run.task = asyncio.create_task(self._execute(run))
@@ -211,7 +216,7 @@ class Benchmarks:
                     if index is None:
                         break
                     evidence, executions = pending[index]
-                    eligible, retry_at = await probe_status(self._registry, evidence)
+                    eligible, retry_at = await probe_status(self._registry, evidence, run.include_disabled)
                     if run.cancelled:
                         break
                     if not eligible:

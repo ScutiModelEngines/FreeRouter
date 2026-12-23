@@ -17,11 +17,15 @@ def _valid_token(value: object) -> bool:
 
 async def validate_routes(registry: Registry, routes: list[dict] | None, *, include_assumed: bool,
                           automatic_catalog: bool = False, include_ready: bool = False,
-                          include_unavailable: bool = False, only_routers: set[str] | None = None) -> tuple[
+                          include_unavailable: bool = False, include_disabled: bool = False,
+                          only_routers: set[str] | None = None) -> tuple[
         list[dict], list[dict], dict[RouteKey, RouteEvidence], list[dict]]:
-    """(eligible, excluded, evidence of the eligible, all rows). No `routes`: every candidate."""
+    """(eligible, excluded, evidence of the eligible, all rows). No `routes`: every candidate.
+
+    `include_disabled` also tests routes that are switched off in their service; it may refuse them.
+    """
     rows, probe_map = await registry.benchmark_candidates(
-        include_assumed=include_assumed, include_unavailable=include_unavailable)
+        include_assumed=include_assumed, include_unavailable=include_unavailable, include_disabled=include_disabled)
     if routes is None:
         routes = sorted((row for row in rows if (include_ready or not row["smart_eligible"])
                          and (only_routers is None or row["router"] in only_routers)),
@@ -37,8 +41,8 @@ async def validate_routes(registry: Registry, routes: list[dict] | None, *, incl
         reason: str | None = None
         if router not in PROVIDER_IDS:
             reason = "Unknown router."
-        elif row and row["upstream_id"] == upstream_id and row["direct"] and not row["available"]:
-            reason = "Blocked by router settings. Enable the route in its service to test it."
+        elif row and row["upstream_id"] == upstream_id and row["direct"] and not row["available"] and not include_disabled:
+            reason = "Disabled in its service."
         elif not _valid_token(model_id) or not _valid_token(upstream_id):
             reason = "Invalid route identity."
         elif _COMBO_ID.match(model_id):
@@ -50,7 +54,7 @@ async def validate_routes(registry: Registry, routes: list[dict] | None, *, incl
             elif row["upstream_id"] != upstream_id or (automatic_catalog and (
                     not row["direct"] or (router not in ("freellmapi", "opencode") and not row["exact"]))):
                 reason = "Exact upstream route not established."
-            elif not row["available"]:
+            elif not row["available"] and not include_disabled:
                 reason = "Route is unavailable."
             elif row["pricing"] == "paid":
                 reason = "Route is paid."

@@ -43,6 +43,10 @@ export const candidates: RouteCandidate[] = [
     smart_eligible: false, qualified: false, pricing: 'unknown', assignment_expired: true,
     recent_success_rate: null, median_latency_ms: null, first_token_ms: null, last_used_at: null,
   },
+  {
+    router: 'freellmapi', model_id: 'demo/organization/epsilon-with-a-very-long-name-instruct-preview', upstream_id: 'demo', tier: null,
+    available: false, smart_eligible: false, qualified: false, pricing: 'unknown',
+  },
 ]
 
 export const tiers: FreeModel[] = ['Light', 'Standard', 'Heavy', 'Extreme'].map((label) => {

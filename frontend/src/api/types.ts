@@ -45,7 +45,7 @@ export interface FreeModels extends FreeModelsChoices {
 export interface RouteEvidence { router: string; model_id: string; upstream_id: string; tier: string; free_verified_until: number }
 
 export type BenchmarkRoute = Pick<RouteCandidate, 'router' | 'model_id' | 'upstream_id'>
-export interface BenchmarkOptions { include_assumed?: boolean; allow_assumed_smart?: boolean; parallel?: number; routers?: string[] }
+export interface BenchmarkOptions { include_assumed?: boolean; allow_assumed_smart?: boolean; include_disabled?: boolean; parallel?: number; routers?: string[] }
 export interface BenchmarkCoverage { id: string; label: string; status: string; reasons: string[]; scheduled?: number; deferred?: number }
 export interface BenchmarkPreview {
   preview_id: string

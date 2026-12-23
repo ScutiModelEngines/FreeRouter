@@ -11,7 +11,7 @@ import RunResults from './RunResults.vue'
 import RunSettings from './RunSettings.vue'
 import { useBenchmarkRun } from './useBenchmarkRun'
 
-const props = defineProps<{ step: string; data: FreeModels | null; reload: (includeDisabled?: boolean) => Promise<void> }>()
+const props = defineProps<{ step: string; data: FreeModels | null; loading: boolean; reload: () => Promise<void> }>()
 
 const STEPS = [['setup', 'Setup', '/benchmark'], ['plan', 'Plan', '/benchmark/plan'], ['results', 'Results', '/benchmark/results']] as const
 
@@ -42,7 +42,7 @@ function invalidate(message = '') {
 }
 
 watch(() => props.data, () => {
-  const keys = new Set(usableCandidates(props.data).filter((row) => row.available !== false).map(routesKey))
+  const keys = new Set(usableCandidates(props.data).map(routesKey))
   for (const key of [...selected.keys()]) if (!keys.has(key)) selected.delete(key)
   invalidate()
 })
@@ -65,16 +65,16 @@ async function preview() {
     return
   }
   const limited = !routes.length && sweep.length < providers.length
+  // The server adds the Smart-ready routes only to a run without a cap.
   const scope = routes.length ? `Scope: ${routes.length} selected routes.`
-    : limited ? `Scope: ${sweep.map(routerLabel).join(', ')} (routes not yet Smart-ready).`
-      : 'Scope: all providers (routes not yet Smart-ready).'
+    : `Scope: ${limited ? sweep.map(routerLabel).join(', ') : 'all providers'}${limits.cap === null ? '' : ' (routes not yet Smart-ready)'}.`
   invalidate()
   const own = controller = new AbortController()
   plan.message = 'Checking routes…'
   await press(previewButton.value!, async () => {
     try {
       const answer = await api.previewFreeModelsBenchmark(routes, limits.cap, limits.timeout, {
-        parallel: limits.parallel, include_assumed: limits.assume, allow_assumed_smart: limits.smart,
+        parallel: limits.parallel, include_assumed: limits.assume, allow_assumed_smart: limits.smart, include_disabled: limits.disabled,
         ...(limited ? { routers: sweep } : {}),
       }, own.signal)
       if (own.signal.aborted) return
@@ -126,11 +126,11 @@ async function cancel() {
       <header class="bench-head">
         <div>
           <h3 id="bench-setup-title">Providers and routes</h3>
-          <p class="small muted">Every provider is included. Turn some off, or pick single routes to test only those.</p>
+          <p class="small muted">Choose which providers to test, or pick single routes.</p>
         </div>
         <RouterLink class="primary" to="/benchmark/plan">Continue to plan</RouterLink>
       </header>
-      <RouteSelect :data="data" :selected="selected" :off="off" :reload="reload" @changed="invalidate('Routes changed. Preview again before starting.')" />
+      <RouteSelect :data="data" :loading="loading" :selected="selected" :off="off" :reload="reload" @changed="invalidate('Routes changed. Preview again before starting.')" />
     </section>
     <section class="bench-panel" aria-labelledby="bench-plan-title" :hidden="step !== 'plan'">
       <header class="bench-head">

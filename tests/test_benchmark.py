@@ -6,7 +6,7 @@ import httpx
 import pytest
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
-from test_serving import MODEL, SOURCES, Service, sse
+from test_serving import CATALOG, MODEL, SOURCES, Service, sse
 
 from freerouter import benchmark_log
 from freerouter.auth import COOKIE
@@ -100,6 +100,20 @@ def test_the_history_keeps_only_the_newest_runs(tmp_path, monkeypatch):
         log.save({"id": f"bench_{at}", "state": "completed", "started_at": at, "finished_at": at, "attempted": 0,
                   "planned_routes": 0, "results": []})
     assert [row["id"] for row in log.list()] == ["bench_3", "bench_2"] and log.get("bench_1") is None
+
+
+async def test_a_disabled_route_is_tested_only_when_asked_and_never_joins_smart(bench, monkeypatch):
+    monkeypatch.setitem(CATALOG, "free.invalid", {"id": "beta", "owned_by": "gateway", "available": False})
+    bench.registry.invalidate_discovery()
+    bench.answers = {"omni.invalid": passes, "free.invalid": passes}
+    left_out = (await preview(bench)).json()
+    assert [row["router"] for row in left_out["eligible"]] == ["omniroute"]
+    assert left_out["excluded"][0]["reason"] == "Disabled in its service."
+    state = await finished(bench, await start(bench, include_disabled=True, allow_assumed_smart=True))
+    assert {row["router"]: row["passed"] for row in state["results"]} == {"omniroute": True, "freellmapi": True}
+    row = next(row for row in await bench.registry.list_candidates() if row["router"] == "freellmapi")
+    assert not row["smart_eligible"] and not row["qualified"]
+    assert (await preview(bench, include_disabled=1)).status_code == 400
 
 
 async def test_request_cap_is_never_passed(bench):

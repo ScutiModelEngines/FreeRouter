@@ -30,6 +30,7 @@ class BenchmarkRun:
     parallel: int = BENCHMARK_PARALLEL
     allow_assumed_smart: bool = False
     full_sweep: bool = False
+    include_disabled: bool = False
     started_at: float = field(default_factory=time.time)
     finished_at: float | None = None
     resume_at: float | None = None
@@ -54,11 +55,12 @@ class BenchmarkRun:
             self.task.cancel()
 
 
-async def probe_status(registry: Registry, evidence: RouteEvidence) -> tuple[bool, float]:
+async def probe_status(registry: Registry, evidence: RouteEvidence, include_disabled: bool = False) -> tuple[bool, float]:
     """(still eligible, when a cooled route may be tried again or 0)."""
     try:
         # cached: a fresh catalog fetch of every router (~3 s) before each of the run's thousands of probes made it crawl
-        rows, approvals = await registry.benchmark_candidates(include_assumed=evidence.assumed, cached=True)
+        rows, approvals = await registry.benchmark_candidates(
+            include_assumed=evidence.assumed, include_disabled=include_disabled, cached=True)
     except Exception:
         return False, 0.0
     item = approvals.get(evidence.key)
@@ -136,7 +138,7 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
             await record(False)
             return finish()
         result["tool_call"] = True
-        if not (await probe_status(registry, evidence))[0]:
+        if not (await probe_status(registry, evidence, run.include_disabled))[0]:
             result["error"] = "The route is no longer eligible for the tool result."
             return finish()
         marker = "probe_" + secrets.token_hex(6)

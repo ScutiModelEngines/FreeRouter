@@ -106,14 +106,18 @@ export function fakeTransport(): Transport {
       return copy(row)
     },
     async previewFreeModelsBenchmark(routes, maxRequests, _timeout, options) {
-      const all = routes.length ? routes : candidates.map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id }))
+      const asked = routes.length ? routes : candidates.filter((row) => options?.routers?.includes(row.router) ?? true)
+      const off = (route: BenchmarkRoute) => !options?.include_disabled
+        && candidates.some((row) => row.router === route.router && row.model_id === route.model_id && row.available === false)
+      const all = asked.filter((route) => !off(route))
       const eligible = maxRequests === null ? all : all.slice(0, Math.floor(maxRequests / 2))
       const preview = `demo-benchmark-${++count}`
       previews.set(preview, copy(eligible.map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id }))))
       return {
         preview_id: preview,
         eligible: copy(previews.get(preview)!),
-        excluded: [{ router: 'omniroute', model_id: 'demo/delta', upstream_id: 'demo', reason: 'Route is paid.' }],
+        excluded: [{ router: 'omniroute', model_id: 'demo/delta', upstream_id: 'demo', reason: 'Route is paid.' },
+          ...asked.filter(off).map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id, reason: 'Disabled in its service.' }))],
         coverage: tiers.map(({ id, label, available }) => ({ id, label, reasons: [], status: available ? 'Ready' : 'No eligible route' })),
         full_sweep: maxRequests === null,
         parallel: options?.parallel ?? 4,

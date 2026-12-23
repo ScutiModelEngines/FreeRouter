@@ -60,8 +60,10 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         return rows
 
     async def benchmark_candidates(self, *, include_assumed: bool = False,
-                                   include_unavailable: bool = False, cached: bool = False) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
-        discovery = await self.discover(include_unavailable=include_unavailable, cached=cached)
+                                   include_unavailable: bool = False, include_disabled: bool = False,
+                                   cached: bool = False) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
+        """`include_disabled` lists the unavailable routes and approves them too, for measurement only."""
+        discovery = await self.discover(include_unavailable=include_unavailable or include_disabled, cached=cached)
         if cached:  # the price lookup may take seconds; the next answer has it
             self._tasks.add(task := asyncio.create_task(self._refresh_pricing(discovery)))
             task.add_done_callback(self._tasks.discard)
@@ -83,7 +85,7 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
                     and route.available and key and fingerprint):
                 approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL, assumed=True)
             if (not approval and route.direct and (route.exact or route.router in ("freellmapi", "opencode"))
-                    and route.available and key and fingerprint and not evaluated["lookup_pending"]
+                    and (route.available or include_disabled) and key and fingerprint and not evaluated["lookup_pending"]
                     and evaluated["pricing"] != "paid"):
                 # A callable catalog ID is enough for measurement, not for selecting it in Smart.
                 known_free = route.free_state == "yes" or evaluated["pricing"] == "verified"
