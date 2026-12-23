@@ -155,7 +155,7 @@ def _derived_upstream(router: str, row: dict, model_id: str) -> str | None:
         owned = source.get("owned_by") or source.get("ownedBy")
         if isinstance(owned, str) and owned.strip():
             return owned.strip()
-    if router in ("omniroute", "freeclaudecode", "ninerouter"):
+    if router in ("omniroute", "freeclaudecode"):
         prefix = model_id.split("/", 1)[0] if "/" in model_id else ""
         if prefix and not _COMBO_ID.match(prefix):
             return prefix
@@ -261,8 +261,6 @@ def _reject_row_row(router: str, row: dict, combo_names: set[str]) -> bool:
 
 
 def _source_free_state(router: str, model_id: str, row: dict) -> str | None:
-    if router == "opencode":
-        return "yes"
     state = _catalog_free_state(row)
     if router == "openllm" and state is None and model_id in OPENLLM_FREE_MODELS:
         return "yes"

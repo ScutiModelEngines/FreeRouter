@@ -52,7 +52,7 @@ async def validate_routes(registry: Registry, routes: list[dict] | None, *, incl
             if row is None:
                 reason = "Route not found in discovery."
             elif row["upstream_id"] != upstream_id or (automatic_catalog and (
-                    not row["direct"] or (router not in ("freellmapi", "opencode") and not row["exact"]))):
+                    not row["direct"] or (router != "freellmapi" and not row["exact"]))):
                 reason = "Exact upstream route not established."
             elif not row["available"] and not include_disabled:
                 reason = "Route is unavailable."

@@ -50,6 +50,5 @@ Modules in `src/freerouter/`:
 - State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and key: changing one drops them.
 - Pins and live routes are per client key and session.
-- FreeClaudeCode and 9Router model lists carry no price; their routes need verified or opted-in free pricing.
+- FreeClaudeCode's model list carries no price; its routes need verified or opted-in free pricing.
 - OpenLLM counts only `OPENLLM_FREE_MODELS` (`registry/catalog_rows.py`) as free without a price, and a limit cools the whole provider.
-- OpenCode models count as free. Its four tier names are aliases, not routes. It sends the whole answer at once and emulates tool calls.

@@ -20,7 +20,6 @@ from .streaming import parse_json, read_limited
 TRANSIENT_COOLDOWN = 60.0  # seconds a route rests after a dropped connection
 ATTEMPT_TIMEOUT = 30.0  # seconds a route may take to start its answer while other routes are left
 MIN_ATTEMPT_TIMEOUT = 10.0  # floor of the timeout learned from a route's own first-token time
-TEXT_ONLY_ATTEMPT_TIMEOUT = 120.0  # OpenCode sends the whole answer at once
 _USER_AGENT = f"freerouter/{version('freerouter')}"
 
 
@@ -99,8 +98,6 @@ class Gateway:
 
     def attempt_limit(self, route: RouteKey) -> float:
         """Seconds a route may take to start while others wait: three times its usual first-token time."""
-        if route.router == "opencode":
-            return TEXT_ONLY_ATTEMPT_TIMEOUT
         hint = self._registry.first_token_hint(route)
         if hint is None:
             return ATTEMPT_TIMEOUT

@@ -26,7 +26,7 @@ from .streaming import Opening, with_idle_ticks
 from .wire import Wire
 
 PIN_TTL = 24 * 3600.0
-MIN_SPEED_SPAN_MS = 500  # shorter streams (whole-part routes such as OpenCode) give no honest rate
+MIN_SPEED_SPAN_MS = 500  # shorter streams (an answer sent in whole parts) give no honest rate
 MIN_RANKED_TOKENS = 100  # shorter answers are too noisy to rank a route by
 
 log = logging.getLogger("uvicorn.error")

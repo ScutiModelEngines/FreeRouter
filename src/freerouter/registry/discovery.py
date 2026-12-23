@@ -130,7 +130,7 @@ class DiscoveryMixin:
                 elif router.name == "freellmapi":
                     payload = await self._get_json(
                         client, f"{base}/v1/models", router.key, params={"available": "true"})
-                elif router.name in ("opencode", "freeclaudecode", "openllm", "ninerouter"):
+                elif router.name in ("freeclaudecode", "openllm"):
                     payload = await self._get_json(client, f"{base}/v1/models", router.key)
                 else:
                     return None

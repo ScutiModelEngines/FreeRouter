@@ -22,7 +22,7 @@ onBeforeUnmount(() => aborter.abort())
 const links = computed(() => connections.value?.map((connection) => {
   const provider = overview.value?.providers.find((item) => item.id === connection.id)
   const healthy = overview.value || overviewError.value ? provider?.healthy ?? null : undefined
-  return { connection, routes: provider?.available, test: tests[connection.id], state: linkState(connection, healthy, tests[connection.id]) }
+  return { connection, routes: provider?.available, port: provider?.port, test: tests[connection.id], state: linkState(connection, healthy, tests[connection.id]) }
 }))
 const ready = computed(() => links.value?.filter((link) => link.state.tone === 'ok').length)
 const testable = computed(() => connections.value?.filter((item) => item.has_key || !item.needs_key) ?? [])
@@ -97,11 +97,11 @@ function saved() {
 .ready { min-height: 1lh; font-variant-numeric: tabular-nums; }
 .ready strong { font-size: 20px; }
 .primary { min-width: 104px; }
-/* Three, two or one per row, so the six providers never leave a hole. */
+/* Four, two or one per row, so the four providers never leave a hole. */
 .links { container-type: inline-size; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @container (min-width: 560px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (min-width: 860px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 1140px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 @media (max-width: 699px) { .ready { flex: 1; } }
 </style>

@@ -83,13 +83,18 @@ test('every signed-in page renders the demo data without an error', async () => 
 test('connections: test all skips a provider without a key, and saving sends a key only when one was typed', async () => {
   const testConnection = vi.fn(async (id: string) => ({ ok: id !== 'omniroute', message: id === 'omniroute' ? 'refused' : 'Connected.' }))
   const saveConnection = vi.fn(async () => {})
-  const { page } = await open('/connections', { testConnection, saveConnection })
+  const rows = await fakeTransport().listConnections()
+  rows.find((row) => row.id === 'freeclaudecode')!.has_key = false
+  const { page } = await open('/connections', { testConnection, saveConnection, listConnections: async () => rows })
   const card = (name: string) => page.findAll('.link-card').find((item) => item.find('h3').text() === name)!
-  expect(card('9Router').text()).toContain('Needs a key')
+  expect(card('FreeClaudeCode').text()).toContain('Needs a key')
   expect(card('OmniRoute').text()).toContain('Down')
+  expect(card('OmniRoute').text()).toContain('Internal addresshttp://omniroute:20128Server port29651')
+  expect(card('OpenLLM').text()).toContain('Addresshttps://www.openllm.shServer portNone')
+  expect(card('OpenLLM').text()).not.toContain('Internal address')
   await page.findAll('button').find((button) => button.text() === 'Test all')!.trigger('click')
   await flushPromises()
-  expect(testConnection.mock.calls.map(([id]) => id)).toEqual(['freellmapi', 'omniroute', 'freeclaudecode', 'openllm', 'opencode'])
+  expect(testConnection.mock.calls.map(([id]) => id)).toEqual(['freellmapi', 'omniroute', 'openllm'])
   expect(card('OmniRoute').text()).toContain('Test failed')
   expect(card('OmniRoute').text()).toContain('refused')
   expect(card('FreeLLMAPI').text()).toContain('Connected')
@@ -132,7 +137,7 @@ test('dashboard tiles link to their provider, unknown numbers are words, a faile
 
 test('a provider page frames, proxies, reports a dead provider and refuses an unknown one', async () => {
   const overview = await fakeTransport().getOverview()
-  for (const provider of overview.providers) provider.healthy = provider.id !== 'ninerouter'
+  for (const provider of overview.providers) provider.healthy = provider.id !== 'freellmapi'
   const getOverview = async () => overview
   const port = overview.providers.find((provider) => provider.id === 'omniroute')!.port
   const { page, router } = await open('/dashboard/omniroute', { getOverview })
@@ -140,7 +145,7 @@ test('a provider page frames, proxies, reports a dead provider and refuses an un
   await router.push('/dashboard/freeclaudecode')
   await flushPromises()
   expect(page.find('iframe').attributes('src')).toBe('http://localhost:3000/admin')
-  await router.push('/dashboard/ninerouter')
+  await router.push('/dashboard/freellmapi')
   await flushPromises()
   expect(page.find('iframe').exists()).toBe(false)
   expect(page.text()).toContain('is not answering')

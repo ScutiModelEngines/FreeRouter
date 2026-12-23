@@ -16,7 +16,7 @@ from .settings_db import SettingsDb
 INTERVAL = 900.0  # seconds between probes: one route each
 FAILED_AGE = 3600.0
 STALE_AGE = 6 * 24 * 3600.0
-TIMEOUT = 120  # OpenCode sends the whole answer at once
+TIMEOUT = 120
 PROBE_REQUESTS = 2
 DEFAULT_DAILY_REQUESTS = 100
 MAX_RESULTS = 20

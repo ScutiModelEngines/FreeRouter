@@ -41,8 +41,10 @@ const LISTS = [
       <span v-else-if="loading" class="sr-only">Loading the dashboard…</span>
     </p>
     <div v-if="error && !data"><button class="secondary" type="button" @click="restart()">Retry</button></div>
-    <div class="dash-grid">
-      <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="data?.overview.providers.find((item) => item.id === id)" />
+    <div class="dash-tiles">
+      <div class="dash-grid">
+        <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="data?.overview.providers.find((item) => item.id === id)" />
+      </div>
     </div>
     <div class="freemodels-card freemodels-status">
       <SmartTiers :data="models" :error="tierError" :loading="tierLoading" :reload="reload" @open="dialog?.open($event, 'tier')" />

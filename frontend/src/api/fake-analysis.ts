@@ -2,7 +2,7 @@
 import type { AnalysisData, AnalysisRange } from './types'
 
 const SHAPE: Record<AnalysisRange, [buckets: number, seconds: number]> = { '24h': [25, 3600], '7d': [29, 21600], '30d': [31, 86400], all: [18, 604800] }
-const PROVIDERS = ['freellmapi', 'omniroute', 'ninerouter', 'opencode', 'openllm', 'freeclaudecode']
+const PROVIDERS = ['freellmapi', 'omniroute', 'openllm', 'freeclaudecode']
 const MODELS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu']
 
 /** The same number for the same place, from 0 to 1. */
@@ -17,7 +17,7 @@ export function fakeAnalysis(range: AnalysisRange, full = false): AnalysisData {
   const wave = (index: number) => 1 + Math.sin(index / 2.4) * .6 + noise(index) * .5
   const answered = list((index) => 9 * busy * wave(index))
   const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0)
-  const route = (index: number) => ({ provider: PROVIDERS[index % 5], model: `demo/${MODELS[index % 12]}${index < 12 ? '' : `-${Math.floor(index / 12) + 1}`}` })
+  const route = (index: number) => ({ provider: PROVIDERS[index % 3], model: `demo/${MODELS[index % 12]}${index < 12 ? '' : `-${Math.floor(index / 12) + 1}`}` })
   const speed = (index: number) => ({ count: Math.max(3, 80 - index * 5), typical: 320 + index * 190, slow: 900 + index * 640 })
   const failed = list((index) => busy * noise(index + 40) * 1.6)
   const stopped = list((index) => busy * noise(index + 80))

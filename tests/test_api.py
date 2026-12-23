@@ -24,6 +24,7 @@ class Site:
 
     def __init__(self, folder):
         self.calls = []
+        self.openllm_up = True
         self.auth = Auth(folder)
         self.sources = SourceStore(SettingsDb(folder))
         transport = httpx.MockTransport(self.upstream)
@@ -40,8 +41,10 @@ class Site:
     def upstream(self, request):
         self.calls.append(request)
         host, path = request.url.host, request.url.path
+        if host == "www.openllm.sh":
+            return httpx.Response(200, json={"data": [{"id": "openllm/some-model"}]}) if self.openllm_up else httpx.Response(503)
         if path == "/health":
-            if host == "ninerouter_proxy":
+            if host == "fcc":
                 raise httpx.ConnectError("down")
             return httpx.Response(200)
         if host == "freellmapi":
@@ -82,6 +85,16 @@ async def site(tmp_path):
     yield made
     await made.client.aclose()
     await made.http.aclose()
+
+
+@pytest.mark.parametrize("up", [True, False])
+async def test_a_hosted_provider_is_healthy_when_its_model_list_loads(site, up):
+    site.openllm_up = up
+    await site.sign_in()
+    saved = await site.client.put("/api/connections/openllm", json={"url": "https://www.openllm.sh", "key": "mock-key"})
+    assert saved.status_code == 204
+    tiles = {tile["id"]: tile for tile in (await site.client.get("/api/overview")).json()["providers"]}
+    assert tiles["openllm"]["healthy"] is up
 
 
 async def test_every_other_route_needs_a_session_and_the_ui_header(site):
@@ -153,7 +166,7 @@ async def test_overview_shows_unknown_as_null_and_survives_a_dead_provider(site)
     data = (await site.client.get("/api/overview")).json()
     tiles = {tile["id"]: tile for tile in data["providers"]}
     assert tuple(tiles) == PROVIDER_IDS
-    assert tiles["ninerouter"]["healthy"] is False and tiles["openllm"]["healthy"] is None
+    assert tiles["freeclaudecode"]["healthy"] is False and tiles["openllm"]["healthy"] is None
     assert tiles["omniroute"]["healthy"] is True and tiles["omniroute"]["connected"] is False
     assert tiles["omniroute"]["available"] is None
     assert data["routes"] == {"free": None, "qualified": None, "expired_assignments": None}

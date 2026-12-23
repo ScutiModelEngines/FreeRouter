@@ -134,16 +134,13 @@ async def test_moved_state_keeps_routes_eligible_under_the_new_connection(tmp_pa
 
 
 def test_catalog_rules_per_provider():
-    opencode = _parse_catalog("opencode", {"data": [
-        {"id": name, "owned_by": "opencode"} for name in ("light", "heavy", "opencode/big-pickle")]}, set())
-    assert list(opencode) == ["opencode/big-pickle"]
     llm = _parse_catalog("openllm", {"data": [
         {"id": "openllm/qwen/qwen3.7-plus"},
         {"id": "openllm/claude/paid", "pricing": {"prompt": "0.1", "completion": "0.2"}},
         {"id": "openllm/other/unlisted"}]}, set())
     assert [route.free_state for route in llm.values()] == ["yes", "no", None]
-    nine = _parse_catalog("ninerouter", {"data": [{"id": "oc/big-pickle"}]}, set())["oc/big-pickle"]
-    assert (nine.upstream_id, nine.exact, nine.free_state) == ("oc", True, None)
+    fcc = _parse_catalog("freeclaudecode", {"data": [{"id": "groq/some-model"}]}, set())["groq/some-model"]
+    assert (fcc.upstream_id, fcc.exact, fcc.free_state) == ("groq", True, None)
 
 
 def test_named_models_and_strategies():

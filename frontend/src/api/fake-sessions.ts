@@ -22,7 +22,7 @@ export function fakeRecords(): Records {
     last_at: now - 3600 - 21600 * index, turns: 0, errors: 0, models: [], labels: { good: 0, bad: 0, wrong_model: 0 },
     items: index > 1 ? [turn(`t${index + 2}`, now - 3600 - 21600 * index)] : index ? [turn('t3', now - 25200, {
       status: 502, error: 'No route answered.', response: null, reported_model: null, first_ms: null, usage: null,
-      attempts: [{ router: 'opencode', model_id: 'demo/beta', upstream_id: 'demo', outcome: 'timeout', ms: 120000 }],
+      attempts: [{ router: 'openllm', model_id: 'demo/beta', upstream_id: 'demo', outcome: 'timeout', ms: 120000 }],
     })] : [turn('t1', now - 3700), turn('t2', now - 3600, {
       new_messages: [{ role: 'user', content: [{ type: 'tool_result', content: 'def f(): pass' }, { type: 'image', source: {} }] }],
     })],

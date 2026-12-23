@@ -31,7 +31,3 @@ include:
     project_directory: providers/freellmapi
   - path: providers/freeclaudecode/compose.yml
     project_directory: providers/freeclaudecode
-  - path: providers/ninerouter/compose.yml
-    project_directory: providers/ninerouter
-  - path: providers/opencode/compose.yml
-    project_directory: providers/opencode

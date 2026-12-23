@@ -27,11 +27,7 @@ PROVIDERS: dict[str, Provider] = {
                  "http://omniroute_proxy/health", "frame", 29651, True),
         Provider("freeclaudecode", "FreeClaudeCode", "http://fcc:80",
                  "http://fcc:80/health", "proxy", 29657, True),
-        Provider("ninerouter", "9Router", "http://ninerouter:20128",
-                 "http://ninerouter_proxy/health", "frame", 29658, True),
         Provider("openllm", "OpenLLM", "https://www.openllm.sh", None, "link", None, True),
-        Provider("opencode", "OpenCode", "http://opencode:8080",
-                 "http://opencode:8080/health", "frame", 29655, True),
     )
 }
 PROVIDER_IDS: tuple[str, ...] = tuple(PROVIDERS)

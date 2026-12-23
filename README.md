@@ -7,17 +7,15 @@ One address for every free model provider you host yourself. FreeRouter takes re
 | FreeLLMAPI | 29652 | `/dashboard/freellmapi` |
 | OmniRoute | 29651 | `/dashboard/omniroute` |
 | FreeClaudeCode | 29657 (API only) | `/dashboard/freeclaudecode` |
-| 9Router | 29658 | `/dashboard/ninerouter` |
 | OpenLLM (hosted by others) | none | `/dashboard/openllm` |
-| OpenCode | 29655 | `/dashboard/opencode` |
 
 FreeRouter itself is on port **29659**.
 
 ## Start
 
-You need Docker Compose 2.24 or newer, and the `OpenCodeService` folder beside this one (or its absolute path in `OPENCODE_SRC`).
+You need Docker Compose 2.24 or newer.
 
-1. Create `providers/freellmapi/.env` with `ENCRYPTION_KEY` and `providers/ninerouter/.env` with `INITIAL_PASSWORD`. Each folder has an `.env.example`. The stack does not start without these two. Everything else has a default.
+1. Create `providers/freellmapi/.env` with `ENCRYPTION_KEY`. The folder has an `.env.example`. The stack does not start without it. Everything else has a default.
 2. Start the stack:
 
    ```sh
@@ -107,22 +105,23 @@ Only these values can be set in this folder's `.env`, and all are optional:
 | `SERVICE_PORT` | `29659` | FreeRouter's port |
 | `SERVICE_BIND` | `0.0.0.0` | Bind address of every published port. A loopback address hides the stack from ServiceHub |
 | `SERVICE_FRAME_ANCESTORS` | FreeRouter and ServiceHub on `scutiserver1.local` | Addresses that may show FreeRouter and the provider dashboards in a frame |
-| `OPENCODE_SRC` | the `OpenCodeService` folder beside this one | Where OpenCode is built from |
 
 A value set here also overrides the same name in every provider's `.env`.
 
 ## Manage one provider
 
-Each provider is a folder in `providers/` with its own `compose.yml`, `.env` and `data/`. Use its service name (`omniroute`, `freellmapi`, `fcc`, `ninerouter`, `opencode`) to update or restart it alone:
+Each provider is a folder in `providers/` with its own `compose.yml`, `.env` and `data/`. Use its service name (`omniroute`, `freellmapi`, `fcc`) to update or restart it alone:
 
 ```sh
 docker compose pull omniroute
 docker compose up -d omniroute
 ```
 
-`fcc` and `opencode` are built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
+`fcc` is built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
 
 ## Move from the separate stacks
+
+The move is done, and option 7 no longer works: it needs the 9Router and OpenCode folders, which were removed on 2026-12-23.
 
 For a server that still runs the providers as separate stacks. Use the `run.bat` menu; each step asks before it changes anything and needs the server's `sudo` password.
 
@@ -130,7 +129,7 @@ For a server that still runs the providers as separate stacks. Use the `run.bat`
 2. **Option 7, move.** It builds the images while the old stacks run, then stops them, copies their `data/`, `.env` and OpenCode's WARP registration into FreeRouter, and starts the stack. If starting fails, it starts the old stacks again by itself.
 3. **Option 8, go back.** It stops FreeRouter and starts the old stacks. What the providers saved after the move stays in FreeRouter's folder only.
 
-The old folders and volumes are copied, never changed or deleted. Remove them yourself when you no longer need a way back, but keep `OpenCodeService`: OpenCode is built from it.
+The old folders and volumes are copied, never changed or deleted. Remove them yourself when you no longer need a way back.
 
 ## Move from ClaudeBridge
 

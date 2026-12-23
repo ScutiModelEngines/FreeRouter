@@ -39,7 +39,7 @@ export function fakeTransport(): Transport {
   const state = (): FreeModels => copy({
     ...choices(),
     tiers,
-    sources: [{ router: 'freellmapi', available: 12, disabled: 3 }, { router: 'opencode', available: 5, disabled: 0 }],
+    sources: [{ router: 'freellmapi', available: 12, disabled: 3 }, { router: 'openllm', available: 5, disabled: 0 }],
     admin_login: adminLogin,
     named_models: named,
     strategy: demo.strategy,

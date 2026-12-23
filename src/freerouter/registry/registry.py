@@ -84,7 +84,7 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
             if (include_assumed and not approval and evaluated["assumed_allowed"]
                     and route.available and key and fingerprint):
                 approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL, assumed=True)
-            if (not approval and route.direct and (route.exact or route.router in ("freellmapi", "opencode"))
+            if (not approval and route.direct and (route.exact or route.router == "freellmapi")
                     and (route.available or include_disabled) and key and fingerprint and not evaluated["lookup_pending"]
                     and evaluated["pricing"] != "paid"):
                 # A callable catalog ID is enough for measurement, not for selecting it in Smart.

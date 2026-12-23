@@ -180,7 +180,7 @@ class StoreMixin:
         if (route is not None and route.upstream_id == key.upstream_id
                 and route.available and route.quota_pool):
             scope = f"pool:{key.router}:{route.quota_pool}"
-        elif key.router in ("freellmapi", "opencode", "omniroute", "freeclaudecode", "ninerouter"):
+        elif key.router in ("freellmapi", "omniroute", "freeclaudecode"):
             scope = f"route:{key.router}:{key.upstream_id.casefold()}:{key.model_id.casefold()}"
         # One model's limit (often a 24 h reset hint) may be its own: its upstream's other routes rest at most an hour.
         windows = {scope: float(until_value),

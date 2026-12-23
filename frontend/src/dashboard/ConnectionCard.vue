@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Connection } from '../api/api'
 import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import type { LinkState, LinkTest } from './link-state'
 import { count } from './util'
 
-const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; run: () => Promise<void> }>()
+const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; port?: number | null; run: () => Promise<void> }>()
 const emit = defineEmits<{ edit: [] }>()
+
+// Service names inside the Docker stack have no dot.
+const internal = computed(() => /^https?:\/\/[^./]+(\/|$)/.test(props.connection.url))
+const portText = computed(() => props.port === null ? 'None' : count(props.port))
 
 const button = ref<HTMLButtonElement>()
 const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connected' })
@@ -29,7 +33,8 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
       <button class="icon-button" type="button" aria-haspopup="dialog" :aria-label="`Edit ${connection.label}`" title="Edit" @click="emit('edit')"><Icon name="edit" /></button>
     </header>
     <dl>
-      <div class="wide"><dt>Address</dt><dd class="mono" :title="connection.url">{{ connection.url || 'Not set' }}</dd></div>
+      <div class="wide"><dt>{{ internal ? 'Internal address' : 'Address' }}</dt><dd class="mono" :title="connection.url">{{ connection.url || 'Not set' }}</dd></div>
+      <div><dt>Server port</dt><dd>{{ portText }}</dd></div>
       <div><dt>Key</dt><dd>{{ connection.has_key ? 'Saved' : connection.needs_key ? 'Not saved' : 'Not needed' }}</dd></div>
       <div><dt>Usable routes</dt><dd>{{ count(routes) }}</dd></div>
     </dl>
@@ -62,7 +67,7 @@ header { display: flex; align-items: center; gap: 2px; min-width: 0; }
 h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .state { display: flex; align-items: center; gap: 6px; color: var(--tone); }
 .dot { width: 6px; height: 6px; background: var(--tone); }
-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+dl { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: 12px; margin: 0; }
 .wide { grid-column: 1 / -1; }
 dt { color: var(--muted); font-size: 12px; }
 dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }

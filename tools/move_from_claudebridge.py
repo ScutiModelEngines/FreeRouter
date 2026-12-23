@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 PROVIDERS = {"freellmapi": "FreeLLMAPI", "omniroute": "OmniRoute", "freeclaudecode": "FreeClaudeCode",
-             "ninerouter": "9Router", "openllm": "OpenLLM", "opencode": "OpenCode"}
+             "openllm": "OpenLLM"}
 STATE_FILES = {"registry": "freemodels_registry.json", "pins": "freemodels_pins.json",
                "pinned": "freemodels_pinned.json"}
 CLIENT_NAME = "ClaudeBridge"

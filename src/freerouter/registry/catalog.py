@@ -7,10 +7,6 @@ from .catalog_rows import (_alias_targets, _explicit_upstream, _metadata_upstrea
 from .model import _CatalogRoute, _COMBO_ID, _valid_key_value
 
 
-# OpenCodeService lists its four tier names beside the models; they are aliases, not routes.
-OPENCODE_TIERS = frozenset({"light", "standard", "heavy", "extreme"})
-
-
 def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[str, _CatalogRoute]:
     rows = _normalise_routes_payload(payload)
     if rows is None:
@@ -25,8 +21,7 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
             model_id = row.get("model")
         if not _valid_key_value(model_id):
             continue
-        if _COMBO_ID.match(model_id) or model_id in combo_names or (
-                router == "opencode" and model_id in OPENCODE_TIERS):
+        if _COMBO_ID.match(model_id) or model_id in combo_names:
             rejected.add(model_id)
             continue
         if _reject_row_row(router, row, combo_names):
@@ -42,7 +37,6 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
             continue
         available = _row_available(row)
         tier = _service_tier(row)
-        # OpenCodeService serves free models only (its own rule), so its list carries no price.
         free_state = _source_free_state(router, model_id, row)
         pool = _pool_of(row)
         if is_alias:

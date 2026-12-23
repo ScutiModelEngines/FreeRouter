@@ -53,6 +53,8 @@ async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dic
 def _provider_tile(provider: Provider, healthy: bool | None, connected: bool, rows: list[dict]) -> dict:
     own = [row for row in rows if row["router"] == provider.id] if connected else []
     usable = sum(row["available"] for row in own)
+    if provider.health_url is None and connected:
+        healthy = bool(own)  # a hosted provider answers when its model list could be read
     return {"id": provider.id, "label": provider.label, "dashboard": provider.dashboard, "port": provider.port,
             "connected": connected, "healthy": healthy,
             "available": usable if own else None,

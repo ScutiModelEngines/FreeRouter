@@ -41,7 +41,7 @@ def test_a_session_keeps_each_message_once_and_gives_the_new_ones(tmp_path):
     exported = [json.loads(line) for line in store.export(labelled_only=True)]
     assert len(exported) == 1 and exported[0]["request"]["messages"][0]["content"] == "hello"
     assert store.list(label="wrong_model")["sessions"] and not store.list(label="good")["sessions"]
-    assert not store.list(provider="ninerouter")["sessions"]
+    assert not store.list(provider="openllm")["sessions"]
     assert store.delete(row["id"]) and not store.list()["sessions"]
 
 

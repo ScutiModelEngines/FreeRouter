@@ -17,9 +17,7 @@ export const connections: Connection[] = [
   connection('freellmapi', 'FreeLLMAPI', 'http://freellmapi:3001'),
   connection('omniroute', 'OmniRoute', 'http://omniroute:20128'),
   connection('freeclaudecode', 'FreeClaudeCode', 'http://fcc:80'),
-  connection('ninerouter', '9Router', 'http://ninerouter:20128', false),
   connection('openllm', 'OpenLLM', 'https://www.openllm.sh'),
-  connection('opencode', 'OpenCode', 'http://opencode:8080'),
 ]
 
 export const strategy = [
@@ -36,7 +34,7 @@ export const candidates: RouteCandidate[] = [
     first_token_ms: 410, last_used_at: now - 60, last_success_at: now - 60,
   },
   {
-    router: 'opencode', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: 'light', available: true,
+    router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: 'light', available: true,
     smart_eligible: false, qualified: true, pricing: 'assumed', assumed: true, cooled: true, cooldown_until: now + 900,
     recent_success_rate: 0.4, median_latency_ms: null, first_token_ms: null, last_used_at: now - 300, last_success_at: null,
   },
@@ -66,7 +64,7 @@ export const named: FreeModel[] = [
   {
     id: 'freemodels-demo-beta', label: 'Demo Beta', tier: null, available: false, pinned: false, group: 2,
     strategy: ['Fastest reliable route first.'], smart_routes: [],
-    routes: [{ router: 'opencode', model_id: 'demo/beta-mini', status: 'In cooldown' }],
+    routes: [{ router: 'openllm', model_id: 'demo/beta-mini', status: 'In cooldown' }],
   },
 ]
 
@@ -80,20 +78,18 @@ export const overview: Overview = {
     provider('freellmapi', 'FreeLLMAPI', 'frame', 29652, true, 12, 3, 0),
     provider('omniroute', 'OmniRoute', 'frame', 29651, false, null, null, null),
     provider('freeclaudecode', 'FreeClaudeCode', 'proxy', 29657, true, 4, 0, 0),
-    provider('ninerouter', '9Router', 'frame', 29658, true, null, null, null, false),
-    provider('openllm', 'OpenLLM', 'link', null, null, 2, 0, 0),
-    provider('opencode', 'OpenCode', 'frame', 29655, true, 5, 0, 1),
+    provider('openllm', 'OpenLLM', 'link', null, true, 5, 0, 1),
   ],
   tiers: tiers.map((tier) => ({ id: tier.id, label: tier.label, available: tier.available, routes: tier.routes!.length })),
   routes: { free: 23, qualified: 2, expired_assignments: 1 },
   recent: { success_rate: 0.87, first_token_ms: null },
   recent_routes: [
     { provider: 'freellmapi', model: 'demo/alpha-70b', last_used_at: now - 60, success_rate: 0.95, first_token_ms: 410 },
-    { provider: 'opencode', model: 'demo/beta-mini', last_used_at: now - 300, success_rate: 0.4, first_token_ms: null },
+    { provider: 'openllm', model: 'demo/beta-mini', last_used_at: now - 300, success_rate: 0.4, first_token_ms: null },
     ...Array.from({ length: 60 }, (_, n) => ({ provider: 'omniroute', model: `demo/used-${n + 1}`, last_used_at: now - 600 * (n + 1), success_rate: 1, first_token_ms: 900 + 70 * n })),
   ],
   cooldowns: [
-    { provider: 'opencode', model: 'demo/beta-mini', until: now + 900 },
-    ...Array.from({ length: 8 }, (_, n) => ({ provider: 'ninerouter', model: `demo/cooled-${n + 1}`, until: now + 1800 + 60 * n })),
+    { provider: 'openllm', model: 'demo/beta-mini', until: now + 900 },
+    ...Array.from({ length: 8 }, (_, n) => ({ provider: 'omniroute', model: `demo/cooled-${n + 1}`, until: now + 1800 + 60 * n })),
   ],
 }

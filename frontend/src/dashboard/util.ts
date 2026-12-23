@@ -15,7 +15,7 @@ export const isProviderId = (id: string) => Object.prototype.hasOwnProperty.call
 export const providerLabel = (id: string) => isProviderId(id) ? ROUTER_LABELS[id] : id
 
 /** In the order the server lists them, so the dashboard can draw its tiles before the first answer. */
-export const PROVIDER_IDS = ['freellmapi', 'omniroute', 'freeclaudecode', 'ninerouter', 'openllm', 'opencode']
+export const PROVIDER_IDS = ['freellmapi', 'omniroute', 'freeclaudecode', 'openllm']
 
 export const count = (value: number | null | undefined) => value == null ? 'No data' : String(value)
 export const percent = (value: number | null | undefined) => value == null ? 'No data' : Math.round(value * 100) + '%'
