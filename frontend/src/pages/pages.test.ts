@@ -13,6 +13,8 @@ import { axis, change, duration, points } from '../analysis/format'
 import { LISTS } from '../analysis/list-info'
 import AnalysisListPage from './AnalysisListPage.vue'
 import AnalysisPage from './AnalysisPage.vue'
+import type { BenchmarkSnapshot } from '../api/api'
+import RunResults from '../freemodels/RunResults.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
 import DashboardPage from './DashboardPage.vue'
@@ -262,6 +264,28 @@ test('a benchmark goes from the plan to its results, and a past run opens from t
   await vi.waitFor(() => expect(page.text()).toContain('Benchmark of'))
   expect(router.currentRoute.value.query.run).toBe('bench_demo0')
   page.unmount()
+})
+
+test('benchmark results show 50 rows per page, and a live run stays on its newest page', async () => {
+  const run = (id: string, state: string, count: number) => ({
+    id, state, attempted: count, planned_routes: 200,
+    results: Array.from({ length: count }, (_, index) => ({ router: 'omniroute', model_id: `${id}-${index + 1}`, attempts: 1, passed: true })),
+  }) as unknown as BenchmarkSnapshot
+  const panel = mount(RunResults, { props: { title: 'Results', snapshot: run('live', 'running', 50), waiting: false, error: '' } })
+  const rows = () => panel.findAll('tbody tr').map((row) => row.findAll('td')[2].text())
+  const press = (text: string) => panel.findAll('.pager button').find((item) => item.text() === text)!.trigger('click')
+  expect(rows()).toHaveLength(50)
+  expect(panel.find('.pager').exists()).toBe(false)
+  await panel.setProps({ snapshot: run('live', 'running', 52) })
+  expect(rows()).toEqual(['live-51', 'live-52'])
+  await press('Previous')
+  await panel.setProps({ snapshot: run('live', 'running', 120) })
+  expect(rows()[0]).toBe('live-1')
+  await panel.setProps({ snapshot: run('past', 'completed', 120) })
+  expect(rows()[0]).toBe('past-1')
+  await press('Next')
+  expect(rows()[0]).toBe('past-51')
+  panel.unmount()
 })
 
 test('a session opens beside the list, and a label on its turn shows in the list', async () => {

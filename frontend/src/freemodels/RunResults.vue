@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { BenchmarkResult, BenchmarkSnapshot } from '../api/api'
 import { millis } from '../dashboard/util'
 import { benchmarkProgress } from '../lib/freemodels-ui'
+import PageNav from '../ui/PageNav.vue'
+import { usePages } from '../ui/usePages'
 import { routerLabel } from './constants'
 
 const props = defineProps<{ title: string; snapshot: BenchmarkSnapshot | null; waiting: boolean; error: string }>()
@@ -11,6 +13,18 @@ const statusLine = ref<HTMLParagraphElement>()
 
 const progress = computed(() => benchmarkProgress(props.snapshot ?? {}))
 const results = computed(() => props.snapshot?.results ?? [])
+
+const PAGE_SIZE = 50
+const { page, offset } = usePages(() => results.value.length, PAGE_SIZE)
+const lastPage = computed(() => Math.max(0, Math.ceil(results.value.length / PAGE_SIZE) - 1))
+/** A live run opens on its newest page and stays there as pages are added, unless another page is in view. */
+watch([() => props.snapshot?.id, lastPage], ([run, last], [oldRun, oldLast]) => {
+  if (run !== oldRun) page.value = progress.value.active ? last : 0
+  else if (page.value === oldLast) page.value = last
+}, { immediate: true })
+
+const table = ref<HTMLElement>()
+watch(page, () => { if (table.value) table.value.scrollTop = 0 })
 const status = computed(() => {
   const snapshot = props.snapshot
   if (!snapshot) return props.waiting ? 'Run started. Waiting for the first result…' : ''
@@ -53,11 +67,11 @@ defineExpose({ focus: () => statusLine.value?.focus() })
     <progress v-if="progress.planned" class="bench-progress" aria-label="Benchmark routes tested"
       :max="progress.planned" :value="progress.tested" />
     <p class="small error" role="alert" :hidden="!error">{{ error }}</p>
-    <div v-if="results.length" class="table-wrap bench-table small" role="region" aria-label="Benchmark results" tabindex="0">
+    <div v-if="results.length" ref="table" class="table-wrap bench-table small" role="region" aria-label="Benchmark results" tabindex="0">
       <table>
         <thead><tr><th scope="col">Result</th><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Tool call</th><th scope="col">Tool result</th><th scope="col">Requests</th><th scope="col">First token</th><th scope="col">Total</th><th scope="col">Note</th></tr></thead>
         <tbody>
-          <tr v-for="(result, index) in results" :key="index">
+          <tr v-for="(result, index) in results.slice(offset, offset + PAGE_SIZE)" :key="offset + index">
             <td :class="outcome(result).tone"><span class="dot" :class="outcome(result).dot" /> {{ outcome(result).text }}</td>
             <td>{{ routerLabel(result.router ?? '') }}</td>
             <td>{{ result.model_id }}</td>
@@ -72,5 +86,6 @@ defineExpose({ focus: () => statusLine.value?.focus() })
       </table>
     </div>
     <p v-else-if="!status && !error" class="small muted"><slot name="empty" /></p>
+    <PageNav v-model:page="page" :total="results.length" :size="PAGE_SIZE" />
   </section>
 </template>
