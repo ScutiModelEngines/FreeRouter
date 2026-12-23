@@ -6,6 +6,9 @@
 .dash-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; }
 .dash-facts dt { color: var(--muted); }
 .dash-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dash .connections-card { gap: 12px; padding: 14px; }
+.dash-value { display: inline-block; width: 5ch; max-width: 100%; height: .75em; border-radius: var(--radius); background: var(--edge); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.dash-value.wide { width: 10ch; }
 .dash-notice { min-height: 22px; color: var(--error); }
 .dash-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .dash-head.end { justify-content: flex-end; }

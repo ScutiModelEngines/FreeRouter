@@ -65,8 +65,13 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
 <template>
   <section class="connections-section status-block" :data-drop="droppable ? (over ? 'over' : 'ready') : undefined"
     @dragenter="hover" @dragover="hover" @dragleave="leave" @drop="release">
-    <h3>{{ title }}</h3>
-    <p class="status-caption">{{ description }}</p>
+    <div class="tiers-head group-head">
+      <div>
+        <h3>{{ title }}</h3>
+        <p class="status-caption">{{ description }}</p>
+      </div>
+      <slot />
+    </div>
     <div class="freemodels-tiers freemodels-named-models" :aria-busy="loading ? 'true' : undefined">
       <template v-if="!loaded && loading">
         <div v-for="n in size" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
@@ -109,6 +114,7 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
 </template>
 
 <style scoped>
+.group-head { flex-wrap: nowrap; }
 .blank { display: grid; place-items: center; min-width: 0; padding: 0 8px; overflow: hidden; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 10px; }
 </style>

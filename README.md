@@ -26,7 +26,7 @@ You need Docker Compose 2.24 or newer, and the `OpenCodeService` folder beside t
 
 3. Read the setup code with `docker compose logs freerouter`, open `http://<host>:29659/setup` and set the admin password.
 4. On **Connections**, save the key of each provider. The addresses are already right.
-5. On **Benchmark**, choose the routes under Setup, preview and start the run under Plan, and watch it under Results. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one under "Add route evidence" on **Models**, which lasts at most seven days. A tier is ready once it has a tested route.
+5. On **Benchmark**, choose the routes under Setup, preview and start the run under Plan, and watch it under Results. Well-known models and models with a tier or score in their provider's list get a tier by themselves; give others one with the add button of "Other named models" on **Models**, which lasts at most seven days. A tier is ready once it has a tested route.
 6. On **Keys**, create a client key. It is shown once.
 
 If you already use FreeModels in ClaudeBridge, skip steps 4 to 6 and see [Move from ClaudeBridge](#move-from-claudebridge).

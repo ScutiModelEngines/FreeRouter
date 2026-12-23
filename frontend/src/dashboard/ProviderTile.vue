@@ -1,23 +1,24 @@
 <script setup lang="ts">
 import type { OverviewProvider } from '../api/api'
 import Icon from '../ui/Icon.vue'
-import { count, health } from './util'
+import { count, health, providerLabel } from './util'
 
-defineProps<{ provider: OverviewProvider }>()
+defineProps<{ id: string; provider?: OverviewProvider; loading: boolean }>()
 </script>
 
 <template>
-  <RouterLink class="tile" :to="`/dashboard/${provider.id}`">
+  <RouterLink class="tile" :to="`/dashboard/${id}`" :aria-busy="loading || undefined">
     <span class="row">
-      <Icon :name="`p-${provider.id}`" />
-      <strong class="grow">{{ provider.label }}</strong>
-      <span class="row"><span class="dot" :class="health(provider.healthy).dot" aria-hidden="true" />{{ health(provider.healthy).text }}</span>
+      <Icon :name="`p-${id}`" />
+      <strong class="grow">{{ providerLabel(id) }}</strong>
+      <span v-if="loading" class="dash-value wide" />
+      <span v-else class="row"><span class="dot" :class="health(provider?.healthy ?? null).dot" aria-hidden="true" />{{ health(provider?.healthy ?? null).text }}</span>
     </span>
     <dl class="dash-facts">
-      <dt>Connection</dt><dd>{{ provider.connected ? 'Connected' : 'Not connected' }}</dd>
-      <dt>Usable routes</dt><dd>{{ count(provider.available) }}</dd>
-      <dt>Disabled routes</dt><dd>{{ count(provider.disabled) }}</dd>
-      <dt>Cooled routes</dt><dd>{{ count(provider.cooled) }}</dd>
+      <dt>Connection</dt><dd><span v-if="loading" class="dash-value wide" /><template v-else>{{ provider ? provider.connected ? 'Connected' : 'Not connected' : 'No data' }}</template></dd>
+      <dt>Usable routes</dt><dd><span v-if="loading" class="dash-value" /><template v-else>{{ count(provider?.available) }}</template></dd>
+      <dt>Disabled routes</dt><dd><span v-if="loading" class="dash-value" /><template v-else>{{ count(provider?.disabled) }}</template></dd>
+      <dt>Cooled routes</dt><dd><span v-if="loading" class="dash-value" /><template v-else>{{ count(provider?.cooled) }}</template></dd>
     </dl>
   </RouterLink>
 </template>

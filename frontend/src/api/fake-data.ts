@@ -88,6 +88,10 @@ export const overview: Overview = {
   recent_routes: [
     { provider: 'freellmapi', model: 'demo/alpha-70b', last_used_at: now - 60, success_rate: 0.95, first_token_ms: 410 },
     { provider: 'opencode', model: 'demo/beta-mini', last_used_at: now - 300, success_rate: 0.4, first_token_ms: null },
+    ...Array.from({ length: 10 }, (_, n) => ({ provider: 'omniroute', model: `demo/used-${n + 1}`, last_used_at: now - 600 * (n + 1), success_rate: 1, first_token_ms: 900 + 70 * n })),
   ],
-  cooldowns: [{ provider: 'opencode', model: 'demo/beta-mini', until: now + 900 }],
+  cooldowns: [
+    { provider: 'opencode', model: 'demo/beta-mini', until: now + 900 },
+    ...Array.from({ length: 8 }, (_, n) => ({ provider: 'ninerouter', model: `demo/cooled-${n + 1}`, until: now + 1800 + 60 * n })),
+  ],
 }

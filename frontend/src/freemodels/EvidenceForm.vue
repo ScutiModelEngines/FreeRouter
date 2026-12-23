@@ -51,7 +51,7 @@ async function submit() {
 
 <template>
   <form class="freemodels-evidence-form" novalidate @submit.prevent="submit">
-    <div class="connections-fields">
+    <div class="connections-fields pair">
       <div class="connections-field">
         <label class="connections-label" :for="`${id}-router`">Provider</label>
         <select :id="`${id}-router`" v-model="form.router" name="router">
@@ -59,32 +59,40 @@ async function submit() {
         </select>
       </div>
       <div class="connections-field">
-        <label class="connections-label" :for="`${id}-model`">Model ID</label>
-        <input :id="`${id}-model`" v-model="form.model" type="text" name="model_id" placeholder="model id" autocomplete="off" spellcheck="false"
-          :aria-invalid="invalid === 'model' || undefined" :aria-describedby="invalid === 'model' ? `${id}-error` : undefined" @input="invalid = ''" />
-      </div>
-      <div class="connections-field">
-        <label class="connections-label" :for="`${id}-upstream`">Upstream ID</label>
-        <input :id="`${id}-upstream`" v-model="form.upstream" type="text" name="upstream_id" placeholder="upstream id" autocomplete="off" spellcheck="false"
-          :aria-invalid="invalid === 'upstream' || undefined" :aria-describedby="invalid === 'upstream' ? `${id}-error` : undefined" @input="invalid = ''" />
-      </div>
-      <div class="connections-field">
         <label class="connections-label" :for="`${id}-tier`">Tier</label>
         <select :id="`${id}-tier`" v-model="form.tier" name="tier">
           <option v-for="[value, text] in TIER_OPTIONS" :key="value" :value="value">{{ text }}</option>
         </select>
       </div>
-      <div class="connections-field">
+      <div class="connections-field wide">
+        <label class="connections-label" :for="`${id}-model`">Model ID</label>
+        <input :id="`${id}-model`" v-model="form.model" type="text" name="model_id" autofocus placeholder="model id" autocomplete="off" spellcheck="false"
+          :aria-invalid="invalid === 'model' || undefined" :aria-describedby="invalid === 'model' ? `${id}-error` : undefined" @input="invalid = ''" />
+      </div>
+      <div class="connections-field wide">
+        <label class="connections-label" :for="`${id}-upstream`">Upstream ID</label>
+        <input :id="`${id}-upstream`" v-model="form.upstream" type="text" name="upstream_id" placeholder="upstream id" autocomplete="off" spellcheck="false"
+          :aria-invalid="invalid === 'upstream' || undefined" :aria-describedby="invalid === 'upstream' ? `${id}-error` : undefined" @input="invalid = ''" />
+      </div>
+      <div class="connections-field wide">
         <label class="connections-label" :for="`${id}-until`">Free verified until</label>
         <input :id="`${id}-until`" v-model="form.until" type="datetime-local" name="free_verified_until" autocomplete="off"
           :aria-describedby="`${id}-hint`" :aria-invalid="invalid === 'until' || undefined" @input="invalid = ''" />
         <span :id="`${id}-hint`" class="connections-hint small muted">Local time. Must be in the future and within seven days.</span>
       </div>
     </div>
-    <p class="small muted" role="status" :hidden="!status">{{ status }}</p>
-    <p :id="`${id}-error`" class="small error result-note" role="alert" :hidden="!error">{{ error }}</p>
-    <div class="connections-actions row">
-      <button ref="button" class="connections-button secondary" type="submit"><span ref="label">Save evidence</span></button>
+    <div class="evidence-note">
+      <p class="small muted" role="status" :hidden="!status">{{ status }}</p>
+      <p :id="`${id}-error`" class="small error" role="alert" :hidden="!error">{{ error }}</p>
+    </div>
+    <div class="dialog-actions">
+      <button ref="button" class="primary" type="submit"><span ref="label">Save evidence</span></button>
     </div>
   </form>
 </template>
+
+<style scoped>
+/* Room for two lines, so a message never changes the size of the modal. */
+.evidence-note { min-height: 2lh; font-size: 12px; overflow-wrap: anywhere; }
+.dialog-actions { margin: 0; }
+</style>

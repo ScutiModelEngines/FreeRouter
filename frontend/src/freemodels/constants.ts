@@ -28,11 +28,6 @@ export function errorText(failure: unknown): string {
   return String(failure)
 }
 
-export function sourceText(source: FreeModels['sources'][number]): string {
-  return `${source.available} available` + (source.disabled ? `, ${source.disabled} disabled` : '')
-    + (source.available || source.disabled ? '' : ' — no routes returned, check the service')
-}
-
 export function usableCandidates(data: FreeModels | null): RouteCandidate[] {
   return (data?.candidates ?? []).filter((row) => row && row.router && row.model_id && row.upstream_id)
 }

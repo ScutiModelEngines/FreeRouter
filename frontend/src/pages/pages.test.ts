@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { h } from 'vue'
 import type { Component } from 'vue'
 import { ApiError, transportKey } from '../api/api'
-import type { Transport } from '../api/api'
+import type { Overview, Transport } from '../api/api'
 import { fakeTransport } from '../api/fake'
 import AppDialog from '../ui/AppDialog.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
@@ -14,6 +14,7 @@ import KeysPage from './KeysPage.vue'
 import LoginPage from './LoginPage.vue'
 import ModelsPage from './ModelsPage.vue'
 import ProviderPage from './ProviderPage.vue'
+import RoutesPage from './RoutesPage.vue'
 import SetupPage from './SetupPage.vue'
 
 const PAGES: Record<string, Component> = {
@@ -31,7 +32,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
 
-async function open(path: string, changes: Partial<Transport> = {}) {
+async function open(path: string, changes: Partial<Transport> = {}, settled = true) {
   const api: Transport = { ...fakeTransport(), ...changes }
   const router = createRouter({
     history: createMemoryHistory(),
@@ -43,7 +44,7 @@ async function open(path: string, changes: Partial<Transport> = {}) {
     attachTo: document.body,
     global: { plugins: [router], provide: { [transportKey as symbol]: api }, config: { errorHandler: (error) => { errors.push(error) } } },
   })
-  await vi.waitFor(async () => { await flushPromises(); expect(page.text()).not.toMatch(/Loading/) })
+  if (settled) await vi.waitFor(async () => { await flushPromises(); expect(page.text()).not.toMatch(/Loading/) })
   return { page, router, api, errors }
 }
 
@@ -67,14 +68,14 @@ test('every signed-in page renders the demo data without an error', async () => 
 test('dashboard tiles link to their provider, unknown numbers are words, a failed refresh keeps the data', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const overview = await fakeTransport().getOverview()
-  overview.recent.success_rate = null
+  overview.providers[0].available = null
   let calls = 0
   const { page } = await open('/dashboard', {
     getOverview: async () => { if (calls++) throw new ApiError('gone', 500); return overview },
   })
   expect(page.findAll('a.tile').map((tile) => tile.attributes('href')))
     .toEqual(overview.providers.map((provider) => `/dashboard/${provider.id}`))
-  expect(page.text()).toContain('Recent success rateNo data')
+  expect(page.find('a.tile').text()).toContain('Usable routesNo data')
   await vi.advanceTimersByTimeAsync(15_000)
   await flushPromises()
   expect(calls).toBe(2)
@@ -200,4 +201,49 @@ test('a benchmark goes from the plan to its results, and a past run opens from t
   await vi.waitFor(() => expect(page.text()).toContain('Benchmark of'))
   expect(router.currentRoute.value.query.run).toBe('bench_demo0')
   page.unmount()
+})
+
+test('the add button of the other named models opens the evidence form, which saves', async () => {
+  const putFreeModelsEvidence = vi.fn(fakeTransport().putFreeModelsEvidence)
+  const { page } = await open('/models', { putFreeModelsEvidence })
+  expect(page.text()).not.toContain('Routes found per provider')
+  const dialog = page.findAll('dialog').find((item) => item.text().includes('Add route evidence'))!
+  expect(dialog.element.open).toBe(false)
+  await page.find('button[aria-label="Add route evidence"]').trigger('click')
+  await flushPromises()
+  expect(dialog.element.open).toBe(true)
+  await dialog.find('form').trigger('submit')
+  expect(dialog.text()).toContain("Enter the route's model ID.")
+  const [route] = (await fakeTransport().getFreeModels()).candidates
+  await dialog.find('select[name=router]').setValue(route.router)
+  await dialog.find('input[name=model_id]').setValue(route.model_id)
+  await dialog.find('input[name=upstream_id]').setValue(route.upstream_id)
+  await dialog.find('input[name=free_verified_until]').setValue(new Date(Date.now() + 172_800_000).toISOString().slice(0, 16))
+  await dialog.find('form').trigger('submit')
+  await vi.waitFor(() => expect(dialog.text()).toContain(`Evidence saved for ${route.model_id}.`))
+  expect(putFreeModelsEvidence).toHaveBeenCalledOnce()
+})
+
+test('the dashboard shows every provider and its labels while loading, then five routes per list', async () => {
+  let answer!: (overview: Overview) => void
+  const overview = await fakeTransport().getOverview()
+  const { page } = await open('/dashboard', { getOverview: () => new Promise<Overview>((resolve) => { answer = resolve }) }, false)
+  expect(page.findAll('a.tile').map((tile) => tile.attributes('href'))).toEqual(overview.providers.map((provider) => `/dashboard/${provider.id}`))
+  expect(page.find('a.tile').text()).toContain('Usable routes')
+  expect(page.find('a.tile .dash-value').exists()).toBe(true)
+  answer(overview)
+  await vi.waitFor(() => expect(page.find('.dash-value').exists()).toBe(false))
+  expect(page.findAll('.dash-panels table').map((table) => table.findAll('tbody tr').length)).toEqual([5, 5])
+  expect(page.text()).toContain('Smart tiers')
+  expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/dashboard/recent-routes', '/dashboard/cooldowns'])
+})
+
+test('the route pages list everything', async () => {
+  const overview = await fakeTransport().getOverview()
+  for (const [kind, rows] of [['recent', overview.recent_routes], ['cooldowns', overview.cooldowns]] as const) {
+    const page = mount(RoutesPage, { props: { kind }, global: { provide: { [transportKey as symbol]: fakeTransport() } } })
+    await vi.waitFor(() => expect(page.text()).toContain(`${rows.length} listed.`))
+    expect(page.findAll('tbody tr')).toHaveLength(rows.length)
+    page.unmount()
+  }
 })

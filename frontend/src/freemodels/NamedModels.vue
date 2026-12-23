@@ -2,8 +2,11 @@
 import { computed, inject, ref, watch } from 'vue'
 import { transportKey } from '../api/api'
 import type { FreeModel } from '../api/api'
+import AppDialog from '../ui/AppDialog.vue'
+import Icon from '../ui/Icon.vue'
 import { pressOnly } from '../ui/usePress'
 import { errorText } from './constants'
+import EvidenceForm from './EvidenceForm.vue'
 import NamedGroup from './NamedGroup.vue'
 
 const props = defineProps<{ models: FreeModel[]; loaded: boolean; loading: boolean }>()
@@ -11,6 +14,8 @@ const emit = defineEmits<{ open: [choice: FreeModel]; changed: [] }>()
 
 const api = inject(transportKey)!
 const pinning = ref('')
+const adding = ref(false)
+const opened = ref(0) // a new key gives every opening an empty form
 const error = ref('')
 
 const MAX_PINNED = 20 // the server enforces it, see pinned.py
@@ -46,6 +51,11 @@ async function setPinned(choice: FreeModel, pinned: boolean) {
   }
 }
 
+function add() {
+  opened.value++
+  adding.value = true
+}
+
 function togglePin(choice: FreeModel, event: Event) {
   pressOnly(event.currentTarget as HTMLElement)
   void setPinned(choice, !choice.pinned)
@@ -62,6 +72,21 @@ function drop(pinned: boolean) {
   <p v-if="error" class="small error result-note" role="alert">{{ error }}</p>
   <div class="named-grid">
     <NamedGroup v-for="group in groups" :key="group.title" v-bind="group" :loaded="loaded" :loading="loading" :pinning="pinning" :full="full"
-      :droppable="accepts(group.pinned)" @open="emit('open', $event)" @pin="togglePin" @drag="dragged = $event" @drop-model="drop(group.pinned)" />
+      :droppable="accepts(group.pinned)" @open="emit('open', $event)" @pin="togglePin" @drag="dragged = $event" @drop-model="drop(group.pinned)">
+      <button v-if="!group.pinned" class="icon-button" type="button" aria-label="Add route evidence" title="Add route evidence"
+        aria-haspopup="dialog" @click="add"><Icon name="plus" /></button>
+    </NamedGroup>
   </div>
+  <AppDialog v-model:open="adding" labelledby="evidence-title">
+    <div class="evidence-head">
+      <h2 id="evidence-title">Add route evidence</h2>
+      <button type="button" class="icon-button" aria-label="Close" title="Close" @click="adding = false"><Icon name="close" /></button>
+    </div>
+    <EvidenceForm :key="opened" @saved="emit('changed')" />
+  </AppDialog>
 </template>
+
+<style scoped>
+.evidence-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
+.evidence-head h2 { margin: 0; }
+</style>

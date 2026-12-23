@@ -21,7 +21,7 @@ from ..sources import SourceStore
 
 HEALTH_TIMEOUT = 3.0
 HEALTH_TTL = 10.0
-RECENT_ROUTES = 10
+RECENT_ROUTES = 100
 
 
 async def _healthy(http: httpx.AsyncClient, provider: Provider) -> bool | None:

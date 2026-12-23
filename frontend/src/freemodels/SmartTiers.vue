@@ -1,21 +1,38 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { FreeModel } from '../api/api'
-import { activeTierRoutes } from '../lib/freemodels-ui'
+import { computed, ref } from 'vue'
+import type { FreeModel, FreeModels } from '../api/api'
+import { activeTierRoutes, routeTotals } from '../lib/freemodels-ui'
 import Icon from '../ui/Icon.vue'
+import MenuPopover from '../ui/MenuPopover.vue'
+import { press } from '../ui/usePress'
 import { routerLabel, tierLabel } from './constants'
 
-const props = defineProps<{ tiers: FreeModel[]; loaded: boolean; loading: boolean }>()
+const props = defineProps<{ data: FreeModels | null; error: string; loading: boolean; reload: () => Promise<void> }>()
 const emit = defineEmits<{ open: [choice: FreeModel] }>()
 
 const RANK = ['extreme', 'heavy', 'standard', 'light']
 const key = (choice: FreeModel) => choice.id.replace(/^freemodels-/, '')
-const cards = computed(() => [...props.tiers]
+const tiers = computed(() => props.data?.tiers ?? [])
+const cards = computed(() => [...tiers.value]
   .sort((a, b) => Number(!a.available) - Number(!b.available) || RANK.indexOf(key(a)) - RANK.indexOf(key(b)))
   .map((choice) => {
     const routes = activeTierRoutes(choice)
     return { choice, routes, first: routes[0], glyph: RANK.includes(key(choice)) ? 't-' + key(choice) : 'plug' }
   }))
+
+const warning = ref<HTMLButtonElement>()
+const totals = computed(() => routeTotals(tiers.value))
+const expired = computed(() => props.data?.expired_assignments ?? 0)
+const badge = computed(() => {
+  if (!props.data) return props.error ? 'Status unavailable' : 'Loading…'
+  if (!tiers.value.length) return 'No tier status'
+  const { active, all } = totals.value
+  return `${active} / ${all} route${all === 1 ? '' : 's'}`
+})
+
+function refresh(event: Event) {
+  void press(event.currentTarget as HTMLElement, () => props.reload(), { lazy: true, tip: 'Refreshed' })
+}
 </script>
 
 <template>
@@ -25,15 +42,28 @@ const cards = computed(() => [...props.tiers]
         <h3>Smart tiers</h3>
         <p class="status-caption">Choose a tier to inspect route priority and routing strategy.</p>
       </div>
-      <div class="row"><slot name="actions" /></div>
+      <div class="row">
+        <template v-if="expired > 0">
+          <button ref="warning" type="button" class="icon-button error" popovertarget="expired-note"
+            aria-label="Show expired tier assignments" title="Show expired tier assignments"><Icon name="info" /></button>
+          <MenuPopover id="expired-note" :anchor="warning" aria-label="Expired tier assignments">
+            <p class="expired-note small">
+              {{ expired }} tier assignment{{ expired === 1 ? '' : 's' }} expired.
+              Give those routes a tier again with the add button of “Other named models” on the Models page to use them.
+            </p>
+          </MenuPopover>
+        </template>
+        <span class="connections-badge tiers-badge small" :data-ready="data && totals.active ? '' : undefined" role="status" title="Active routes out of all qualified routes. The rest are cooling down.">{{ badge }}</span>
+        <button type="button" class="icon-button" aria-label="Refresh status" title="Refresh status" @click="refresh"><Icon name="retry" /></button>
+      </div>
     </div>
     <div class="freemodels-tiers smart-tier-list" :aria-busy="loading ? 'true' : undefined">
-      <template v-if="!loaded && loading">
+      <template v-if="!data && loading">
         <div v-for="n in 4" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
           <span class="freemodels-skeleton-icon" /><span class="freemodels-skeleton-name" />
         </div>
       </template>
-      <template v-else-if="loaded">
+      <template v-else-if="data">
         <button v-for="{ choice, routes, first, glyph } in cards" :key="choice.id" class="freemodels-tier freemodels-tier-button"
           type="button" :data-available="choice.available ? '' : undefined" aria-haspopup="dialog" @click="emit('open', choice)">
           <span class="tier-title">
@@ -53,3 +83,8 @@ const cards = computed(() => [...props.tiers]
     </div>
   </section>
 </template>
+
+<style scoped>
+.tiers-badge { width: auto; }
+.expired-note { max-width: 280px; margin: 0; padding: 6px 8px; line-height: 1.5; }
+</style>

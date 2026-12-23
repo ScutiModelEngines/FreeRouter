@@ -36,6 +36,8 @@ input:not([type=checkbox]):focus, textarea:focus { background: var(--hover); }
 
 .icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .icon-button { width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
+a.icon-button:hover { background: var(--hover); }
+a.icon-button:active { background: var(--pressed-bg); }
 .icon-button[aria-expanded=true], .icon-button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
 .icon-button:disabled { background: transparent; }
 .modal-close { color: var(--error); }
