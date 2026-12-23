@@ -1,6 +1,6 @@
 :root {
   color-scheme: light dark;
-  --bg: #080808;
+  --bg: #0f0f0f;
   --panel: #161616;
   --surface: #242424;
   --hover: #2e2e2e;
@@ -18,7 +18,7 @@
   --accent-soft: color-mix(in srgb, #a2bcff 14%, #161616);
   --pressed-bg: #3a3a3a;
   --disabled-bg: #242424;
-  --code-bg: #080808;
+  --code-bg: #0f0f0f;
   --primary: #ffffff;
   --primary-ink: #161616;
   --primary-hover: #eeeeee;
