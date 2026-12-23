@@ -174,6 +174,7 @@ test('a benchmark goes from the plan to its results, and a past run opens from t
   await button('Start benchmark').trigger('click')
   await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/benchmark/results'))
   await router.push('/benchmark/history')
+  await vi.waitFor(() => expect(page.find('a[title="Benchmark"]').attributes('href')).toBe('/benchmark/results'))
   await vi.waitFor(() => expect(page.find('.bench-link-row a').exists()).toBe(true))
   await page.find('.bench-link-row a').trigger('click')
   await vi.waitFor(() => expect(page.text()).toContain('Benchmark of'))
