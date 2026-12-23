@@ -108,17 +108,16 @@ class Relay:
             self._live.note(turn.scope, evidence.key)
             try:
                 payload = turn.first_payload if first else turn.build(evidence, images=images)
-                work = self._gateway.open_chat(evidence, payload)
+                work = self._begin(evidence, payload)
                 if not remaining:  # the last route gets all the time it needs
-                    response = await work
+                    response, turn.chunks = await work
                 else:
                     limit = self._gateway.attempt_limit(evidence.key)
                     try:
-                        response = await asyncio.wait_for(work, limit)
+                        response, turn.chunks = await asyncio.wait_for(work, limit)
                     except asyncio.TimeoutError:
                         raise RouterError(
                             502, f"The {evidence.key.router} route did not answer in {int(limit)} s.") from None
-                turn.chunks = await started_answer(evidence.key.router, response)
                 return await self._gateway.learn_window(evidence, turn.window, response)
             except RouterError as error:
                 rejected = getattr(error, "route_rejected", False)
@@ -145,6 +144,10 @@ class Relay:
                 log_failure(error)
                 first = False
         raise RouterError(503, "No FreeModels route answered.")
+
+    async def _begin(self, evidence: RouteEvidence, payload: dict) -> tuple[httpx.Response, AsyncIterator[dict]]:
+        response = await self._gateway.open_chat(evidence, payload)
+        return response, await started_answer(evidence.key.router, response)
 
     async def frames(self, turn: Turn, translator: ChatStream, opening: Opening) -> AsyncIterator[bytes]:
         message = {**translator.message, "content": []}

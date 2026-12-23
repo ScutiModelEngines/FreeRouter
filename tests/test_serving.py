@@ -146,6 +146,30 @@ async def test_an_error_inside_a_200_answer_moves_to_the_next_route(service, str
     assert events(answer)[-1]["type"] == "error" if stream and answer.status_code == 200 else answer.status_code >= 429
 
 
+@pytest.mark.parametrize("stream", [True, False])
+async def test_a_route_that_connects_but_stays_silent_is_replaced(service, monkeypatch, stream):
+    monkeypatch.setattr("freerouter.gateway.ATTEMPT_TIMEOUT", 0.2)
+    monkeypatch.setattr("freerouter.gateway.MIN_ATTEMPT_TIMEOUT", 0.2)
+    key = (await service.registry.eligible("light"))[0].key
+    closed = []
+
+    async def silent():
+        try:
+            yield b'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}\n\n'
+            while True:
+                await asyncio.sleep(0.02)
+                yield b": keep-alive\n\n"
+        finally:
+            closed.append(True)
+
+    service.answers = {"omni.invalid": lambda _: httpx.Response(200, content=silent()),
+                       "free.invalid": lambda _: sse({"content": "from free"})}
+    answer = await asyncio.wait_for(service.ask(stream=stream), 5)
+    assert "from free" in answer.text and closed == [True]
+    assert [host for host, _ in service.asked] == ["omni.invalid", "free.invalid"]
+    assert (await service.registry.observations(key))[-1]["kind"] == "timeout"
+
+
 async def test_all_routes_limited_gives_the_error_with_its_wait(service):
     limited = lambda _: httpx.Response(429, headers={"retry-after": "300"}, json={})  # noqa: E731
     service.answers = {"omni.invalid": limited, "free.invalid": limited}

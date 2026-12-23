@@ -13,7 +13,7 @@ from .limits import cooldown_until, error_code_strings, is_exhaustion, rate_erro
 from .streaming import chat_events
 
 
-def _says_nothing(chunk: dict) -> bool:
+def says_nothing(chunk: dict) -> bool:
     """A chunk that only opens the message, such as {"delta": {"role": "assistant", "content": ""}}."""
     choices = chunk.get("choices")
     if chunk.get("error") is not None or not isinstance(choices, list):
@@ -48,9 +48,9 @@ async def started_answer(router: str, response: httpx.Response) -> AsyncIterator
     try:
         async for chunk in rest:
             head.append(chunk)
-            if not _says_nothing(chunk):
+            if not says_nothing(chunk):
                 break
-        if not head or _says_nothing(head[-1]):
+        if not head or says_nothing(head[-1]):
             raise RouterError(502, f"The {router} connection sent an empty answer.")
         if head[-1].get("error") is not None:
             raise _failure(router, head[-1], response.headers)

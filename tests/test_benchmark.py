@@ -171,3 +171,18 @@ async def test_one_run_at_a_time_and_cancel_stops_the_call(bench):
     bench.api.cookies.clear()
     assert (await bench.api.get(BASE)).status_code == 401
     assert (await bench.api.get(f"{BASE}/{run_id}")).status_code == 401
+
+
+async def test_the_first_token_time_skips_the_empty_opening_chunk(bench):
+    async def slow(request):
+        async def body():
+            yield b'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}\n\n'
+            await asyncio.sleep(0.2)
+            yield passes(request).content
+
+        return httpx.Response(200, content=body())
+
+    bench.answers = dict.fromkeys(MODEL, slow)
+    await bench.qualify()
+    results = (await finished(bench, await start(bench)))["results"]
+    assert results and all(row["passed"] and row["first_ms"] >= 150 for row in results)

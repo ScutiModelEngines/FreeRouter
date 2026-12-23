@@ -11,6 +11,7 @@ from typing import Any
 import anyio
 
 from . import protocol
+from .answer_start import says_nothing
 from .errors import RouterError
 from .gateway import Gateway
 from .limits import cooldown_until, is_exhaustion, rate_error
@@ -259,7 +260,7 @@ async def _turn(gateway: Gateway, evidence: RouteEvidence, payload: dict[str, An
         try:
             async with aclosing(chat_events(response)) as events:
                 async for chunk in events:
-                    if "first_ms" not in captured:
+                    if "first_ms" not in captured and not says_nothing(chunk):
                         captured["first_ms"] = _elapsed_ms(started)
                     try:
                         translator.feed(chunk)
