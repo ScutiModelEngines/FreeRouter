@@ -20,7 +20,7 @@ const tabs = computed<StatTab[]>(() => {
   const { totals, previous } = props.data
   return [{ label: 'Tokens', kind: 'columns', series: series.value, format: number, empty: !tokens.value.reported, tiles: [
     { label: 'Total tokens', value: number(totals.tokens), change: change(totals.tokens, previous?.tokens) },
-    { label: 'Average per answer', value: number(totals.answer_tokens && Math.round(totals.answer_tokens)), change: change(totals.answer_tokens, previous?.answer_tokens) },
+    { label: 'Per answer', value: number(totals.answer_tokens && Math.round(totals.answer_tokens)), change: change(totals.answer_tokens, previous?.answer_tokens) },
   ] }]
 })
 const kinds = computed(() => series.value.map(({ name, color, values }) => ({ name, color, value: sum(values) })))

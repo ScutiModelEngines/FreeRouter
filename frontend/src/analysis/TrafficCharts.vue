@@ -30,11 +30,11 @@ const tabs = computed<StatTab[]>(() => {
     ] },
     { label: 'Failed', kind: 'columns', series: one('Failed', failed), format: number, empty: !totals.failed, tiles: [
       { label: 'Failed requests', value: number(totals.failed), change: change(totals.failed, previous?.failed) },
-      { label: 'Stopped by the client', value: number(sum(stopped)) },
+      { label: 'Stopped by client', value: number(sum(stopped)) },
     ] },
     { label: 'Tokens', kind: 'columns', series: one('Tokens', answered.map((_, index) => tokens.input[index] + tokens.cached[index] + tokens.output[index])), format: number, empty: !tokens.reported, tiles: [
       { label: 'Total tokens', value: number(totals.tokens), change: change(totals.tokens, previous?.tokens) },
-      { label: 'Average per answer', value: number(totals.answer_tokens && Math.round(totals.answer_tokens)), change: change(totals.answer_tokens, previous?.answer_tokens) },
+      { label: 'Per answer', value: number(totals.answer_tokens && Math.round(totals.answer_tokens)), change: change(totals.answer_tokens, previous?.answer_tokens) },
     ] },
     { label: 'First token', kind: 'columns', series: one('Typical first token', speed.first.typical), format: duration, empty: totals.first_ms === null, tiles: [
       { label: 'Typical first token', value: duration(totals.first_ms), change: change(totals.first_ms, previous?.first_ms) },
