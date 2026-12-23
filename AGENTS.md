@@ -51,7 +51,7 @@ Modules in `src/freerouter/`:
 - A tier drops a route from its first choices when it writes at under half the best measured tok/s (answers of 100+ tokens).
 - State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and key: changing one drops them.
-- Media: embeddings never switch model; a model without a known price answers only when the user chose it; a priced one is never listed. `/v1/models` stays chat only unless `?kind=` asks, because ClaudeBridge offers every row as a chat model.
+- Media: embeddings never switch model; an OmniRoute model answers unasked only with `:free` in its ID (its zero token price hides image, audio and per-request prices), any other only when the user chose it; a priced one is never listed. `/v1/models` stays chat only unless `?kind=` asks, because ClaudeBridge offers every row as a chat model.
 - Pins and live routes are per client key and session.
 - FreeClaudeCode's model list carries no price; its routes need verified or opted-in free pricing.
 - OpenLLM counts only `OPENLLM_FREE_MODELS` (`registry/catalog_rows.py`) as free without a price, and a limit cools the whole provider.

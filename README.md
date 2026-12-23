@@ -86,7 +86,7 @@ These calls have the same addresses as in LocalRouter and take the same client k
 - The **Media** page shows which model answers each kind. You can choose the model there and send a test.
 - If a route fails, the next free one answers, and the failed one rests. The `x-freerouter-provider` header names the provider that answered.
 - **Embeddings never change model by themselves**, because vectors of different models do not mix. Choose the model on the Media page first.
-- Only free models are used by themselves. A model whose provider names no price is used only if you choose it, and it may cost money. A model with a price is never listed.
+- Only free models are used by themselves: FreeLLMAPI's, and OmniRoute's with `:free` in the ID. OmniRoute often shows a price of zero for images and audio that do cost money, so its other models are used only if you choose them. A model that shows a price is never listed.
 - Which kinds really work depends on the keys you saved in FreeLLMAPI and OmniRoute. Use **Test** to find out.
 - An image comes back as `b64_json` unless you ask for `response_format: "url"`. A video can take up to 5 minutes.
 - These requests are counted in Analysis. Their content is not saved.

@@ -22,7 +22,7 @@ _TIMEOUT = 15.0
 class MediaRoute:
     router: str
     model_id: str
-    free: bool  # False: the provider names no price
+    free: bool  # False: its price is not known for sure
 
 
 def _parse(payload: object, kind: Kind) -> list[MediaRoute] | None:
@@ -37,11 +37,10 @@ def _parse(payload: object, kind: Kind) -> list[MediaRoute] | None:
                 or not _row_available(row) or kind.subtype and row.get("subtype") != kind.subtype
                 or row.get("api_format") == "decisions"):  # another wire format than /v1/systemone
             continue
-        state = _catalog_free_state(row)
-        if state == "no":
+        if _catalog_free_state(row) == "no":
             paid.add(model_id)
-        elif model_id not in routes or state != "yes":  # rows that disagree count as unknown
-            routes[model_id] = MediaRoute("omniroute", model_id, state == "yes")
+        # A zero token price proves nothing here: OpenRouter bills images, audio and reranks under other names.
+        routes[model_id] = MediaRoute("omniroute", model_id, model_id.endswith(":free"))
     return [route for model_id, route in routes.items() if model_id not in paid]
 
 

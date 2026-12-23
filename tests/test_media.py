@@ -15,10 +15,11 @@ from freerouter.sources import SourceStore
 
 LISTS = {
     "image": [{"id": "a/paid", "type": "image", "pricing": {"prompt": "0.1", "completion": "0"}},
-              {"id": "a/free", "type": "image", "free": True}, {"id": "a/unknown", "type": "image"}],
+              {"id": "a/image:free", "type": "image", "free": True}, {"id": "a/unknown", "type": "image"},
+              {"id": "a/zero", "type": "image", "free": True, "pricing": {"prompt": "0", "completion": "0"}}],
     "audio": [{"id": "a/voice", "type": "audio", "subtype": "speech", "free": True},
               {"id": "a/ears", "type": "audio", "subtype": "transcription", "free": True}],
-    "video": [{"id": "a/film", "type": "video", "free": True}],
+    "video": [{"id": "a/film:free", "type": "video", "free": True}],
     "embedding": [{"id": "a/vectors", "type": "embedding", "free": True}],
 }
 
@@ -70,7 +71,7 @@ def test_a_failed_route_moves_to_the_next_free_one_and_rests(site):
     assert answer.json()["data"][0]["b64_json"] == "x" and answer.headers["x-freerouter-provider"] == "omniroute"
     site.post("/v1/images/generations", json={"prompt": "a cat"})
     # The paid and the unknown-price model are never tried; the limited route is left alone.
-    assert models(site) == [("free", "auto"), ("omni", "a/free"), ("omni", "a/free")]
+    assert models(site) == [("free", "auto"), ("omni", "a/image:free"), ("omni", "a/image:free")]
     assert json.loads(site.providers.asked[0][1].content)["response_format"] == "b64_json"
 
 
@@ -171,13 +172,14 @@ def test_the_page_chooses_a_model_and_tests_it(site):
     states = {kind["id"]: kind["state"] for kind in site.get("/api/media").json()["kinds"]}
     assert states["image"] == "ready" and states["embedding"] == "choose" and states["ocr"] == "choose"
     listed = site.get("/api/media/image/models").json()["models"]
-    assert [(row["model_id"], row["free"]) for row in listed] == [("auto", True), ("a/free", True), ("a/unknown", False)]
+    assert [(row["model_id"], row["free"]) for row in listed] == [("auto", True), ("a/image:free", True), ("a/unknown", False),
+                                                              ("a/zero", False)]
 
     paid = {"model": {"router": "omniroute", "model_id": "a/paid"}}
     assert site.put("/api/media/image", json=paid, headers=ui).status_code == 400
-    free = {"model": {"router": "omniroute", "model_id": "a/free"}}
+    free = {"model": {"router": "omniroute", "model_id": "a/image:free"}}
     assert site.put("/api/media/image", json=free).status_code == 403
-    assert site.put("/api/media/image", json=free, headers=ui).json()["current"]["model_id"] == "a/free"
+    assert site.put("/api/media/image", json=free, headers=ui).json()["current"]["model_id"] == "a/image:free"
 
     site.providers.answers = {"omni": httpx.Response(503), "free": httpx.Response(503)}
     assert site.post("/api/media/image/test", json={"prompt": "x"}, headers=ui).status_code == 502
