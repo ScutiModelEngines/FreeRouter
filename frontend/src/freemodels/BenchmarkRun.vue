@@ -30,11 +30,13 @@ const startButton = ref<HTMLButtonElement>()
 const startLabel = ref<HTMLSpanElement>()
 const cancelButton = ref<HTMLButtonElement>()
 const cancelLabel = ref<HTMLSpanElement>()
+const continueButton = ref<HTMLButtonElement>()
+const continueLabel = ref<HTMLSpanElement>()
 let controller: AbortController | undefined
 
 const run = useBenchmarkRun(api, () => { void props.reload().catch(() => {}) })
 const { snapshot, error: runError, running, cancelBusy } = run
-defineExpose({ running })
+defineExpose({ running, resume: run.resume })
 const canStart = computed(() => Boolean(plan.previewId) && plan.eligible > 0 && !running.value)
 
 function invalidate(message = '') {
@@ -108,6 +110,18 @@ async function start() {
 async function cancel() {
   if (!running.value) return
   const result = await press(cancelButton.value!, run.cancel, { lazy: true, loading: 'Cancelling', done: 'Cancelled', label: cancelLabel.value })
+  if (!result) return
+  if (!result.ok) runError.value = errorText(result.error)
+  else {
+    await nextTick()
+    results.value?.focus()
+  }
+}
+
+async function resume() {
+  const id = snapshot.value?.id
+  if (!id) return
+  const result = await press(continueButton.value!, () => run.resume(id), { lazy: true, loading: 'Continuing', done: 'Continued', label: continueLabel.value })
   if (!result) return
   if (!result.ok) runError.value = errorText(result.error)
   else {
@@ -191,6 +205,8 @@ async function cancel() {
       </div>
     </section>
     <RunResults ref="results" title="Live results" :hidden="step !== 'results'" :snapshot="snapshot" :waiting="running" :error="runError">
+      <button v-if="!running && !cancelBusy && snapshot?.can_continue" ref="continueButton" class="primary" type="button"
+        title="Test the remaining routes" @click="resume"><span ref="continueLabel">Continue run</span></button>
       <button ref="cancelButton" class="secondary error" type="button" :hidden="!running && !cancelBusy"
         :aria-busy="cancelBusy" @click="cancel"><span ref="cancelLabel">Cancel run</span></button>
       <template #empty>No run yet. Start one from <RouterLink to="/benchmark/plan">Plan</RouterLink>.</template>

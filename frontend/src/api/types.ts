@@ -61,6 +61,8 @@ export interface BenchmarkPreview {
 /** One finished run, without its results. */
 export interface BenchmarkSummary {
   id: string; state: string; started_at: number; finished_at: number
+  /** Seconds between a cancel and its continue; runs saved before this have none. */
+  paused_s?: number
   planned_routes: number; attempted: number; tested: number; passed: number; failed: number
 }
 
@@ -129,4 +131,5 @@ export interface Transport {
   listFreeModelsBenchmarks(signal?: AbortSignal): Promise<BenchmarkSummary[]>
   getFreeModelsBenchmark(id: string, signal?: AbortSignal): Promise<BenchmarkSnapshot>
   cancelFreeModelsBenchmark(id: string): Promise<BenchmarkSnapshot>
+  continueFreeModelsBenchmark(id: string): Promise<BenchmarkSnapshot>
 }

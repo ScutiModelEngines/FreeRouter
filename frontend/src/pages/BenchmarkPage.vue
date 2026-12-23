@@ -53,6 +53,6 @@ function hoverStep(event: PointerEvent) {
     <p v-if="error" class="small error" role="alert">{{ error }}</p>
     <!-- Hidden, not removed: the choices, the plan and a live run stay while History is open. -->
     <BenchmarkRun ref="run" :hidden="history" :step="view" :data="data" :loading="loading" :reload="reload" />
-    <BenchmarkHistory v-if="history" />
+    <BenchmarkHistory v-if="history" :running="run?.running ?? false" :resume="(id) => run!.resume(id)" />
   </div>
 </template>

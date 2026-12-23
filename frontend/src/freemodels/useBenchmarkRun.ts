@@ -53,11 +53,19 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
   }
 
   async function start(previewId: string) {
-    const { id } = await api.startFreeModelsBenchmark(previewId)
+    follow((await api.startFreeModelsBenchmark(previewId)).id, null)
+  }
+
+  /** Test the routes a stopped run still misses. */
+  async function resume(id: string) {
+    follow(id, await api.continueFreeModelsBenchmark(id))
+  }
+
+  function follow(id: string, first: BenchmarkSnapshot | null) {
     sessionStorage.setItem(RUN_KEY, id)
     stop()
     runId.value = id
-    snapshot.value = null
+    snapshot.value = first
     error.value = ''
     sawRunning = true
     void poll()
@@ -83,5 +91,5 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
     disposed = true
     stop()
   })
-  return { runId, snapshot, error, running, cancelBusy, start, cancel }
+  return { runId, snapshot, error, running, cancelBusy, start, resume, cancel }
 }

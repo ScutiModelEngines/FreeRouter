@@ -21,6 +21,7 @@ export interface BenchmarkSnapshot {
   started_at?: number;
   finished_at?: number | null;
   id?: string;
+  can_continue?: boolean;
   attempted?: number;
   max_requests?: number;
   parallel?: number;

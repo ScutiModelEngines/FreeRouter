@@ -122,6 +122,34 @@ async def test_request_cap_is_never_passed(bench):
     assert state["attempted"] == len(bench.asked) == 2 and len(state["results"]) == 1
 
 
+@pytest.mark.parametrize("restart", [False, True])
+async def test_a_cancelled_run_continues_with_the_routes_it_still_misses(bench, restart):
+    async def hang(_):
+        await asyncio.sleep(30)
+    bench.answers = {"omni.invalid": passes, "free.invalid": hang}
+    run_id = await start(bench)
+    async with asyncio.timeout(5):
+        while not (live := (await bench.api.get(f"{BASE}/{run_id}")).json())["results"]:
+            await asyncio.sleep(0.01)
+    assert not live["can_continue"]
+    assert (await bench.api.post(f"{BASE}/{run_id}/continue")).status_code == 409
+    assert (await bench.api.delete(f"{BASE}/{run_id}")).json()["can_continue"]
+    if restart:
+        await asyncio.wait({bench.benchmarks._runs[run_id].task})
+        bench.benchmarks._runs.clear()
+        stored = (await bench.api.get(f"{BASE}/{run_id}")).json()
+        assert stored["can_continue"] and "plan" not in stored
+    bench.answers = {"omni.invalid": passes, "free.invalid": passes}
+    asked = len(bench.asked)
+    assert (await bench.api.post(f"{BASE}/{run_id}/continue")).json()["state"] == "running"
+    state = await finished(bench, run_id)
+    assert state["state"] == "completed" and not state["can_continue"]
+    assert [row["router"] for row in state["results"]] == ["omniroute", "freellmapi"]
+    assert all(row["passed"] for row in state["results"]) and len(bench.asked) - asked == 2
+    assert (await bench.api.post(f"{BASE}/{run_id}/continue")).status_code == 409
+    assert (await bench.api.post(f"{BASE}/nope/continue")).status_code == 404
+
+
 async def test_one_run_at_a_time_and_cancel_stops_the_call(bench):
     stopped = asyncio.Event()
 

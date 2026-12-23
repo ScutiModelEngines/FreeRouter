@@ -161,8 +161,14 @@ export function fakeTransport(): Transport {
       return copy(snapshot)
     },
     async cancelFreeModelsBenchmark(id) {
+      const { snapshot, left } = run(id)
+      if (snapshot.state === 'running') Object.assign(snapshot, { state: 'cancelled', can_continue: left.length > 0, finished_at: Math.floor(Date.now() / 1000) })
+      return copy(snapshot)
+    },
+    async continueFreeModelsBenchmark(id) {
       const { snapshot } = run(id)
-      if (snapshot.state === 'running') Object.assign(snapshot, { state: 'cancelled', finished_at: Math.floor(Date.now() / 1000) })
+      if (!snapshot.can_continue) throw new ApiError('This benchmark cannot be continued.', 409)
+      Object.assign(snapshot, { state: 'running', can_continue: false, finished_at: null })
       return copy(snapshot)
     },
   }

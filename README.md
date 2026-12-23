@@ -53,6 +53,7 @@ The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `f
 - A session stays on the route that last answered it while that route is among the best.
 - A limit, error or timeout before the answer starts moves the request to the next route.
 - Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
+- **A cancelled benchmark can continue**: press **Continue run** on Results, or open the run under History. It tests only the routes without a final result, also after a restart of the server.
 - **Automatic probes** (Benchmark page, History) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
 
 ## Session records

@@ -75,6 +75,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     startFreeModelsBenchmark: (previewId) => post('freemodels/benchmark', { preview_id: previewId }),
     getFreeModelsBenchmark: (id, signal) => get('freemodels/benchmark/' + part(id), signal),
     cancelFreeModelsBenchmark: (id) => remove('freemodels/benchmark/' + part(id)),
+    continueFreeModelsBenchmark: (id) => post('freemodels/benchmark/' + part(id) + '/continue'),
   }
 }
 

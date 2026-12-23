@@ -16,7 +16,7 @@ def summary(snapshot: dict) -> dict:
     passed = sum(row["passed"] for row in settled)
     fields = ("id", "state", "started_at", "finished_at", "attempted", "planned_routes")
     return {**{name: snapshot[name] for name in fields},
-            "tested": len(settled), "passed": passed, "failed": len(settled) - passed}
+            "paused_s": snapshot.get("paused_s", 0.0), "tested": len(settled), "passed": passed, "failed": len(settled) - passed}
 
 
 class BenchmarkLog:

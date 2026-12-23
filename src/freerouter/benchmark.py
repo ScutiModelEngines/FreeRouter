@@ -21,6 +21,7 @@ from .previews import Previews
 from .probe import BENCHMARK_PARALLEL, BenchmarkRun, probe_route, probe_status
 from .providers import PROVIDER_IDS
 from .registry import NO_EXPIRY, Registry, RouteEvidence, RouteKey
+from .registry.model import PRICING_TTL
 from .web_request import body_fields, require_ui
 
 MAX_BENCH_ROUTES = 200
@@ -62,6 +63,7 @@ class Benchmarks:
             snapshot = run.snapshot() if run else await asyncio.to_thread(self._history.get, run_id)
             if snapshot is None:
                 raise RouterError(404, "Unknown benchmark.")
+            snapshot.pop("plan", None)
             return JSONResponse(snapshot, headers=_NO_STORE)
 
         async def history(request: Request) -> Response:
@@ -75,10 +77,16 @@ class Benchmarks:
             run.request_cancel()
             return JSONResponse(run.snapshot(), headers=_NO_STORE)
 
+        async def resume(request: Request) -> Response:
+            await auth.require_admin(request)
+            require_ui(request)
+            return await self._continue(request.path_params["id"])
+
         return [
             Route("/api/freemodels/benchmark/preview", preview, methods=["POST"]),
             Route("/api/freemodels/benchmark", start, methods=["POST"]),
             Route("/api/freemodels/benchmark", history),
+            Route("/api/freemodels/benchmark/{id}/continue", resume, methods=["POST"]),
             Route("/api/freemodels/benchmark/{id}", get),
             Route("/api/freemodels/benchmark/{id}", delete, methods=["DELETE"]),
         ]
@@ -190,6 +198,40 @@ class Benchmarks:
         run.task = asyncio.create_task(self._execute(run))
         return JSONResponse({"id": run_id})
 
+    async def _continue(self, run_id: str) -> Response:
+        """Test the routes a stopped run still misses, in the same run, also after a restart."""
+        run = self._runs.get(run_id)
+        if run is None:
+            saved = await asyncio.to_thread(self._history.get, run_id)
+            if saved is None:
+                raise RouterError(404, "Unknown benchmark.")
+            run = BenchmarkRun.restore(saved) if "plan" in saved else None
+        elif run.task is not None and run.state != "running":
+            await asyncio.wait({run.task})  # a cancel may still be closing its last calls
+        if run is None or not run.can_continue():
+            raise RouterError(409, "This benchmark cannot be continued.")
+        remaining = {item.key for item in run.remaining()}
+        rows, approvals = await self._registry.benchmark_candidates(
+            include_assumed=any(item.assumed for item in run.routes), include_disabled=run.include_disabled)
+        cooled = {(row["router"], row["model_id"], row["upstream_id"]) for row in rows if row["cooled"]}
+        # Approvals last hours: take today's. A cooled route has none; probe_status checks it again after its cooldown.
+        until = time.time() + PRICING_TTL
+        fresh = {item.key: dataclasses.replace(item, free_verified_until=until) for item in run.routes
+                 if (item.key.router, item.key.model_id, item.key.upstream_id) in cooled}
+        fresh |= approvals
+        if not remaining & fresh.keys():
+            raise RouterError(409, "None of the remaining routes can be tested now. Check their providers.")
+        if self.running():
+            raise RouterError(409, "A FreeModels benchmark is already running.")
+        run.routes = [fresh.get(item.key, item) for item in run.routes]
+        if run.full_sweep:
+            run.max_requests = run.attempted + 4 * len(remaining)
+        run.reopen()
+        self._runs[run_id] = run
+        self._prune_runs()
+        run.task = asyncio.create_task(self._execute(run))
+        return JSONResponse(run.snapshot(), headers=_NO_STORE)
+
     def _prune_runs(self) -> None:
         if len(self._runs) <= MAX_RUNS:
             return
@@ -203,7 +245,7 @@ class Benchmarks:
     async def _execute(self, run: BenchmarkRun) -> None:
         active: dict[asyncio.Task, tuple[RouteEvidence, int, tuple[str, str]]] = {}
         try:
-            pending = deque((evidence, 0) for evidence in run.routes)
+            pending = deque((evidence, 0) for evidence in run.remaining())
             cooling: list[tuple[RouteEvidence, int, float]] = []
             busy: set[tuple[str, str]] = set()
             while not run.cancelled:
@@ -289,6 +331,6 @@ class Benchmarks:
             run.resume_at = None
             run.finished_at = time.time()
             try:
-                await asyncio.to_thread(self._history.save, run.snapshot())
+                await asyncio.to_thread(self._history.save, run.saved())
             except Exception as error:
                 log.error("Benchmark history was not saved: %s", type(error).__name__)

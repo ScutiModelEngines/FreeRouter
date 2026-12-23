@@ -166,6 +166,26 @@ test('a dialog without the dismissible prop closes on Escape', async () => {
   expect(dialog.emitted('update:open')).toEqual([[false]])
 })
 
+test('a cancelled benchmark continues, from Results or from the history', async () => {
+  const api = fakeTransport()
+  const { preview_id } = await api.previewFreeModelsBenchmark([], null, 5)
+  const { id } = await api.startFreeModelsBenchmark(preview_id)
+  await api.getFreeModelsBenchmark(id)
+  await api.cancelFreeModelsBenchmark(id)
+  const { page, router } = await open(`/benchmark/history?run=${id}`, api)
+  const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text) && !item.attributes('hidden'))
+  await vi.waitFor(() => expect(button('Continue run')).toBeDefined())
+  await button('Continue run')!.trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/benchmark/results'))
+  await vi.waitFor(() => expect(page.text()).toContain('Testing routes'))
+  await button('Cancel run')!.trigger('click')
+  await vi.waitFor(() => expect(button('Continue run')).toBeDefined())
+  await button('Continue run')!.trigger('click')
+  await vi.waitFor(() => expect(page.text()).toContain('Completed · 3 of 3 routes tested'))
+  sessionStorage.clear()
+  page.unmount()
+})
+
 test('a benchmark goes from the plan to its results, and a past run opens from the history', async () => {
   const { page, router } = await open('/benchmark/plan')
   const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text))!
