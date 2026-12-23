@@ -1,4 +1,5 @@
 """The /api routes: sign-in, client keys, connections, overview and the FreeModels admin API."""
+import json
 import time
 
 import httpx
@@ -252,3 +253,8 @@ async def test_pins_and_the_freellmapi_switch(site):
     assert (await site.client.post("/api/freemodels/enable", json=enable)).json() == {"result": "enabled"}
     state = await site.client.get("/api/freemodels")
     assert state.json()["admin_login"] is True and "mock-pass" not in state.text
+
+
+def test_the_models_page_data_is_the_same_json_when_encoded_row_by_row():
+    data = {"candidates": [{"id": "é/\"x", "at": 1.5, "tier": None}, {}], "models": [], "admin_login": False}
+    assert json.loads(freemodels._encoded(data)) == data

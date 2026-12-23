@@ -5,11 +5,11 @@ import asyncio
 import math
 import time
 
-from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label, choice_of_public, matches,
-                      order_by_strategy, order_models, public_id, row_choice, strategy_of)
+from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, catalog_name_choice, choice_label,
+                      choice_of_public, matches, order_by_strategy, order_models, public_id, row_choice, strategy_of)
 from .pinned import PinnedModels
 from .registry import TIERS, Registry, RouteKey, public_model_id
-from .sources import SourceStore
+from .sources import Source, SourceStore
 
 SMART_ROUTING_STRATEGY = [
     "Only qualified routes assigned to this tier are used; no paid fallback or different model.",
@@ -67,7 +67,8 @@ def models_from_rows(rows: list[dict], pinned: list[str] | None = None) -> list[
 
 async def choices(registry: Registry, pinned: PinnedModels) -> dict:
     rows = await registry.list_candidates(cached=True)
-    return {"models": models_from_rows(rows, await pinned.get()), "tiers": tiers_from_rows(rows)}
+    models = await asyncio.to_thread(models_from_rows, rows, await pinned.get())
+    return {"models": models, "tiers": tiers_from_rows(rows)}
 
 
 def _route_id(route: dict) -> tuple:
@@ -106,7 +107,12 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
                 include_unavailable: bool) -> dict:
     """The whole models page, apart from the saved dashboard login."""
     rows = await registry.list_candidates(include_unavailable=include_unavailable)
-    models = models_from_rows(rows, await pinned.get())
+    return await asyncio.to_thread(_state, rows, await pinned.get(), await _scores(registry, rows),
+                                   await asyncio.to_thread(sources.load))
+
+
+def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sources: list[Source]) -> dict:
+    models = models_from_rows(rows, pinned)
     named = {choice_of_public(model["id"]): {**model, "routes": [], "smart_routes": []}
              for model in models if choice_of_public(model["id"]) not in TIERS}
     tier_routes: dict[str, list[dict]] = {tier: [] for tier in TIERS}
@@ -115,7 +121,9 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
             smart_route = {name: row[name] for name in _SMART_FIELDS}
             if row["tier"] in tier_routes:
                 tier_routes[row["tier"]].append(smart_route)
-            for choice in named:
+            # The only names it can match; asking every named model is thousands of times slower.
+            for choice in {catalog_name_choice(row["model_id"]),
+                           catalog_name_choice(row.get("catalog_name") or "")} & named.keys():
                 if matches(choice, row["router"], row["model_id"], row["tier"],
                            allow_flat=row.get("imported", False), catalog_name=row.get("catalog_name")):
                     named[choice]["smart_routes"].append({**smart_route})
@@ -137,14 +145,13 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
             status = "Not qualified for Smart"
         named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status})
     tiers = tiers_from_rows(rows)
-    scores = await _scores(registry, rows)
     for tier in tiers:
         choice = choice_of_public(tier["id"])
         tier["routes"] = _sorted_routes(tier_routes[choice], choice, scores)
     for choice, model in named.items():
         model["smart_routes"] = _sorted_routes(model["smart_routes"], choice, scores)
         model["strategy"] = [STRATEGY_TEXT[strategy_of(choice)]]
-    counts = {source.name: [0, 0] for source in await asyncio.to_thread(sources.load)}
+    counts = {source.name: [0, 0] for source in sources}
     for row in rows:
         count = counts.setdefault(row["router"], [0, 0])
         count[0 if row["available"] else 1] += 1

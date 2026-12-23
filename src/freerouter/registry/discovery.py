@@ -136,10 +136,11 @@ class DiscoveryMixin:
                     return None
                 if combo_names is None or payload is None:
                     return None
-                parsed = _parse_catalog(router.name, payload, combo_names)
+                parsed = await asyncio.to_thread(_parse_catalog, router.name, payload, combo_names)
                 if include_unavailable and _normalise_routes_payload(payload) is not None:
                     broader = await self._unavailable_catalog(client, router)
-                    for model_id, route in _parse_catalog(router.name, broader, combo_names).items():
+                    for model_id, route in (await asyncio.to_thread(
+                            _parse_catalog, router.name, broader, combo_names)).items():
                         if route.direct:
                             # Supplemental IDs are for display only; never promote them to callable routes.
                             parsed.setdefault(model_id, replace(route, available=False))
@@ -174,7 +175,7 @@ class DiscoveryMixin:
         if response.status_code != 200:
             return None
         try:
-            return response.json()
+            return await asyncio.to_thread(response.json)
         except (ValueError, TypeError):
             return None
 

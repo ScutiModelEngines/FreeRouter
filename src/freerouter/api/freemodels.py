@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import re
 import sqlite3
@@ -30,6 +31,17 @@ def _valid_token(value: object) -> bool:
     return isinstance(value, str) and bool(value) and not _CONTROL.search(value) and len(value) <= 1024
 
 
+def _encoded(state: dict) -> bytes:
+    """Row by row, because one json.dumps of thousands of rows stops every other thread."""
+    def dumps(value: object) -> str:
+        return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+    lists = {name: value for name, value in state.items() if isinstance(value, list)}
+    parts = [f"{dumps(name)}:[{','.join(map(dumps, value))}]" for name, value in lists.items()]
+    parts += [f"{dumps(name)}:{dumps(value)}" for name, value in state.items() if name not in lists]
+    return f"{{{','.join(parts)}}}".encode()
+
+
 def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: SourceStore) -> list[Route]:
     async def get_choices(request: Request) -> Response:
         await auth.require_admin(request)
@@ -40,7 +52,7 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         data = await views.state(registry, pinned, sources,
                                  request.query_params.get("unavailable") == "1")
         data["admin_login"] = await asyncio.to_thread(sources.login) is not None
-        return JSONResponse(data, headers=_NO_STORE)
+        return Response(await asyncio.to_thread(_encoded, data), media_type="application/json", headers=_NO_STORE)
 
     async def get_admin(request: Request) -> Response:
         await auth.require_admin(request)

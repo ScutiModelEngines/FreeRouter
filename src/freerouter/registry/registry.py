@@ -69,7 +69,12 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
             task.add_done_callback(self._tasks.discard)
         else:
             await self._refresh_pricing(discovery)
-        state = await self._snapshot()
+        # Thousands of routes: in a thread, so other requests are answered meanwhile.
+        return await asyncio.to_thread(self._candidates, discovery, await self._snapshot(),
+                                       include_assumed, include_disabled)
+
+    def _candidates(self, discovery: _Discovery, state: dict, include_assumed: bool,
+                    include_disabled: bool) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
         now = time.time()
         view = self._with_fingerprints(state, discovery)
         rows: list[dict] = []
@@ -129,7 +134,10 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         # The catalog is cached for a few seconds: a request (and each failover) must not refetch every router.
         discovery = await self.discover(cached=True)
         await self._refresh_pricing(discovery)
-        state = await self._snapshot()
+        return await asyncio.to_thread(self._ranked, discovery, await self._snapshot(), tier, for_probe, prefer)
+
+    def _ranked(self, discovery: _Discovery, state: dict, tier: str, for_probe: bool,
+                prefer: RouteKey | None) -> list[RouteEvidence]:
         now = time.time()
         view = self._with_fingerprints(state, discovery)
         found: list[tuple[tuple, RouteEvidence]] = []

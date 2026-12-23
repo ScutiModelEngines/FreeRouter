@@ -1,5 +1,6 @@
 """Public Smart selections; provider decorations do not change model identity."""
 import re
+from functools import lru_cache
 
 TIERS = {"light": "Light", "standard": "Standard", "heavy": "Heavy", "extreme": "Extreme"}
 # Maintain current releases independently of router availability. Only exact spellings are aliases.
@@ -121,6 +122,7 @@ def choice_of_public(model: object) -> str | None:
     return choice if choice in TIERS or _SLUG.match(choice) else None
 
 
+@lru_cache(maxsize=65536)
 def catalog_name_choice(model_id: str) -> str | None:
     """Map a catalog spelling to a named-model slug without asserting route identity.
 

@@ -30,14 +30,17 @@ async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dic
     """The catalog rows, and each row's observations inside the window the registry ranks by."""
     rows = await registry.list_candidates(cached=True)
     # The rows cannot tell "never tried" from "always failed", so the history itself is read.
-    local = (await registry._snapshot())["local"]
+    return rows, await asyncio.to_thread(_histories, registry, rows, (await registry._snapshot())["local"])
+
+
+def _histories(registry: Registry, rows: list[dict], local: dict) -> dict[tuple, list[dict]]:
     now = time.time()
     history = {}
     for row in rows:
         if row["upstream_id"] is not None:
             key = RouteKey(row["router"], row["model_id"], row["upstream_id"])
             history[key.router, key.model_id] = registry._recent(local.get(_key_id(key), []), now)
-    return rows, history
+    return history
 
 
 def _overview(rows: list[dict], history: dict[tuple, list[dict]]) -> dict:
@@ -100,10 +103,11 @@ def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.Asy
         except SecretKeyError as error:
             raise RouterError(503, str(error)) from None
         connected = {source.name for source in usable}
-        tiles = [tile(provider, state, provider.id in connected, rows)
-                 for provider, state in zip(PROVIDERS.values(), healthy)]
+        tiles, numbers = await asyncio.to_thread(lambda: (
+            [tile(provider, state, provider.id in connected, rows)
+             for provider, state in zip(PROVIDERS.values(), healthy)], _overview(rows, history)))
         down = await asyncio.to_thread(_down_since, checks, tiles)
         tiles = [{**item, "down_since": down.get(item["id"])} for item in tiles]
-        return JSONResponse({"providers": tiles, **_overview(rows, history)}, headers={"cache-control": "no-store"})
+        return JSONResponse({"providers": tiles, **numbers}, headers={"cache-control": "no-store"})
 
     return [Route("/api/overview", overview, methods=["GET"])]

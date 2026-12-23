@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from functools import lru_cache
 
 from .model import TIERS, _COMBO_ID, _number, _truthy
 
@@ -91,12 +92,17 @@ def _service_tier(row: dict) -> str | None:
     return None
 
 
+@lru_cache(maxsize=1024)
+def _names_a_price(field: str) -> bool:
+    return bool(re.search("pric|cost", field, re.I))
+
+
 def _price_amounts(node: object, priced: bool = False):
     if isinstance(node, dict):
         for key, value in node.items():
             if key == "conditions":
                 continue
-            priced_here = priced or bool(re.search("pric|cost", str(key), re.I))
+            priced_here = priced or _names_a_price(str(key))
             yield from _price_amounts(value, priced_here)
     elif isinstance(node, list):
         for value in node:

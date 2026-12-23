@@ -6,6 +6,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from ..providers import PROVIDER_IDS
 from ..sources import Source
@@ -92,6 +93,7 @@ class _Discovery:
         return self.routes.get((router, model_id))
 
 
+@lru_cache(maxsize=65536)
 def _key_id(key: RouteKey) -> str:
     return json.dumps([key.router, key.model_id, key.upstream_id], ensure_ascii=False)
 
