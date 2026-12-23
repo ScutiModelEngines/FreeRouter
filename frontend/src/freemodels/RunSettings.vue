@@ -6,13 +6,13 @@ const emit = defineEmits<{ changed: [message: string] }>()
 const id = useId()
 const pricing = reactive({ assume: false, smart: false })
 const disabled = ref(false)
-const invalid = ref('')
+const invalid = ref(false)
 const cap = ref<HTMLInputElement>()
-const timeout = ref<HTMLInputElement>()
+const timeout = ref(60)
 const parallel = ref(4)
 
 function onLimit() {
-  invalid.value = ''
+  invalid.value = false
   emit('changed', 'Settings changed. Preview again before starting.')
 }
 
@@ -21,29 +21,18 @@ function onPricing() {
   emit('changed', 'Pricing options changed. Preview again.')
 }
 
-/** The checked limits, or the message of the first bad field, which is focused. */
+/** The checked settings, or the message of a bad request cap, which is focused. */
 function read(): { error: string } | { cap: number | null; timeout: number; parallel: number; assume: boolean; smart: boolean; disabled: boolean } {
-  const fields = [
-    { key: 'cap', input: cap.value!, min: 2, max: 200, label: 'Request cap', optional: true },
-    { key: 'timeout', input: timeout.value!, min: 1, max: 600, label: 'Timeout', optional: false },
-  ]
-  const values: (number | null)[] = []
-  for (const { key, input, min, max, label, optional } of fields) {
-    const text = input.value.trim()
-    if (optional && !text && !input.validity.badInput) {
-      values.push(null)
-      continue
-    }
-    const value = Number(text)
-    if (!/^\d+$/.test(text) || value < min || value > max) {
-      invalid.value = key
-      input.focus()
-      return { error: `${label} must be a whole number from ${min} to ${max}.` }
-    }
-    values.push(value)
+  const input = cap.value!
+  const text = input.value.trim()
+  const blank = !text && !input.validity.badInput
+  if (!blank && (!/^\d+$/.test(text) || Number(text) < 2 || Number(text) > 200)) {
+    invalid.value = true
+    input.focus()
+    return { error: 'Request cap must be a whole number from 2 to 200.' }
   }
-  invalid.value = ''
-  return { cap: values[0], timeout: values[1]!, parallel: parallel.value, assume: pricing.assume, smart: pricing.smart, disabled: disabled.value }
+  invalid.value = false
+  return { cap: blank ? null : Number(text), timeout: timeout.value, parallel: parallel.value, assume: pricing.assume, smart: pricing.smart, disabled: disabled.value }
 }
 
 defineExpose({ read })
@@ -54,14 +43,17 @@ defineExpose({ read })
     <div class="connections-field">
       <label class="connections-label" :for="`${id}-cap`">Request cap (optional)</label>
       <input :id="`${id}-cap`" ref="cap" type="number" name="max_requests" min="2" max="200" step="1" inputmode="numeric"
-        placeholder="All eligible routes" autocomplete="off" :aria-describedby="`${id}-cap-hint`" :aria-invalid="invalid === 'cap' || undefined" @input="onLimit" />
+        placeholder="All eligible routes" autocomplete="off" :aria-describedby="`${id}-cap-hint`" :aria-invalid="invalid || undefined" @input="onLimit" />
       <span :id="`${id}-cap-hint`" class="connections-hint small muted">2 to 200, or blank for every eligible route.</span>
     </div>
     <div class="connections-field">
       <label class="connections-label" :for="`${id}-timeout`">Timeout (seconds)</label>
-      <input :id="`${id}-timeout`" ref="timeout" type="number" name="timeout_seconds" min="1" max="600" step="1" inputmode="numeric"
-        value="60" autocomplete="off" :aria-describedby="`${id}-timeout-hint`" :aria-invalid="invalid === 'timeout' || undefined" @input="onLimit" />
-      <span :id="`${id}-timeout-hint`" class="connections-hint small muted">Per request. 1 to 600.</span>
+      <div class="slider">
+        <input :id="`${id}-timeout`" v-model.number="timeout" type="range" name="timeout_seconds" min="5" max="600" step="5" autocomplete="off"
+          :aria-describedby="`${id}-timeout-hint`" @input="onLimit" />
+        <output class="number" :for="`${id}-timeout`">{{ timeout }}</output>
+      </div>
+      <span :id="`${id}-timeout-hint`" class="connections-hint small muted">Per request. 5 to 600, in steps of 5.</span>
     </div>
     <div class="connections-field">
       <label class="connections-label" :for="`${id}-parallel`">Parallel routes</label>
@@ -90,6 +82,6 @@ defineExpose({ read })
 <style scoped>
 .slider { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .slider input[type=range], .slider input[type=range]:focus { flex: 1; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); cursor: pointer; }
-.slider output { min-width: 2ch; font-weight: 600; text-align: end; }
+.slider output { min-width: 3ch; font-weight: 600; text-align: end; }
 @media (max-width: 767px) { .slider input[type=range], .slider input[type=range]:focus { height: 44px; } }
 </style>
