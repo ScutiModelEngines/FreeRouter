@@ -624,7 +624,7 @@ test('playground: chat streams, keeps its turns, gives a failed question back an
   await router.push('/playground/rerank') // the answer goes on
   await flushPromises()
   await router.push('/playground/chat')
-  await vi.waitFor(() => expect(page.find('.thread').text()).toMatch(/demo\/slow-1 did not answer \(17.0 s\).*message 1: one two.*OmniRoute · demo\/chat-1:free/), 3000)
+  await vi.waitFor(() => expect(page.find('.thread').text()).toMatch(/demo\/slow-1 did not answer \(17.0 s\).*message 1: one two.*OmniRoute · demo\/chat-1:free/s), 3000)
 
   await send('fail')
   await vi.waitFor(() => expect(page.find('.chat [role=alert]').text()).toMatch(/no route answered.*slow-1 did not answer.*chat-1:free is at its limit/), 3000)

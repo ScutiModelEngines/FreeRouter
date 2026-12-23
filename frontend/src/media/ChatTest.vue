@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, useId } from 'vue'
 import type { ChatMessage, ChatProgress, FreeModel } from '../api/api'
 import { errorText, providerLabel, useApi } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
+import MarkdownText from './MarkdownText.vue'
 
 const props = defineProps<{ models?: FreeModel[]; failed: string }>()
 const emit = defineEmits<{ retry: [] }>()
@@ -113,13 +114,13 @@ function enter(event: KeyboardEvent) {
     </header>
     <div ref="list" class="thread" tabindex="0" role="log" aria-label="Chat" :aria-busy="!!running">
       <p v-if="!thread.length" class="empty small muted">Send a message to see which route answers and how fast.</p>
-      <!-- Model text is untrusted: interpolation only, never v-html. -->
       <div v-for="(item, index) in thread" :key="index" class="message" :class="{ mine: item.role === 'user' }">
         <h4 class="sr-only">{{ item.role === 'user' ? 'You' : 'Answer' }}</h4>
         <ul v-if="item.progress?.failed.length" class="failed small" aria-label="Routes that failed">
           <li v-for="(one, at) in item.progress.failed" :key="at">{{ reason(one) }}</li>
         </ul>
-        <p v-if="item.content" class="text">{{ item.content }}</p>
+        <MarkdownText v-if="item.content && item.role === 'assistant'" :text="item.content" />
+        <p v-else-if="item.content" class="text">{{ item.content }}</p>
         <p v-else class="waiting small muted" role="status"><span class="spinner" /> <span>{{ item.progress?.route ? `Asking ${providerLabel(item.progress.route.router)} · ${item.progress.route.model_id}…` : 'Waiting for a route…' }}</span></p>
         <p v-if="item.note" class="small muted">{{ item.note }}</p>
       </div>
