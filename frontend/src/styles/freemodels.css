@@ -165,15 +165,16 @@
 /* The arrows sit in a layer as wide as the button, so -100% is just outside its left edge. */
 .bench-panel .bench-continue { position: relative; overflow: hidden; padding-inline-end: 50px; }
 .bench-arrows { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 12px; pointer-events: none; }
-.bench-arrows .icon { width: 14px; height: 14px; stroke-width: 2.2; }
-.bench-arrows .icon + .icon { margin-inline-start: -5px; }
+.bench-arrows .icon { width: 18px; height: 18px; stroke-width: 3; }
+.bench-arrows .icon + .icon { margin-inline-start: -9px; }
+.bench-continue-label { transition: opacity .12s; }
+.bench-continue.sliding .bench-continue-label { opacity: 0; }
 .bench-continue.sliding .bench-arrows { animation: bench-arrows 700ms; }
 @keyframes bench-arrows {
   0% { transform: none; animation-timing-function: ease-in; }
-  35% { transform: translateX(50px); opacity: 1; }
-  35.1% { transform: translateX(-100%); opacity: .35; animation-timing-function: ease-out; }
-  85% { opacity: .35; }
-  100% { transform: none; opacity: 1; }
+  35% { transform: translateX(50px); }
+  35.1% { transform: translateX(-100%); animation-timing-function: ease-out; }
+  100% { transform: none; }
 }
 .bench-head > :first-child { flex: 1 1 320px; display: grid; gap: 2px; min-width: 0; }
 .bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { background: var(--panel); min-height: 36px; }
