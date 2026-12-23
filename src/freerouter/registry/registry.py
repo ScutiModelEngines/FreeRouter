@@ -157,7 +157,7 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
             rank = self._rank_key(approval.key, evaluated["history"], now)
             found.append(((approval.assumed, rank), approval))
             stats[approval.key] = self.route_stats(approval.key, evaluated["history"], now)
-            first = self._first_token_median(evaluated["history"], now)
+            first = stats[approval.key][1]
             if math.isfinite(first):
                 self._first_token_ms[approval.key] = first
         found.sort(key=lambda item: item[0])  # a stable base order for ties

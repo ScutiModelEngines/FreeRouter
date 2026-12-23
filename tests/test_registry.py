@@ -173,6 +173,17 @@ async def test_few_passes_rank_below_many_and_a_timeout_keeps_the_route(tmp_path
     assert (await reread.observations(new))[-1]["kind"] == "timeout"
 
 
+async def test_the_start_time_falls_back_to_the_answer_time(tmp_path):
+    registry = make(tmp_path, [OMNI], {"omni.invalid": [
+        {"id": "provider/org/one:free", "owned_by": "provider", "free": True, "tier": "light"}]})
+    await give_tier(registry, "omniroute", "provider/org/one:free")
+    key = (await registry.eligible("light"))[0].key
+    assert registry.first_token_hint(key) == 1500  # the probe knew only its whole answer
+    await registry.record_chat(key, passed=True, first_ms=400, total_ms=9000)
+    await registry.eligible("light")
+    assert registry.first_token_hint(key) == 400
+
+
 async def test_a_session_keeps_its_route_only_while_it_is_among_the_best(tmp_path):
     rows = [{"id": f"provider/org/{name}:free", "owned_by": "provider", "free": True, "tier": "light"}
             for name in ("one", "two")]

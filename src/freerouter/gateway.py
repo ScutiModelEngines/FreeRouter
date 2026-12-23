@@ -97,7 +97,7 @@ class Gateway:
                 await response.aclose()
 
     def attempt_limit(self, route: RouteKey) -> float:
-        """Seconds a route may take to start while others wait: three times its usual first-token time."""
+        """Seconds a route may take to start while others wait: three times its usual first-token or answer time."""
         hint = self._registry.first_token_hint(route)
         if hint is None:
             return ATTEMPT_TIMEOUT

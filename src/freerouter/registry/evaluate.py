@@ -101,7 +101,7 @@ class EvaluateMixin:
         self._picked[_key_id(key)] = time.time()
 
     def first_token_hint(self, key: RouteKey) -> float | None:
-        """Median first-token time (ms) seen when this route was last ranked, if any."""
+        """Median first-token time (ms), or whole-answer time without one, when this route was last ranked."""
         return self._first_token_ms.get(key)
 
     def _imported_tier(self, state: dict, key: RouteKey) -> str | None:

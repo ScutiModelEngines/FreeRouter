@@ -18,7 +18,7 @@ SMART_ROUTING_STRATEGY = [
     "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
     "A limit or connection failure before the answer starts moves the request to the next route; when this tier "
     "has none left, the tiers above it follow.",
-    "A route with a known first-token time gets three times that (10 to 30 s) to start before the next one is tried.",
+    "A route gets three times its usual first-token time, or answer time if that is unknown (10 to 30 s), to start before the next one is tried.",
 ]
 SMART_NAMED_STRATEGY = [
     "Only exact routes for this named model are used across OmniRoute and FreeLLMAPI; no different release or tier is substituted.",
@@ -26,7 +26,7 @@ SMART_NAMED_STRATEGY = [
     "Within each pricing group, routes follow this model's own strategy (first line).",
     "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
     "A limit or connection failure before the answer starts moves the request to the next route.",
-    "A route with a known first-token time gets three times that (10 to 30 s) to start before the next one is tried.",
+    "A route gets three times its usual first-token time, or answer time if that is unknown (10 to 30 s), to start before the next one is tried.",
 ]
 _SMART_FIELDS = ("router", "model_id", "upstream_id", "pricing", "assumed", "recent_success_rate",
                  "median_latency_ms", "first_token_ms", "tokens_per_s", "last_used_at", "last_success_at", "cooled",

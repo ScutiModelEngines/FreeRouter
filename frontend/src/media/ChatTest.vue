@@ -50,7 +50,7 @@ async function send() {
   text.value = error.value = ''
   void follow(true)
   try {
-    const route = await api.chat(model.value, messages, (part) => { answer.content += part; void follow() }, mine.signal)
+    const route = await api.chat(model.value, messages, (part) => { answer.content = (answer.content + part).trimStart(); void follow() }, mine.signal)
     if (!answer.content.trim()) throw new Error('The model sent an empty answer.')
     answer.note = `${route ? `${providerLabel(route.router)} · ${route.model_id} · ` : ''}${seconds()} seconds`
   } catch (caught) {
