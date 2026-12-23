@@ -15,6 +15,7 @@ from .model import (OPENROUTER_PRICING_URL, PRICING_TTL, _base_url, _CatalogRout
 
 
 _CATALOG_TIMEOUT = 20.0
+_WARM_UP_RETRIES = (5, 10, 20, 40, 80)  # seconds between the tries
 _DISCOVERY_TTL = 10.0
 
 
@@ -85,6 +86,19 @@ class DiscoveryMixin:
             if hit is not None:
                 return hit[1]
             return await self._store_discovery(include_unavailable)
+
+    async def warm_up(self) -> None:
+        """Loads the catalog at startup, again for a while when a provider lists nothing yet: it may start later."""
+        for delay in (0, *_WARM_UP_RETRIES):
+            await asyncio.sleep(delay)
+            try:
+                discovery = await (self._store_discovery(False) if delay else self.discover(cached=True))
+                await self._refresh_pricing(discovery)
+                await self._snapshot()
+            except Exception:
+                continue  # the first request that needs the catalog loads it
+            if discovery.routers.keys() <= {route.router for route in discovery.routes.values()}:
+                return
 
     async def _store_discovery(self, include_unavailable: bool) -> _Discovery:
         cache = self._discovery_cache

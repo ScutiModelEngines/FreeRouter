@@ -1,6 +1,7 @@
 """Builds the service: the stores, one upstream client, every route, errors, startup and shutdown."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -145,7 +146,9 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     async def lifespan(app: Starlette):
         await auth.admin.log_setup_code(log)  # logs a code only while no password is set
         await session_log.start()
+        warming = None
         if transport is None:  # a test transport never starts the loops
+            warming = asyncio.create_task(registry.warm_up())
             await freezes.start()
             await autoprobe.start()
             await watch.start()
@@ -153,6 +156,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
         try:
             yield
         finally:
+            if warming:
+                warming.cancel()
             try:
                 await freezes.stop()
                 await media.stop()

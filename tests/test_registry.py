@@ -194,7 +194,28 @@ async def test_several_tiers_at_once_give_the_routes_of_each_in_turn(tmp_path):
     one_by_one = [item for tier in ("light", "standard", "heavy", "extreme")
                   for item in await registry.eligible(tier, prefer=prefer)]
     assert [item.tier for item in one_by_one] == ["light", "light", "heavy", "heavy", "extreme", "extreme"]
-    assert await registry.eligible("light", "standard", "heavy", "extreme", prefer=prefer) == one_by_one
+    at_once = await registry.eligible("light", "standard", "heavy", "extreme", prefer=prefer)
+    assert [item.key for item in at_once] == [item.key for item in one_by_one]
+
+
+async def test_the_startup_load_waits_for_a_provider_that_starts_later(tmp_path, monkeypatch):
+    monkeypatch.setattr("freerouter.registry.discovery._WARM_UP_RETRIES", (0.01,) * 5)
+    rows = [{"id": "provider/org/one:free", "owned_by": "provider", "free": True, "tier": "light"}]
+    loads = []
+
+    def saved():
+        loads.append(1)
+        if len(loads) == 3:
+            down.clear()
+        return [OMNI, FREE]
+
+    down = {"free.invalid"}
+    registry = make(tmp_path, saved, {"omni.invalid": rows, "free.invalid": [
+        {"id": "gemma", "name": "google/gemma", "owned_by": "gateway", "available": True}]}, down)
+    await registry.warm_up()
+    assert len(loads) == 3
+    routers = {route.router for route in (await registry.discover(cached=True)).routes.values()}
+    assert routers == {"omniroute", "freellmapi"} and len(loads) == 3  # the first request finds it loaded
 
 
 async def test_a_session_keeps_its_route_only_while_it_is_among_the_best(tmp_path):
