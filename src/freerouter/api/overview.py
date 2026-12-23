@@ -13,27 +13,15 @@ from starlette.routing import Route
 from ..auth import Auth
 from ..choices import LABELS
 from ..errors import RouterError
-from ..providers import PROVIDERS, Provider
+from ..provider_health import check_all, tile
+from ..providers import PROVIDERS
 from ..registry import TIERS, Registry, RouteKey, public_model_id
 from ..registry.model import _key_id
 from ..settings_db import SecretKeyError
 from ..sources import SourceStore
 
-HEALTH_TIMEOUT = 3.0
 HEALTH_TTL = 10.0
 RECENT_ROUTES = 100
-
-
-async def _healthy(http: httpx.AsyncClient, provider: Provider) -> bool | None:
-    if provider.health_url is None:
-        return None
-    try:
-        async with asyncio.timeout(HEALTH_TIMEOUT):
-            # Only the status matters, so the body is never read. No key is sent.
-            async with http.stream("GET", provider.health_url, follow_redirects=False) as response:
-                return response.is_success
-    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, OSError):
-        return False
 
 
 async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dict]]]:
@@ -48,18 +36,6 @@ async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dic
             key = RouteKey(row["router"], row["model_id"], row["upstream_id"])
             history[key.router, key.model_id] = registry._recent(local.get(_key_id(key), []), now)
     return rows, history
-
-
-def _provider_tile(provider: Provider, healthy: bool | None, connected: bool, rows: list[dict]) -> dict:
-    own = [row for row in rows if row["router"] == provider.id] if connected else []
-    usable = sum(row["available"] for row in own)
-    if provider.health_url is None and connected:
-        healthy = bool(own)  # a hosted provider answers when its model list could be read
-    return {"id": provider.id, "label": provider.label, "dashboard": provider.dashboard, "port": provider.port,
-            "connected": connected, "healthy": healthy,
-            "available": usable if own else None,
-            "disabled": len(own) - usable if own else None,
-            "cooled": sum(row["available"] and row["cooled"] for row in own) if own else None}
 
 
 def _overview(rows: list[dict], history: dict[tuple, list[dict]]) -> dict:
@@ -101,7 +77,7 @@ def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.Asy
         # Requests that arrive during a check wait for it instead of starting another.
         async with lock:
             if time.monotonic() >= checked[0]:
-                results = await asyncio.gather(*(_healthy(http, provider) for provider in PROVIDERS.values()))
+                results = await check_all(http)
                 checked = (time.monotonic() + HEALTH_TTL, results)
             return checked[1]
 
@@ -113,7 +89,7 @@ def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.Asy
         except SecretKeyError as error:
             raise RouterError(503, str(error)) from None
         connected = {source.name for source in usable}
-        tiles = [_provider_tile(provider, state, provider.id in connected, rows)
+        tiles = [tile(provider, state, provider.id in connected, rows)
                  for provider, state in zip(PROVIDERS.values(), healthy)]
         return JSONResponse({"providers": tiles, **_overview(rows, history)}, headers={"cache-control": "no-store"})
 

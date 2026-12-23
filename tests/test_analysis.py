@@ -11,6 +11,7 @@ from freerouter.analysis import DAY, HOUR, Analysis
 from freerouter.api import analysis
 from freerouter.auth import Auth
 from freerouter.errors import RouterError
+from freerouter.provider_history import KEEP, ProviderHistory
 from freerouter.sessionlog import Attempt, SessionLog, SessionStore, TurnRecord
 from freerouter.settings_db import SettingsDb
 
@@ -68,6 +69,20 @@ def test_buckets_follow_the_viewers_midnight_and_long_lists_are_cut():
     assert result["traffic"]["hours"][0][8] == 12 and result["totals"]["tokens"] is None
 
 
+def test_provider_checks_become_series_and_old_ones_go(tmp_path):
+    history = ProviderHistory(tmp_path)
+    assert history.series(MONDAY, HOUR, 3) == {"since": None, "providers": []}
+    history.add(MONDAY - 1, [("a", True, 9)])  # before the time asked for
+    history.add(MONDAY, [("a", True, 1), ("b", False, None)])
+    history.add(MONDAY + 300, [("a", False, 4)])
+    history.add(MONDAY + 3 * HOUR, [("a", True, 0)])  # past the last bucket: counted in it
+    assert history.series(MONDAY, HOUR, 3) == {"since": MONDAY - 1, "providers": [
+        {"name": "a", "checked": [2, 0, 1], "healthy": [1, 0, 1], "cooled": [2.5, None, 0]},
+        {"name": "b", "checked": [1, 0, 0], "healthy": [0, 0, 0], "cooled": [None, None, None]}]}
+    history.add(MONDAY + KEEP + 1, [])
+    assert history.series(MONDAY, HOUR, 3)["since"] == MONDAY + 300
+
+
 async def test_older_turns_are_counted_at_the_start_and_go_with_their_session(tmp_path):
     store = SessionStore(tmp_path)
     for index in range(130):  # more than one batch
@@ -86,9 +101,10 @@ async def test_older_turns_are_counted_at_the_start_and_go_with_their_session(tm
 
 
 async def test_the_address_needs_a_sign_in_and_checks_its_range(tmp_path):
-    store, auth = SessionStore(tmp_path), Auth(tmp_path)
+    store, auth, history = SessionStore(tmp_path), Auth(tmp_path), ProviderHistory(tmp_path)
+    history.add(time.time() - 60, [("a", True, 2)])
     store.add(turn(time.time() - 60, [tried("a", "answered")]))
-    app = Starlette(routes=analysis.routes(auth, store),
+    app = Starlette(routes=analysis.routes(auth, store, history),
                     exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box") as client:
         assert (await client.get("/api/analysis")).status_code == 401
@@ -100,6 +116,7 @@ async def test_the_address_needs_a_sign_in_and_checks_its_range(tmp_path):
             answer = await client.get("/api/analysis", params={"range": name, "offset": 480})
             assert answer.status_code == 200 and answer.json()["totals"]["requests"] == 1, name
             assert answer.json()["previous"] is None, name  # nothing was recorded before
+            assert sum(answer.json()["health"]["providers"][0]["healthy"]) == 1, name
         for days in (1.5, 1.6, 4):
             store.add(turn(time.time() - days * DAY, [tried("a", "answered")]))
         answer = await client.get("/api/analysis", params={"range": "24h"})

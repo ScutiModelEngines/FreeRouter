@@ -107,7 +107,7 @@ def test_first_run_sign_in_and_sign_out(site):
     assert answer.is_success and "httponly" in answer.headers["set-cookie"].lower()
     assert site.get("/api/auth").json() == {"setup": False, "signed_in": True}
     overview = site.get("/api/overview")
-    assert overview.status_code == 200 and len(overview.json()["providers"]) == 6
+    assert overview.status_code == 200 and len(overview.json()["providers"]) == 4
     assert "mock-secret" not in overview.text
     assert site.get("/admin").status_code == 502
     assert site.post("/api/auth/logout", headers=UI).is_success

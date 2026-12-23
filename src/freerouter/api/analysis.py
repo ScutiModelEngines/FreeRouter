@@ -11,13 +11,14 @@ from starlette.routing import Route
 from ..analysis import DAY, TOP, Analysis
 from ..auth import Auth
 from ..errors import RouterError
+from ..provider_history import ProviderHistory
 from ..sessionlog import SessionStore
 
 RANGES = {"24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "all": None}
 MAX_OFFSET = 14 * 60  # minutes
 
 
-def _analyse(store: SessionStore, length: int | None, offset_s: int, full: bool) -> dict:
+def _analyse(store: SessionStore, history: ProviderHistory, length: int | None, offset_s: int, full: bool) -> dict:
     now = time.time()
     first = store.first_turn_at() or now
     analysis = Analysis(now - length if length else first, now, offset_s)
@@ -26,10 +27,12 @@ def _analyse(store: SessionStore, length: int | None, offset_s: int, full: bool)
     before = Analysis(before_start, analysis.start) if first <= before_start else None
     for turn in store.turn_stats(before_start if before else analysis.start):
         (before if before and turn["at"] < analysis.start else analysis).add(turn)
-    return {**analysis.result(None if full else TOP), "previous": before.totals() if before else None, "complete": store.stats_filled()}
+    result = analysis.result(None if full else TOP)
+    return {**result, "previous": before.totals() if before else None, "complete": store.stats_filled(),
+            "health": history.series(result["start"], result["bucket_s"], result["buckets"])}
 
 
-def routes(auth: Auth, store: SessionStore) -> list[Route]:
+def routes(auth: Auth, store: SessionStore, history: ProviderHistory) -> list[Route]:
     async def get_analysis(request: Request) -> Response:
         await auth.require_admin(request)
         name = request.query_params.get("range", "7d")
@@ -43,7 +46,7 @@ def routes(auth: Auth, store: SessionStore) -> list[Route]:
             offset = MAX_OFFSET + 1
         if abs(offset) > MAX_OFFSET:
             raise RouterError(400, "The offset must be the minutes ahead of UTC.")
-        result = await asyncio.to_thread(_analyse, store, RANGES[name], offset * 60,
+        result = await asyncio.to_thread(_analyse, store, history, RANGES[name], offset * 60,
                                          request.query_params.get("full") == "1")
         return JSONResponse(result, headers={"cache-control": "no-store"})
 

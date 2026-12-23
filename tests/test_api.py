@@ -9,6 +9,8 @@ from freerouter.api import account, connections, freemodels, overview
 from freerouter.auth import Auth
 from freerouter.errors import RouterError
 from freerouter.pinned import PinnedModels
+from freerouter.provider_history import ProviderHistory
+from freerouter.provider_watch import ProviderWatch
 from freerouter.providers import PROVIDER_IDS
 from freerouter.registry import Registry
 from freerouter.settings_db import SettingsDb
@@ -95,6 +97,19 @@ async def test_a_hosted_provider_is_healthy_when_its_model_list_loads(site, up):
     assert saved.status_code == 204
     tiles = {tile["id"]: tile for tile in (await site.client.get("/api/overview")).json()["providers"]}
     assert tiles["openllm"]["healthy"] is up
+
+
+async def test_the_watch_saves_connected_providers_only(site, tmp_path):
+    await site.sign_in()
+    await site.connect_omniroute()
+    saved = await site.client.put("/api/connections/freeclaudecode", json={"url": "http://fcc:80", "key": "mock-key"})
+    assert saved.status_code == 204
+    history = ProviderHistory(tmp_path)
+    await ProviderWatch(site.registry, site.sources.load, site.http, history).run_once()
+    found = {item["name"]: item for item in history.series(0, 1e12, 1)["providers"]}
+    assert set(found) == {"omniroute", "freeclaudecode"}
+    assert (found["omniroute"]["healthy"], found["omniroute"]["cooled"]) == ([1], [0])
+    assert (found["freeclaudecode"]["healthy"], found["freeclaudecode"]["cooled"]) == ([0], [None])
 
 
 async def test_every_other_route_needs_a_session_and_the_ui_header(site):

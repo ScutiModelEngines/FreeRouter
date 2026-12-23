@@ -69,6 +69,17 @@ export function fakeAnalysis(range: AnalysisRange, full = false): AnalysisData {
       }),
       models: rows(23).map((index) => ({ ...route(index), failed: 46 - index * 2, tried: 60 + index * 9 })),
     },
+    health: {
+      since: start + 3 * size,
+      providers: PROVIDERS.map((name, row) => {
+        const checked = list((index) => index < 3 ? 0 : size / 300)
+        const down = (index: number) => row === 1 && index % 9 === 5 ? .4 : noise(index * 5 + row) > .93 ? .08 : 0
+        return {
+          name, checked, healthy: checked.map((count, index) => Math.round(count * (1 - down(index)))),
+          cooled: checked.map((count, index) => count ? noise(index * 7 + row * 31) * (6 - row) : null),
+        }
+      }),
+    },
     tokens: {
       input, cached, output, reported: Math.round(requests * .9), unreported: Math.round(requests * .1),
       models: rows(118).map((index) => ({ ...route(index), input: Math.round(total(input) / (index + 3)), cached: Math.round(total(cached) / (index + 3)), output: Math.round(total(output) / (index + 3)) })),

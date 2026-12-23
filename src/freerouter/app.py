@@ -29,6 +29,8 @@ from .pages import Pages
 from .pinned import PinnedModels
 from .pins import PinStore
 from .previews import Previews
+from .provider_history import ProviderHistory
+from .provider_watch import ProviderWatch
 from .registry import Registry
 from .serving import Serving
 from .serving_stream import log_failure
@@ -123,18 +125,22 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     records = SessionStore(data_dir)
     session_log = SessionLog(records, settings)
     autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)
+    history = ProviderHistory(data_dir)
+    watch = ProviderWatch(registry, sources.load, http, history)
     serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log)
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
         await auth.admin.log_setup_code(log)  # logs a code only while no password is set
         await session_log.start()
-        if transport is None:  # a test transport never starts the probe loop
+        if transport is None:  # a test transport never starts the loops
             await autoprobe.start()
+            await watch.start()
         try:
             yield
         finally:
             try:
+                await watch.stop()
                 await autoprobe.stop()  # probes use the client and the log
                 await benchmarks.shutdown()  # its runs still use the client
             finally:
@@ -157,7 +163,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *fcc_admin.routes(auth, http, FCC_ADMIN),
             *autoprobe_api.routes(auth, autoprobe),
             *sessions_api.routes(auth, records, session_log, settings),
-            *analysis.routes(auth, records),
+            *analysis.routes(auth, records, history),
         ],
         middleware=[Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,

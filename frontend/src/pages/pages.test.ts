@@ -442,6 +442,22 @@ test('the analysis page draws every view, switches a chart to its table and asks
   expect(asked.mock.calls.map(([range]) => range)).toEqual(['7d', '24h'])
 })
 
+test('reliability shows provider health and cooldowns, also before the first check', async () => {
+  const { page } = await open('/analysis/reliability')
+  expect(page.text()).toContain('Provider health')
+  await page.find('[aria-label="Show table: Routes in cooldown"]').trigger('click')
+  expect(page.findAll('.timed tbody tr')[0].text()).toContain('No data')
+  await page.find('[aria-label="Show table: Provider health"]').trigger('click')
+  expect(page.findAll('.chart-table')[0].text()).toContain('Not checked')
+  page.unmount()
+  const none = await fakeTransport().getAnalysis('7d')
+  none.health = { since: null, providers: [] }
+  const { page: fresh } = await open('/analysis/reliability', { getAnalysis: async () => none })
+  expect(fresh.find('.timed').text()).toContain('Nothing recorded in this time')
+  expect(fresh.text()).toContain('The first check comes a minute after')
+  fresh.unmount()
+})
+
 test('an analysis list shows 10 rows in its panel and every row on its own page, 50 at a time', async () => {
   const { page: panel } = await open('/analysis/tokens')
   expect(panel.findAll('.bar-list li')).toHaveLength(10)

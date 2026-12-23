@@ -127,6 +127,8 @@ export interface AnalysisData {
     providers: { name: string; answered: number[]; tried: number[] }[]
     models: (AnalysisModel & { failed: number; tried: number })[]
   }
+  /** Regular checks of the connected providers. `cooled` is the average number of routes in cooldown. */
+  health: { since: number | null; providers: { name: string; checked: number[]; healthy: number[]; cooled: (number | null)[] }[] }
   tokens: Record<TokenKind, number[]> & {
     reported: number; unreported: number; models: (AnalysisModel & Record<TokenKind, number>)[]
   }

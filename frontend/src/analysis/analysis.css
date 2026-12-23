@@ -30,6 +30,7 @@
 /* The chart fills what the panel leaves, so switching a tab never moves anything. */
 .stats .chart-column { min-height: 300px; }
 .stats .chart-body > * { position: absolute; inset: 0; height: auto; }
+.chart-panel.timed .time-chart { height: 260px; }
 .stat-tiles { flex: 0 0 248px; display: grid; grid-auto-rows: 1fr; margin: 0; }
 .stat-tiles > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 12px 16px 12px 4px; }
 .stat-tiles > div + div { border-block-start: 1px solid var(--line); }

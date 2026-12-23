@@ -5,6 +5,7 @@ import { providerLabel } from '../dashboard/util'
 import ChartPanel from './ChartPanel.vue'
 import HeatGrid from './HeatGrid.vue'
 import DonutPanel from './DonutPanel.vue'
+import HealthCharts from './HealthCharts.vue'
 import RankPanel from './RankPanel.vue'
 import StatsPanel from './StatsPanel.vue'
 import { bucketLabels, number, share, sum, thinned } from './format'
@@ -70,5 +71,6 @@ const failover = computed(() => {
   <ChartPanel class="wide" title="Success by provider" icon="connections" note="Tries that gave an answer. An outlined box means the provider was not used." :empty="!providers.length" :table="providerTable">
     <HeatGrid :rows="providers" :columns="columns" low="0%" high="100%" />
   </ChartPanel>
+  <HealthCharts :data="data" />
   <RankPanel class="wide" kind="failing" :data="data" :names="names" />
 </template>

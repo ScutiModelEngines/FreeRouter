@@ -78,6 +78,7 @@ Codex warns that it has no metadata for the model and uses its defaults.
 - Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
 - **A cancelled benchmark can continue**: press **Continue run** on Results, or open the run under History. It tests only the routes without a final result, also after a restart of the server.
 - **Automatic probes** (Benchmark page, History) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
+- **Provider checks** run every 5 minutes for each connected provider: is it healthy, and how many of its routes are in cooldown. They send no model request. Analysis, Reliability draws them from the day this version starts; checks older than 400 days are removed.
 
 ## Session records
 
