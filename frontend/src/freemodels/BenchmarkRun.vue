@@ -133,7 +133,7 @@ async function cancel() {
         </div>
         <RouterLink class="primary bench-continue" :class="{ sliding }" to="/benchmark/plan" @pointerenter="sliding = true"
           @focus="sliding = true" @animationend="sliding = false" @animationcancel="sliding = false">
-          <span class="bench-continue-label">Continue to plan</span>
+          Continue to plan
           <span class="bench-arrows" aria-hidden="true"><Icon v-for="n in 3" :key="n" name="chevron" /></span>
         </RouterLink>
       </header>

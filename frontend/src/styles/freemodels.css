@@ -162,19 +162,17 @@
 .bench-actions .primary:disabled { background: var(--pressed-bg); }
 .bench-panel > .freemodels-routes { margin: 0; }
 .bench-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
-/* The arrows sit in a layer as wide as the button, so -100% is just outside its left edge. */
+/* The arrows' box has the button's own background, so it hides the letters it passes over. */
 .bench-panel .bench-continue { position: relative; overflow: hidden; padding-inline-end: 50px; }
-.bench-arrows { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 12px; pointer-events: none; }
+.bench-arrows { position: absolute; inset-block: 0; right: 10px; display: flex; align-items: center; padding-inline: 2px; background: inherit; pointer-events: none; }
 .bench-arrows .icon { width: 18px; height: 18px; stroke-width: 3; }
 .bench-arrows .icon + .icon { margin-inline-start: -9px; }
-.bench-continue-label { transition: opacity .12s; }
-.bench-continue.sliding .bench-continue-label { opacity: 0; }
-.bench-continue.sliding .bench-arrows { animation: bench-arrows 700ms; }
+.bench-continue.sliding .bench-arrows { animation: bench-arrows 320ms; }
 @keyframes bench-arrows {
-  0% { transform: none; animation-timing-function: ease-in; }
-  35% { transform: translateX(50px); }
-  35.1% { transform: translateX(-100%); animation-timing-function: ease-out; }
-  100% { transform: none; }
+  0% { right: 10px; animation-timing-function: ease-in; }
+  30% { right: -42px; }
+  30.1% { right: 100%; animation-timing-function: ease-out; }
+  100% { right: 10px; }
 }
 .bench-head > :first-child { flex: 1 1 320px; display: grid; gap: 2px; min-width: 0; }
 .bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { background: var(--panel); min-height: 36px; }
