@@ -7,8 +7,9 @@ import ChartPanel from './ChartPanel.vue'
 import DonutPanel from './DonutPanel.vue'
 import HeatGrid from './HeatGrid.vue'
 import StatsPanel from './StatsPanel.vue'
-import { bucketLabels, change, duration, number, points, share, sum } from './format'
+import { bucketLabels, duration, number, sum } from './format'
 import type { Bar, StatTab } from './format'
+import { answerTokensTile, failedTile, firstToken, requestsTile, speedTiles, stoppedTile, successTile, tokensTile } from './tiles'
 
 const props = defineProps<{ data: AnalysisData; modelNames: Map<string, string>; clientNames: Map<string, string> }>()
 
@@ -24,22 +25,10 @@ const tabs = computed<StatTab[]>(() => {
   const { answered, failed, stopped } = traffic.value
   const requests = answered.map((value, index) => value + failed[index] + stopped[index])
   return [
-    { label: 'Requests', kind: 'columns', series: one('Requests', requests), format: number, empty: !totals.requests, tiles: [
-      { label: 'Total requests', value: number(totals.requests), change: change(totals.requests, previous?.requests) },
-      { label: 'Success rate', value: share(totals.success_rate), change: points(totals.success_rate, previous?.success_rate) },
-    ] },
-    { label: 'Failed', kind: 'columns', series: one('Failed', failed), format: number, empty: !totals.failed, tiles: [
-      { label: 'Failed requests', value: number(totals.failed), change: change(totals.failed, previous?.failed) },
-      { label: 'Stopped by client', value: number(sum(stopped)) },
-    ] },
-    { label: 'Tokens', kind: 'columns', series: one('Tokens', answered.map((_, index) => tokens.input[index] + tokens.cached[index] + tokens.output[index])), format: number, empty: !tokens.reported, tiles: [
-      { label: 'Total tokens', value: number(totals.tokens), change: change(totals.tokens, previous?.tokens) },
-      { label: 'Per answer', value: number(totals.answer_tokens && Math.round(totals.answer_tokens)), change: change(totals.answer_tokens, previous?.answer_tokens) },
-    ] },
-    { label: 'First token', kind: 'columns', series: one('Typical first token', speed.first.typical), format: duration, empty: totals.first_ms === null, tiles: [
-      { label: 'Typical first token', value: duration(totals.first_ms), change: change(totals.first_ms, previous?.first_ms) },
-      { label: 'Slow first token', value: duration(totals.first_slow_ms), change: change(totals.first_slow_ms, previous?.first_slow_ms) },
-    ] },
+    { label: 'Requests', kind: 'columns', series: one('Requests', requests), format: number, empty: !totals.requests, tiles: [requestsTile(props.data), successTile(props.data)] },
+    { label: 'Failed', kind: 'columns', series: one('Failed', failed), format: number, empty: !totals.failed, tiles: [failedTile(props.data), stoppedTile(props.data)] },
+    { label: 'Tokens', kind: 'columns', series: one('Tokens', answered.map((_, index) => tokens.input[index] + tokens.cached[index] + tokens.output[index])), format: number, empty: !tokens.reported, tiles: [tokensTile(props.data), answerTokensTile(props.data)] },
+    { label: 'First token', kind: 'columns', series: one('Typical first token', speed.first.typical), format: duration, empty: totals.first_ms === null, tiles: speedTiles(speed.first.all, firstToken(previous), ' first token') },
   ]
 })
 

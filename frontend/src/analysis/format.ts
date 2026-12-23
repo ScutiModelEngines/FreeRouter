@@ -1,5 +1,6 @@
 import { ROUTER_LABELS } from '../lib/freemodels-ui'
 import type { AnalysisData, AnalysisModel } from '../api/api'
+import type { Tile } from './tiles'
 
 export interface Series { name: string; color: string; values: (number | null)[] }
 export interface ChartTable { head: string[]; rows: (string | number)[][] }
@@ -7,7 +8,7 @@ export interface Slice { name: string; color: string; value: number }
 /** One number of a stats panel: its chart and the two tiles beside it. */
 export interface StatTab {
   label: string; kind: 'columns' | 'lines'; series: Series[]; format: (value: number) => string; top?: number; empty: boolean
-  tiles: { label: string; value: string; change?: string }[]
+  tiles: Tile[]
 }
 export interface Bar { name: string; icon: string; note?: string; value: number; text: string }
 

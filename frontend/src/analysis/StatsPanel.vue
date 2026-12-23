@@ -24,6 +24,10 @@ const several = computed(() => tab.value.series.length > 1)
         <div v-for="tile in tab.tiles" :key="tile.label">
           <dt>{{ tile.label }}</dt>
           <dd>{{ tile.value }} <span v-if="tile.change" class="stat-change" title="Compared with the same length of time before">{{ tile.change }}</span></dd>
+          <dd class="stat-detail">{{ tile.detail }}</dd>
+          <dd v-if="tile.bar" class="stat-bar" aria-hidden="true">
+            <i v-if="tile.bar.share" :style="{ flexGrow: tile.bar.share, background: tile.bar.color }" /><i v-if="tile.bar.share < 1" :style="{ flexGrow: 1 - tile.bar.share, background: tile.bar.rest }" />
+          </dd>
         </div>
       </dl>
     </template>

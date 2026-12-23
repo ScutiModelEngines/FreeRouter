@@ -6,29 +6,27 @@ import BarList from './BarList.vue'
 import ChartPanel from './ChartPanel.vue'
 import DonutPanel from './DonutPanel.vue'
 import StatsPanel from './StatsPanel.vue'
-import { bucketLabels, change, duration, modelBar, number, providerIcon } from './format'
+import { bucketLabels, duration, modelBar, number, providerIcon } from './format'
 import type { Bar, StatTab } from './format'
+import { firstToken, speedTiles } from './tiles'
 
 const props = defineProps<{ data: AnalysisData }>()
 const names = computed(() => bucketLabels(props.data))
 
-function tab(label: string, { typical, slow, all }: SpeedSeries, before?: { typical: number | null; slow: number | null }): StatTab {
+function tab(label: string, { typical, slow, all }: SpeedSeries, before?: ReturnType<typeof firstToken>): StatTab {
   return {
     label, kind: 'lines', format: duration, empty: !all.count,
     series: [
       { name: 'Typical', color: 'var(--chart-1)', values: typical },
       { name: 'Slow (95 of 100 are faster)', color: 'var(--chart-2)', values: slow },
     ],
-    tiles: [
-      { label: 'Typical', value: duration(all.typical), change: change(all.typical, before?.typical) },
-      { label: 'Slow', value: duration(all.slow), change: change(all.slow, before?.slow) },
-    ],
+    tiles: speedTiles(all, before),
   }
 }
 const tabs = computed(() => {
   const { speed, previous } = props.data
   return [
-    tab('First token', speed.first, previous ? { typical: previous.first_ms, slow: previous.first_slow_ms } : undefined),
+    tab('First token', speed.first, firstToken(previous)),
     tab('Whole answer', speed.total),
   ]
 })

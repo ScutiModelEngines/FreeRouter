@@ -7,8 +7,9 @@ import ChartPanel from './ChartPanel.vue'
 import HeatGrid from './HeatGrid.vue'
 import DonutPanel from './DonutPanel.vue'
 import StatsPanel from './StatsPanel.vue'
-import { bucketLabels, change, modelBar, number, points, share, sum, thinned } from './format'
+import { bucketLabels, modelBar, number, share, sum, thinned } from './format'
 import type { StatTab } from './format'
+import { failedTile, successTile, triesTiles } from './tiles'
 
 const props = defineProps<{ data: AnalysisData }>()
 const reliability = computed(() => props.data.reliability)
@@ -36,20 +37,15 @@ const reasons = computed(() => [
 ])
 const failures = computed(() => reasons.value.map(({ name, color, values }) => ({ name, color, value: sum(values) })))
 const tabs = computed<StatTab[]>(() => {
-  const { totals, previous, traffic: { answered, failed } } = props.data
+  const { totals, traffic: { answered, failed } } = props.data
   const tries = sum(failures.value.map((item) => item.value))
+  const mostly = failures.value.reduce((best, item) => item.value > best.value ? item : best)
   const all = sum(reliability.value.providers.flatMap((item) => item.tried))
   return [
     { label: 'Success rate', kind: 'lines', format: share, top: 1, empty: totals.success_rate === null,
       series: [{ name: 'Success rate', color: 'var(--chart-1)', values: answered.map((value, index) => value + failed[index] ? value / (value + failed[index]) : null) }],
-      tiles: [
-        { label: 'Success rate', value: share(totals.success_rate), change: points(totals.success_rate, previous?.success_rate) },
-        { label: 'Failed requests', value: number(totals.failed), change: change(totals.failed, previous?.failed) },
-      ] },
-    { label: 'Failed tries', kind: 'columns', format: number, empty: !tries, series: reasons.value, tiles: [
-      { label: 'Failed tries', value: number(tries) },
-      { label: 'Of all tries', value: all ? share(tries / all) : 'No data' },
-    ] },
+      tiles: [successTile(props.data), failedTile(props.data)] },
+    { label: 'Failed tries', kind: 'columns', format: number, empty: !tries, series: reasons.value, tiles: triesTiles(tries, all, mostly.name.toLowerCase()) },
   ]
 })
 

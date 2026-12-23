@@ -364,7 +364,7 @@ test('the analysis page draws every view, switches a chart to its table and asks
   const { page } = await open('/analysis', { getAnalysis: asked })
   expect(page.text()).toContain('Demo laptop')
   expect(page.text()).toContain('Deleted key (demo-gone)')
-  expect(page.find('.stat-tiles').text()).toContain('12% ↑')
+  expect(page.find('.stat-tiles').text()).toMatch(/12% ↑.*per day · busiest day \w+ \d+.*answered · [\d,]+ failed/)
   expect(page.find('.chart-peak').exists()).toBe(true)
   await page.findAll('.stats .segmented button')[1].trigger('click')
   expect(page.find('.stat-tiles').text()).toContain('Failed requests')

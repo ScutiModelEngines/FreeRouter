@@ -27,7 +27,7 @@ export function fakeAnalysis(range: AnalysisRange): AnalysisData {
   const tokens = total(input) + total(cached) + total(output)
   const totals = {
     requests: requests + total(failed) + total(stopped), failed: total(failed), success_rate: requests / (requests + total(failed)), first_ms: 640, first_slow_ms: 2900,
-    tokens, answer_tokens: tokens / requests,
+    tokens, answer_tokens: tokens / Math.round(requests * .9),
   }
   const spread = (...parts: number[]) => parts.map((part) => Math.round(part * requests))
   return {
@@ -35,7 +35,7 @@ export function fakeAnalysis(range: AnalysisRange): AnalysisData {
     totals,
     previous: range === 'all' ? null : {
       requests: Math.round(totals.requests * .89), failed: Math.round(totals.failed * 1.2), success_rate: totals.success_rate - .03, first_ms: 720, first_slow_ms: 2700,
-      tokens: Math.round(tokens * .84), answer_tokens: tokens / requests * .95,
+      tokens: Math.round(tokens * .84), answer_tokens: totals.answer_tokens * .95,
     },
     traffic: {
       answered, failed, stopped,

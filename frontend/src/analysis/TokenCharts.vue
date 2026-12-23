@@ -5,8 +5,9 @@ import BarList from './BarList.vue'
 import ChartPanel from './ChartPanel.vue'
 import DonutPanel from './DonutPanel.vue'
 import StatsPanel from './StatsPanel.vue'
-import { bucketLabels, change, modelBar, number, sum } from './format'
+import { bucketLabels, modelBar, number, sum } from './format'
 import type { StatTab } from './format'
+import { answerTokensTile, tokensTile } from './tiles'
 
 const props = defineProps<{ data: AnalysisData }>()
 const tokens = computed(() => props.data.tokens)
@@ -16,13 +17,10 @@ const series = computed(() => [
   { name: 'Cached input', color: 'var(--chart-2)', values: tokens.value.cached },
   { name: 'Output', color: 'var(--chart-3)', values: tokens.value.output },
 ])
-const tabs = computed<StatTab[]>(() => {
-  const { totals, previous } = props.data
-  return [{ label: 'Tokens', kind: 'columns', series: series.value, format: number, empty: !tokens.value.reported, tiles: [
-    { label: 'Total tokens', value: number(totals.tokens), change: change(totals.tokens, previous?.tokens) },
-    { label: 'Per answer', value: number(totals.answer_tokens && Math.round(totals.answer_tokens)), change: change(totals.answer_tokens, previous?.answer_tokens) },
-  ] }]
-})
+const tabs = computed<StatTab[]>(() => [{
+  label: 'Tokens', kind: 'columns', series: series.value, format: number, empty: !tokens.value.reported,
+  tiles: [tokensTile(props.data), answerTokensTile(props.data)],
+}])
 const kinds = computed(() => series.value.map(({ name, color, values }) => ({ name, color, value: sum(values) })))
 const counted = computed(() => [
   { name: 'With a token count', color: 'var(--chart-1)', value: tokens.value.reported },

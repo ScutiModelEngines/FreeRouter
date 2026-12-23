@@ -30,11 +30,15 @@
 /* The chart fills what the panel leaves, so switching a tab never moves anything. */
 .stats .chart-column { min-height: 300px; }
 .stats .chart-body > * { position: absolute; inset: 0; height: auto; }
-.stat-tiles { flex: 0 0 248px; display: grid; grid-auto-rows: 1fr; gap: 12px; margin: 0; }
-.stat-tiles > div { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: var(--radius); background: var(--hover); }
+.stat-tiles { flex: 0 0 248px; display: grid; grid-auto-rows: 1fr; margin: 0; }
+.stat-tiles > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 12px 16px 12px 4px; }
+.stat-tiles > div + div { border-block-start: 1px solid var(--line); }
 .stat-tiles dt { color: var(--muted); }
-.stat-tiles dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 40px; font-weight: 650; line-height: 44px; letter-spacing: -.02em; white-space: nowrap; }
-.stat-change { padding: 2px 8px; border-radius: var(--radius); background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0; }
+.stat-tiles dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 52px; font-weight: 650; line-height: 60px; letter-spacing: -.02em; white-space: nowrap; }
+.stat-tiles .stat-detail { margin-block-start: 2px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 18px; text-wrap: balance; letter-spacing: 0; white-space: normal; }
+.stat-tiles .stat-bar { flex-wrap: nowrap; gap: 2px; height: 6px; margin-block-start: 12px; }
+.stat-bar i { flex: 1 1 0; min-width: 3px; height: 100%; border-radius: 3px; }
+.stat-change { padding: 2px 8px; border-radius: var(--radius); background: var(--pressed-bg); color: var(--text); font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0; }
 
 .donut-panel { gap: 8px; }
 .donut { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 100%; }
@@ -118,10 +122,11 @@
   .stats header .segmented { order: 1; width: 100%; box-sizing: border-box; }
   .stats header .segmented button { min-height: 44px; padding-inline: 2px; font-size: 12px; }
   .stats .chart-main { flex-direction: column; }
-  /* Room for the change label, which some numbers do not have. */
-  .stat-tiles { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 120px; }
-  .stat-tiles > div { justify-content: flex-start; }
-  .stat-tiles dd { flex-direction: column; align-items: flex-start; font-size: 30px; line-height: 36px; }
+  /* Room for the change label and the bar, which some numbers do not have. */
+  .stat-tiles { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 156px; }
+  .stat-tiles > div { justify-content: flex-start; padding: 4px 12px 4px 0; }
+  .stat-tiles > div + div { padding-inline: 16px 0; border-block-start: 0; border-inline-start: 1px solid var(--line); }
+  .stat-tiles dd:not(.stat-detail, .stat-bar) { flex-direction: column; align-items: flex-start; font-size: 30px; line-height: 36px; }
   .heat { --heat-name: 96px; }
   .heat-cells { gap: 1px; }
   .heat-foot .heat-cells span:nth-child(even) { visibility: hidden; }
