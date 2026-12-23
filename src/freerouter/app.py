@@ -17,6 +17,7 @@ from starlette.routing import Route, request_response
 from . import fcc_admin
 from .api import account, analysis, connections, freemodels, move, overview
 from .api import autoprobe as autoprobe_api
+from .api import media as media_api
 from .api import sessions as sessions_api
 from .auth import Auth
 from .autoprobe import AutoProbe
@@ -25,6 +26,7 @@ from .benchmark_log import BenchmarkLog
 from .errors import RouterError
 from .gateway import Gateway
 from .live import LiveRoutes
+from .media import Media
 from .pages import Pages
 from .pinned import PinnedModels
 from .pins import PinStore
@@ -127,7 +129,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)
     history = ProviderHistory(data_dir)
     watch = ProviderWatch(registry, sources.load, http, history)
-    serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log)
+    media = Media(sources.load, http, settings, auth, session_log)
+    serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log, media=media)
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
@@ -154,6 +157,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             Route("/health", _health),
             Route("/", _root),
             *serving.routes(),
+            *media.routes(),
+            *media_api.routes(auth, media),
             *account.routes(auth),
             *connections.routes(auth, sources, registry, http),
             *overview.routes(auth, registry, sources, http, history),

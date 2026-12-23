@@ -26,6 +26,7 @@ import ConnectionsPage from './ConnectionsPage.vue'
 import DashboardPage from './DashboardPage.vue'
 import KeysPage from './KeysPage.vue'
 import LoginPage from './LoginPage.vue'
+import MediaPage from './MediaPage.vue'
 import ModelsPage from './ModelsPage.vue'
 import ProviderPage from './ProviderPage.vue'
 import RoutesPage from './RoutesPage.vue'
@@ -35,15 +36,16 @@ import SetupPage from './SetupPage.vue'
 const PAGES: Record<string, Component> = {
   '/dashboard': DashboardPage, '/routes/:view(cooldowns)?': RoutesPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
   '/analysis/:view(speed|reliability|tokens|benchmarks)?': AnalysisPage,
-  '/connections': ConnectionsPage, '/keys': KeysPage, '/sessions/:id?': SessionsPage, '/login': LoginPage, '/setup': SetupPage,
+  '/media': MediaPage, '/connections': ConnectionsPage, '/keys': KeysPage, '/sessions/:id?': SessionsPage, '/login': LoginPage, '/setup': SetupPage,
 }
 
 beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
-  // jsdom has neither.
+  // jsdom has none of these.
   HTMLDialogElement.prototype.showModal = function () { this.open = true }
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  Blob.prototype.text = function () { return new Promise((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(this) }) }
   HTMLElement.prototype.showPopover = HTMLElement.prototype.hidePopover = () => {}
 })
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
@@ -549,4 +551,24 @@ test('chart axes end on clean numbers at or above the highest value', () => {
   expect(axis(9000)).toEqual([0, 5000, 10000])
   expect([change(110, 100), change(80, 100), change(5, 0), change(100, 100), points(.9, .95), points(null, .5)]).toEqual(['10% ↑', '20% ↓', undefined, 'Same', '5 pts ↓', undefined])
   expect([duration(640), duration(1500), duration(90_000), duration(null)]).toEqual(['640 ms', '1.5 s', '1.5 min', 'No data'])
+})
+
+test('media: a chosen model is saved and shown, and a test shows its answer or its failure', async () => {
+  const { page } = await open('/media')
+  const press = (name: string) => page.find(`button[aria-label="${name}"]`).trigger('click')
+  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('5 of 8'))
+  await press('Choose the Embeddings model')
+  await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3)) // no Automatic: vectors do not mix
+  await page.findAll('.option')[0].trigger('click')
+  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('6 of 8'))
+  expect(page.find('.media-row').text()).toContain('bge-m3')
+
+  await press('Test Embeddings')
+  await page.find('form.form').trigger('submit')
+  await vi.waitFor(() => expect(page.find('.answer').text()).toContain('One vector of 1024 numbers.'), 3000)
+  await press('Test Transcription')
+  await flushPromises()
+  await page.find('form.form').trigger('submit')
+  expect(page.find('.answer').text()).toBe('Choose a file first.')
+  page.unmount()
 })

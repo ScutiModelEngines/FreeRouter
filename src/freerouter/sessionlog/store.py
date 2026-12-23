@@ -78,6 +78,12 @@ class SessionStore:
 
     def add(self, record: TurnRecord) -> None:
         """Save a turn as given: the caller masks it first."""
+        if not record.kept:
+            with self._write() as db:
+                stats.add(db, secrets.token_hex(12), "", record.at, record.client_id, record.public_model, record.status,
+                          record.error, json.dumps([asdict(item) for item in record.attempts]), record.first_ms,
+                          record.total_ms, None)
+            return
         with self._write() as db:
             row = None
             if record.session_id:

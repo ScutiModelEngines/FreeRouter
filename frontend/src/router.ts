@@ -22,6 +22,7 @@ const routes = [
   { path: '/dashboard/:id', name: 'provider', component: () => import('./pages/ProviderPage.vue'), meta: { title: 'Provider' } },
   { path: '/models', name: 'models', component: () => import('./pages/ModelsPage.vue'), meta: { title: 'Models' } },
   { path: '/routes/:view(cooldowns)?', name: 'routes', component: () => import('./pages/RoutesPage.vue'), meta: { title: 'Routes' } },
+  { path: '/media', name: 'media', component: () => import('./pages/MediaPage.vue'), meta: { title: 'Media' } },
   { path: '/benchmark/:view(plan|results|history)?', name: 'benchmark', component: () => import('./pages/BenchmarkPage.vue'), meta: { title: 'Benchmark' } },
   ...Object.entries(LISTS).map(([kind, { path, title }]) => ({ path, component: () => import('./pages/AnalysisListPage.vue'), props: { kind }, meta: { title } })),
   { path: '/analysis/:view(speed|reliability|tokens|benchmarks)?', name: 'analysis', component: () => import('./pages/AnalysisPage.vue'), meta: { title: 'Analysis' } },

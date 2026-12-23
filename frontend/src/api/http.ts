@@ -23,17 +23,35 @@ function unreadable(error: unknown, message: string, status: number): unknown {
   return error instanceof DOMException && error.name === 'AbortError' ? error : new ApiError(message, status)
 }
 
-export async function request<T>(path: string, { method = 'GET', body, signal }: RequestOptions = {}): Promise<T> {
+async function send(path: string, { method = 'GET', body, signal }: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {}
   if (method !== 'GET') headers['X-FreeRouter-UI'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  let response: Response
+  const form = body instanceof FormData // the browser sets its content type
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
   try {
     // Relative, so the page's <base href> applies.
-    response = await fetch('api/' + path, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) })
+    return await fetch('api/' + path, { method, headers, signal, body: body === undefined || form ? body : JSON.stringify(body) })
   } catch (error) {
     throw unreadable(error, 'FreeRouter could not be reached.', 0)
   }
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return read<T>(path, await send(path, options))
+}
+
+/** An answer that can be a file; a failure is still JSON. */
+export async function requestFile(path: string, options: RequestOptions): Promise<{ blob: Blob; provider: string | null }> {
+  const response = await send(path, options)
+  if (!response.ok) await read(path, response)
+  try {
+    return { blob: await response.blob(), provider: response.headers.get('x-freerouter-provider') }
+  } catch (error) {
+    throw unreadable(error, 'The answer broke off.', 0)
+  }
+}
+
+async function read<T>(path: string, response: Response): Promise<T> {
   if (response.status === 204) return undefined as T
   let data: unknown
   try {

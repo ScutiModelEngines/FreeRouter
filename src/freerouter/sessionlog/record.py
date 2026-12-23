@@ -27,3 +27,4 @@ class TurnRecord:
     reported_model: str | None
     first_ms: float | None
     total_ms: float
+    kept: bool = True  # False: counted for Analysis, but in no session

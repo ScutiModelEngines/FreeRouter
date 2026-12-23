@@ -40,6 +40,7 @@ FreeRouter speaks the Anthropic and the OpenAI API. Send the client key as `x-ap
 | `POST /v1/responses` | OpenAI Responses, streamed or whole |
 | `POST /v1/messages/count_tokens` | Estimates the tokens of a message |
 | `GET /v1/models` | Lists the models and whether each is ready |
+| `GET /v1/models?kind=image` | Lists one kind that is not chat, or every kind with `?kind=all` |
 | `GET /v1/route?session=<id>` | Shows which provider and model a session is using |
 | `GET /health` | Answers `{"status": "ok"}` without a key, also when providers are down |
 
@@ -66,7 +67,29 @@ Codex warns that it has no metadata for the model and uses its defaults.
 - Tools that OpenAI runs itself, such as `web_search`, are left out without an error in Responses. Function, custom and namespaced tools work.
 - `response_format` and `text.format` go to the provider unchanged. A free model may ignore them.
 - `n` above 1, `logprobs`, audio and the old `functions` field are refused. `seed`, penalties and reasoning settings are ignored.
-- There are no embeddings, image or audio endpoints.
+
+### Embeddings, images, audio and more
+
+These calls have the same addresses as in LocalRouter and take the same client key. The model name is optional.
+
+| Call | Model | Must have |
+|---|---|---|
+| `POST /v1/embeddings` | `freemodels-embedding` | `input` |
+| `POST /v1/rerank` | `freemodels-rerank` | `query`, `documents` |
+| `POST /v1/audio/speech` | `freemodels-speech` | `input` |
+| `POST /v1/audio/transcriptions` | `freemodels-transcription` | an uploaded `file` |
+| `POST /v1/images/generations` | `freemodels-image` | `prompt` |
+| `POST /v1/videos/generations` | `freemodels-video` | `prompt` |
+| `POST /v1/systemone` | `freemodels-decision` | `state`, `questions` |
+| `POST /v1/ocr` | `freemodels-ocr` | an uploaded `file`, or a `document` |
+
+- The **Media** page shows which model answers each kind. You can choose the model there and send a test.
+- If a route fails, the next free one answers, and the failed one rests. The `x-freerouter-provider` header names the provider that answered.
+- **Embeddings never change model by themselves**, because vectors of different models do not mix. Choose the model on the Media page first.
+- Only free models are used by themselves. A model whose provider names no price is used only if you choose it, and it may cost money. A model with a price is never listed.
+- Which kinds really work depends on the keys you saved in FreeLLMAPI and OmniRoute. Use **Test** to find out.
+- An image comes back as `b64_json` unless you ask for `response_format: "url"`. A video can take up to 5 minutes.
+- These requests are counted in Analysis. Their content is not saved.
 
 `run.bat` option 6 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
 

@@ -34,8 +34,9 @@ def outcome_of(error: Exception, timed_out: bool) -> str:
 
 
 class Trace:
-    def __init__(self, log: SessionLog | None, client_id: str, session_id: str) -> None:
+    def __init__(self, log: SessionLog | None, client_id: str, session_id: str, kept: bool = True) -> None:
         self._log = log
+        self._kept = kept
         self._client_id = client_id
         self._session_id = session_id
         self._at = time.time()
@@ -95,7 +96,8 @@ class Trace:
             return
         self._log.record(TurnRecord(
             self._client_id, self._session_id, self._at, self.public_model, self.request, self._answer(),
-            self.status, self.error, self._attempts, self.reported_model, self.first_ms, elapsed_ms(self._started)))
+            self.status, self.error, self._attempts, self.reported_model, self.first_ms, elapsed_ms(self._started),
+            self._kept))
 
     def _answer(self) -> dict | None:
         translator = self.translator

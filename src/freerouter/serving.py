@@ -15,6 +15,7 @@ from .choices import choice_label, choice_of_public
 from .errors import RouterError
 from .gateway import Gateway
 from .live import LiveRoutes
+from .media import Media
 from .openai import ChatWire, ResponsesWire
 from .pinned import PinnedModels
 from .pins import PinStore
@@ -118,8 +119,9 @@ def _builder(body: dict, mapping: dict[str, str]) -> Callable[..., dict]:
 class Serving:
     def __init__(self, registry: Registry, gateway: Gateway, pins: PinStore, live: LiveRoutes,
                  pinned: PinnedModels, auth: Auth, ping_interval: float = 15,
-                 log: SessionLog | None = None) -> None:
+                 log: SessionLog | None = None, media: Media | None = None) -> None:
         self._log = log
+        self._media = media
         self._registry = registry
         self._pins = pins
         self._live = live
@@ -144,6 +146,9 @@ class Serving:
 
     async def models(self, request: Request) -> Response:
         await self._auth.require_client(request)
+        # Only on request: apps offer every row of the plain list as a chat model.
+        if self._media and (kind := request.query_params.get("kind", "chat")) != "chat":
+            return JSONResponse({"object": "list", "data": await self._media.listing(kind)})
         rows = (await choices(self._registry, self._pinned))["models"]
         return JSONResponse({"object": "list", "data": [{"type": "model", "object": "model", "created": 0, "owned_by": "freerouter", "id": row["id"], "display_name": row["label"], "available": row["available"],
                                        "tier": row["tier"], "group": row["group"], "pinned": row["pinned"]}

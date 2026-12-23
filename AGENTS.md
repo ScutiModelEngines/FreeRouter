@@ -19,6 +19,7 @@ Modules in `src/freerouter/`:
 - `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
 - `serving.py`, `serving_stream.py` - `/v1` routes, failover and the streamed answer. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over.
 - `wire.py` - what an API format must do; `openai/` - the two OpenAI formats, translated to and from the Anthropic form that routing, pins and records use.
+- `media/` - everything that is not chat (`kinds.py` lists the kinds): free routes, failover, no content kept. `api/media.py` serves the Media page.
 - `gateway.py` - calls to a provider. `registry/` - discovery, tiers, evidence, history, cooldowns, imports.
 - `serving_record.py` builds the one record of each request; `sessionlog/` masks, queues and stores it in `sessions.db`.
 - `sessionlog/stats.py` - numbers of each turn in their own small table; `analysis.py` turns them into the charts of `/api/analysis`.
@@ -50,6 +51,7 @@ Modules in `src/freerouter/`:
 - A tier drops a route from its first choices when it writes at under half the best measured tok/s (answers of 100+ tokens).
 - State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and key: changing one drops them.
+- Media: embeddings never switch model; a model without a known price answers only when the user chose it; a priced one is never listed. `/v1/models` stays chat only unless `?kind=` asks, because ClaudeBridge offers every row as a chat model.
 - Pins and live routes are per client key and session.
 - FreeClaudeCode's model list carries no price; its routes need verified or opted-in free pricing.
 - OpenLLM counts only `OPENLLM_FREE_MODELS` (`registry/catalog_rows.py`) as free without a price, and a limit cools the whole provider.

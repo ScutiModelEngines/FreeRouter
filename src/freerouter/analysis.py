@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from .media.kinds import PUBLIC_IDS
 from .serving_record import CLIENT_LEFT
 
 HOUR, DAY = 3600, 86400
@@ -96,7 +97,7 @@ class Analysis:
         self._add_attempts(attempts[:-1] if left and attempts and attempts[-1]["outcome"] == "error" else attempts, bucket)
         if attempts and not left:
             self._failover["none" if result == "failed" else "first" if len(attempts) == 1 else "other"] += 1
-        if result == "answered":
+        if result == "answered" and turn["model"] not in PUBLIC_IDS:  # a video's minutes say nothing about chat
             self._add_answer(turn, attempts, bucket)
 
     def _add_attempts(self, attempts: list[dict], bucket: int) -> None:

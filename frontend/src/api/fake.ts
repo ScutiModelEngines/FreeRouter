@@ -1,6 +1,7 @@
 // The demo transport of ?fake=1: no server calls; changes last until the page reloads.
 import { fakeAnalysis } from './fake-analysis'
 import * as demo from './fake-data'
+import { fakeMedia } from './fake-media'
 import { fakeRecords } from './fake-sessions'
 import { ApiError } from './http'
 import { benchmarkProgress } from '../lib/freemodels-ui'
@@ -57,6 +58,8 @@ export function fakeTransport(): Transport {
     ...fakeRecords(),
 
     async getAnalysis(range, _signal, full) { return fakeAnalysis(range, full) },
+
+    ...fakeMedia(),
 
     async getAuth() { return { setup: false, signed_in: signedIn } },
     async setup() { signedIn = true },

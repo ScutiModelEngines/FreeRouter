@@ -30,7 +30,7 @@ test("dragging a page moves it, keeps the order and does not open the page", asy
   await models.trigger("pointerup", at(50 + 66))
   await models.trigger("click", {button: 0})
   await flushPromises()
-  expect(labels().slice(0, 4)).toEqual(["Dashboard", "Routes", "Benchmark", "Models"])
+  expect(labels().slice(0, 4)).toEqual(["Dashboard", "Routes", "Media", "Models"])
   expect(router.currentRoute.value.path).toBe("/dashboard")
   expect(page.findAll(".shell-tabs a")[3]!.text()).toBe("Models")
   page.unmount()
@@ -57,7 +57,7 @@ test("a press without a move opens the page, and Escape cancels a drag", async (
 test("Alt and arrow keys move a page; a saved order without a newer page still shows it", async () => {
   localStorage.setItem(KEY, "/keys,/gone,/dashboard,/keys")
   const {page, labels} = await shell()
-  expect(labels()).toHaveLength(8)
+  expect(labels()).toHaveLength(9)
   expect(labels()[0]).toBe("Keys")
   await page.findAll(".shell-rail a")[0]!.trigger("keydown", {key: "ArrowDown", altKey: true})
   expect(labels()[1]).toBe("Keys")

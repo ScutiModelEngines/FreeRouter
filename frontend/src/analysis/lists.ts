@@ -7,10 +7,12 @@ export interface Names { models: Map<string, string>; clients: Map<string, strin
 
 export async function loadNames(api: Transport, signal: AbortSignal): Promise<Names> {
   // Without the catalog the lists show the model IDs.
-  const [clients, choices] = await Promise.all([api.listClients(signal), api.getFreeModelsChoices(signal).catch(() => ({ models: [] }))])
+  const [clients, choices, media] = await Promise.all([api.listClients(signal), api.getFreeModelsChoices(signal).catch(() => ({ models: [] })),
+    api.getMedia(signal).catch(() => ({ kinds: [] }))])
   return {
     clients: new Map(clients.map((client) => [client.id, client.name])),
-    models: new Map(choices.models.flatMap((model) => model.id && model.label ? [[model.id, model.label] as const] : [])),
+    models: new Map([...choices.models.flatMap((model) => model.id && model.label ? [[model.id, model.label] as const] : []),
+      ...media.kinds.map((kind) => [kind.model, kind.label] as const)]),
   }
 }
 

@@ -16,7 +16,7 @@ from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, R
 from .providers import PROVIDER_IDS
 
 _NOT_PAGES = ("/api", "/v1", "/admin")  # JSON 404 below these, never the page
-_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/connections", "/keys", "/login", "/setup", "/sessions",
+_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/media", "/connections", "/keys", "/login", "/setup", "/sessions",
            "/analysis", "/analysis/speed", "/analysis/reliability", "/analysis/tokens", "/analysis/benchmarks",
            "/analysis/requested-models", "/analysis/client-keys", "/analysis/fastest-models",
            "/analysis/slowest-models", "/analysis/failing-models", "/analysis/token-models",
@@ -36,6 +36,7 @@ def _policy(index: str, frame_ancestors: str) -> str:
         f"script-src 'self' {hashes}".rstrip(),
         "style-src 'self' 'unsafe-inline'",  # index.html's <style> and Vue's style bindings
         "img-src 'self' data:",
+        "media-src 'self' blob:",  # the sound or video of a test
         "frame-src 'self' http: https:",  # the providers' own pages, on their own ports
         f"frame-ancestors 'self' {ancestors}".rstrip(),
         "base-uri 'self'",  # main.ts makes the relative <base> absolute

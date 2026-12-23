@@ -136,7 +136,31 @@ export interface AnalysisData {
   }
 }
 
+export type MediaKindId = 'embedding' | 'rerank' | 'speech' | 'transcription' | 'image' | 'video' | 'decision' | 'ocr'
+/** `free` false: its provider names no price. */
+export interface MediaModel { router: string; model_id: string; free: boolean }
+type MediaPlace = Omit<MediaModel, 'free'>
+/** One kind of work that is not chat. */
+export interface MediaKind {
+  id: MediaKindId; label: string; model: string; path: string
+  state: 'ready' | 'resting' | 'choose' | 'missing' | 'none'
+  /** Another model never steps in. */
+  one_model: boolean
+  options: number; free: number
+  /** Null: chosen automatically. */
+  chosen: MediaPlace | null
+  current: MediaPlace | null
+  resting_until: number | null
+  last: (MediaPlace & { at: number; ok: boolean; ms: number; message: string | null }) | null
+}
+export interface MediaAnswer { blob: Blob; provider: string | null }
+
 export interface Transport {
+  getMedia(signal?: AbortSignal): Promise<{ kinds: MediaKind[] }>
+  getMediaModels(kind: MediaKindId, signal?: AbortSignal): Promise<{ models: MediaModel[] }>
+  putMediaModel(kind: MediaKindId, model: MediaPlace | null): Promise<MediaKind>
+  testMedia(kind: MediaKindId, body: Record<string, unknown> | FormData, signal?: AbortSignal): Promise<MediaAnswer>
+
   getAnalysis(range: AnalysisRange, signal?: AbortSignal, full?: boolean): Promise<AnalysisData>
 
   getAutoProbe(signal?: AbortSignal): Promise<AutoProbeStatus>

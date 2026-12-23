@@ -1,5 +1,5 @@
 import type { InjectionKey } from 'vue'
-import { request, UnauthorizedError } from './http'
+import { request, requestFile, UnauthorizedError } from './http'
 import type { RequestOptions } from './http'
 import type { BenchmarkSummary, Transport } from './types'
 
@@ -12,9 +12,9 @@ const part = encodeURIComponent
 
 /** `onUnauthorized` runs on every UnauthorizedError, before the caller sees it. */
 export function httpTransport(onUnauthorized?: () => void): Transport {
-  async function call<T>(path: string, options?: RequestOptions): Promise<T> {
+  async function call<T>(path: string, options: RequestOptions = {}, ask: (path: string, options: RequestOptions) => Promise<T> = request): Promise<T> {
     try {
-      return await request<T>(path, options)
+      return await ask(path, options)
     } catch (error) {
       if (error instanceof UnauthorizedError) onUnauthorized?.()
       throw error
@@ -28,6 +28,11 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
   return {
     // The minutes ahead of UTC, so days start at the viewer's midnight.
     getAnalysis: (range, signal, full) => get(`analysis?range=${range}&offset=${-new Date().getTimezoneOffset()}${full ? '&full=1' : ''}`, signal),
+
+    getMedia: (signal) => get('media', signal),
+    getMediaModels: (kind, signal) => get(`media/${kind}/models`, signal),
+    putMediaModel: (kind, model) => put('media/' + kind, { model }),
+    testMedia: (kind, body, signal) => call(`media/${kind}/test`, { method: 'POST', body, signal }, requestFile),
 
     getAutoProbe: (signal) => get('autoprobe', signal),
     putAutoProbe: (enabled, dailyRequests) => put('autoprobe', { enabled, daily_requests: dailyRequests }),
