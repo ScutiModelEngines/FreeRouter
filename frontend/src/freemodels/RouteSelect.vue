@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { transportKey } from '../api/api'
 import type { FreeModels, RouteCandidate } from '../api/api'
 import { routeMatches } from '../lib/freemodels-ui'
 import Icon from '../ui/Icon.vue'
+import PageNav from '../ui/PageNav.vue'
+import { usePages } from '../ui/usePages'
 import { press } from '../ui/usePress'
 import { errorText, ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
 
@@ -23,6 +25,11 @@ const fetchButton = ref<HTMLButtonElement>()
 
 const candidates = computed(() => usableCandidates(props.data))
 const visible = computed(() => candidates.value.filter((row) => !props.off.has(row.router) && routeMatches(row, filter.value)))
+const PAGE_SIZE = 50
+const { page, offset } = usePages(() => visible.value.length, PAGE_SIZE)
+const list = ref<HTMLElement>()
+watch(() => [filter.value, ...props.off].join(), () => { page.value = 0 })
+watch(page, () => { if (list.value) list.value.scrollTop = 0 })
 const providers = computed(() => ROUTER_OPTIONS
   .map(([router, label]) => {
     const own = candidates.value.filter((row) => row.router === router)
@@ -104,8 +111,8 @@ async function enable(row: RouteCandidate, event: Event) {
     <p v-if="!candidates.length && loading" class="row small muted" role="status"><span class="spinner" /> Loading routes…</p>
     <p v-else-if="!candidates.length" class="small muted">No routes discovered yet. Set up a provider on <RouterLink to="/connections">Connections</RouterLink>, then fetch the catalog.</p>
     <p v-else-if="!visible.length" class="small muted">{{ filter.trim() ? 'No routes match this search.' : 'Every provider is off.' }}</p>
-    <div v-else class="freemodels-route-list">
-      <div v-for="row in visible" :key="routesKey(row)" class="freemodels-route-card">
+    <div v-else ref="list" class="freemodels-route-list">
+      <div v-for="row in visible.slice(offset, offset + PAGE_SIZE)" :key="routesKey(row)" class="freemodels-route-card">
         <label class="freemodels-route" :title="`${row.model_id}\n${routerLabel(row.router)} · upstream ${row.upstream_id}\n${detail(row)}`">
           <input type="checkbox" :checked="selected.has(routesKey(row))" @change="toggleRoute(row, $event)" />
           <span class="freemodels-route-text">
@@ -121,5 +128,6 @@ async function enable(row: RouteCandidate, event: Event) {
         </button>
       </div>
     </div>
+    <PageNav v-model:page="page" :total="visible.length" :size="PAGE_SIZE" />
   </fieldset>
 </template>

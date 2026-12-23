@@ -16,6 +16,8 @@ import AnalysisPage from './AnalysisPage.vue'
 import type { BenchmarkSnapshot } from '../api/api'
 import ExcludedRoutes from '../freemodels/ExcludedRoutes.vue'
 import ScheduledRoutes from '../freemodels/ScheduledRoutes.vue'
+import type { SelectedRoute } from '../freemodels/constants'
+import RouteSelect from '../freemodels/RouteSelect.vue'
 import RunResults from '../freemodels/RunResults.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
@@ -313,6 +315,25 @@ test('excluded routes of a plan show 50 rows per page', async () => {
   await list.findAll('.pager button')[1].trigger('click')
   expect(list.findAll('tbody tr')).toHaveLength(10)
   expect(list.find('tbody').text()).toContain('model-51')
+  list.unmount()
+})
+
+test('benchmark setup lists 50 routes per page, and a search starts at the first page and keeps the selection', async () => {
+  const data = await fakeTransport().getFreeModels()
+  const candidates = Array.from({ length: 120 }, (_, index) => ({ ...data.candidates[0], model_id: `model-${index + 1}` }))
+  const selected = new Map<string, SelectedRoute>()
+  const list = mount(RouteSelect, {
+    props: { data: { ...data, candidates }, loading: false, selected, off: new Set<string>(), reload: async () => {} },
+    global: { provide: { [transportKey as symbol]: fakeTransport() }, stubs: { RouterLink: true } },
+  })
+  const names = () => list.findAll('.freemodels-route-card strong').map((item) => item.text())
+  expect([names().length, list.find('.pager').text()]).toEqual([50, expect.stringContaining('1–50 of 120')])
+  await list.findAll('.pager button')[1].trigger('click')
+  expect(names()[0]).toBe('model-51')
+  await list.find('.freemodels-route-card input').setValue(true)
+  await list.find('input[type=search]').setValue('model-1')
+  expect(names()[0]).toBe('model-1')
+  expect([...selected.values()].map((route) => route.model_id)).toEqual(['model-51'])
   list.unmount()
 })
 

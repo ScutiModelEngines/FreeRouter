@@ -40,7 +40,7 @@ export function barsOf(kind: ListKind, { traffic, speed, reliability, tokens }: 
     case 'slowest': return speed.slowest.map(timed)
     case 'failing': return reliability.models.map((item) => {
       const { name, where, icon } = modelBar(item)
-      return { name, icon, value: item.failed, text: number(item.failed), note: `${where} · of ${number(item.tried)} tries` }
+      return { name, icon, value: item.failed, text: number(item.failed), note: `${where} · of ${number(item.tried)} ${item.tried === 1 ? 'try' : 'tries'}` }
     })
     case 'tokens': return tokens.models.map((item) => {
       const { name, where, icon } = modelBar(item)
