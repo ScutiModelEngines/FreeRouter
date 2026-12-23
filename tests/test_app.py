@@ -72,7 +72,7 @@ def test_health_answers_without_asking_a_provider(site):
 def test_pages_have_a_base_that_fits_their_depth(site):
     start = site.get("/")
     assert start.is_redirect and start.headers["location"].lstrip("./") == "dashboard"
-    for path, base in (("/dashboard", "./"), ("/login", "./"), ("/dashboard/omniroute", "../")):
+    for path, base in (("/dashboard", "./"), ("/login", "./"), ("/dashboard/omniroute", "../"), ("/routes/cooldowns", "../")):
         page = site.get(path)
         assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
         assert re.search(r"<head>\s*<base href=\"([^\"]+)\"", page.text).group(1) == base, path

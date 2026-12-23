@@ -27,8 +27,8 @@ const loading = computed(() => !data.value && !error.value)
 const ids = computed(() => data.value?.overview.providers.map((provider) => provider.id) ?? PROVIDER_IDS)
 const RECENT = 5
 const LISTS = [
-  { kind: 'recent', title: 'Recently used routes', to: '/dashboard/routes' },
-  { kind: 'cooldowns', title: 'Active cooldowns', to: '/dashboard/routes/cooldowns' },
+  { kind: 'recent', title: 'Recently used routes', to: '/routes' },
+  { kind: 'cooldowns', title: 'Active cooldowns', to: '/routes/cooldowns' },
 ] as const
 </script>
 

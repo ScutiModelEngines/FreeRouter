@@ -18,7 +18,7 @@ import RoutesPage from './RoutesPage.vue'
 import SetupPage from './SetupPage.vue'
 
 const PAGES: Record<string, Component> = {
-  '/dashboard': DashboardPage, '/dashboard/routes/:view(cooldowns)?': RoutesPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
+  '/dashboard': DashboardPage, '/routes/:view(cooldowns)?': RoutesPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
   '/connections': ConnectionsPage, '/keys': KeysPage, '/login': LoginPage, '/setup': SetupPage,
 }
 
@@ -235,12 +235,12 @@ test('the dashboard shows every provider and its labels while loading, then five
   await vi.waitFor(() => expect(page.find('.dash-value').exists()).toBe(false))
   expect(page.findAll('.dash-panels table').map((table) => table.findAll('tbody tr').length)).toEqual([5, 5])
   expect(page.text()).toContain('Smart tiers')
-  expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/dashboard/routes', '/dashboard/routes/cooldowns'])
+  expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/routes', '/routes/cooldowns'])
 })
 
 test('the routes page lists everything and switches lists with the segmented button', async () => {
   const overview = await fakeTransport().getOverview()
-  const { page, router } = await open('/dashboard/routes')
+  const { page, router } = await open('/routes')
   expect(page.findAll('tbody tr')).toHaveLength(overview.recent_routes.length)
   await router.push(page.findAll('.segmented a')[1].attributes('href')!)
   await flushPromises()

@@ -38,7 +38,7 @@
   .shell-mhead { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; flex: none; background: var(--bg); }
   .shell-mhead .shell-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
   .shell-mhead .icon-button { width: 44px; height: 44px; margin-inline-end: -8px; }
-  .shell-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); min-height: 64px; padding-block-end: env(safe-area-inset-bottom); background: var(--bg); }
+  .shell-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 64px; padding-block-end: env(safe-area-inset-bottom); background: var(--bg); }
   .shell-tabs .shell-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; color: var(--muted); text-decoration: none; font-size: 11px; }
   .shell-tabs .shell-tab .icon { width: 24px; height: 24px; }
   .shell-tabs .shell-tab[aria-current="page"] { color: var(--accent); font-weight: 600; }
@@ -47,4 +47,8 @@
   .icon-button { width: 44px; height: 44px; }
   .primary:not(.icon-button), .secondary:not(.icon-button), button.error:not(.icon-button), .dialog-actions button:not(.icon-button) { min-height: 44px; }
   textarea, select, input:not([type=checkbox]) { font-size: 16px; }
+}
+/* Seven labels do not fit beside each other on a phone, so only the open page shows its label. */
+@media (max-width: 539px) {
+  .shell-tabs .shell-tab:not([aria-current="page"]) span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 }

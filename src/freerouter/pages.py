@@ -16,7 +16,7 @@ from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, R
 from .providers import PROVIDER_IDS
 
 _NOT_PAGES = ("/api", "/v1", "/admin")  # JSON 404 below these, never the page
-_ROUTES = {"/dashboard", "/models", "/connections", "/keys", "/login", "/setup", "/sessions",
+_ROUTES = {"/dashboard", "/models", "/routes", "/routes/cooldowns", "/connections", "/keys", "/login", "/setup", "/sessions",
            "/benchmark", "/benchmark/plan", "/benchmark/results", "/benchmark/history",
            *(f"/dashboard/{provider_id}" for provider_id in PROVIDER_IDS)}
 _SESSION_PAGE = re.compile(r"/sessions/[A-Za-z0-9_-]+")  # one session, by its ID

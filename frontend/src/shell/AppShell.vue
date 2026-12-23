@@ -9,6 +9,7 @@ const emit = defineEmits<{signOut: []}>()
 const NAV = [
   {to: "/dashboard", label: "Dashboard", icon: "dashboard"},
   {to: "/models", label: "Models", icon: "models"},
+  {to: "/routes", label: "Routes", icon: "routes"},
   {to: "/benchmark", label: "Benchmark", icon: "benchmark"},
   {to: "/sessions", label: "Sessions", icon: "clock"},
   {to: "/connections", label: "Connections", icon: "connections"},

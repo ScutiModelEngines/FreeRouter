@@ -12,11 +12,11 @@ const { data, error, restart } = usePoll((signal) => api.getOverview(signal), 15
 </script>
 
 <template>
-  <div class="page dash">
+  <div class="page dash routes-page">
     <h2 class="sr-only">Routes</h2>
     <nav class="segmented" aria-label="Route lists">
-      <RouterLink to="/dashboard/routes" :aria-current="kind === 'recent' ? 'page' : undefined">Recently used</RouterLink>
-      <RouterLink to="/dashboard/routes/cooldowns" :aria-current="kind === 'cooldowns' ? 'page' : undefined">Active cooldowns</RouterLink>
+      <RouterLink to="/routes" :aria-current="kind === 'recent' ? 'page' : undefined">Recently used</RouterLink>
+      <RouterLink to="/routes/cooldowns" :aria-current="kind === 'cooldowns' ? 'page' : undefined">Active cooldowns</RouterLink>
     </nav>
     <p class="muted small">
       {{ kind === 'recent' ? 'The last 100 routes used, newest first.' : 'Routes that Smart routing skips until they reset, soonest first.' }}
@@ -26,11 +26,15 @@ const { data, error, restart } = usePoll((signal) => api.getOverview(signal), 15
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
       <button v-if="!data" class="secondary" type="button" @click="restart()">Retry</button>
     </p>
-    <RouteTable v-if="data || !error" :kind="kind" :overview="data" />
+    <RouteTable v-if="data || !error" :key="kind" :kind="kind" :overview="data" />
     <p v-if="!data && !error" class="sr-only" role="status">Loading routes…</p>
   </div>
 </template>
 
 <style scoped>
-.segmented { width: min(100%, 340px); }
+.segmented { flex: none; width: min(100%, 340px); }
+/* Only the table scrolls. It ends at its last row when everything fits. */
+.routes-page { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.table-wrap { min-height: 120px; overflow-y: auto; scrollbar-gutter: stable; }
+.table-wrap :deep(th) { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
 </style>

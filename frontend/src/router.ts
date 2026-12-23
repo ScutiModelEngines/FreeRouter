@@ -18,9 +18,9 @@ declare module 'vue-router' {
 const routes = [
   { path: '/', redirect: '/dashboard' },
   { path: '/dashboard', name: 'dashboard', component: DashboardPage, meta: { title: 'Dashboard' } },
-  { path: '/dashboard/routes/:view(cooldowns)?', name: 'routes', component: () => import('./pages/RoutesPage.vue'), meta: { title: 'Routes' } },
   { path: '/dashboard/:id', name: 'provider', component: () => import('./pages/ProviderPage.vue'), meta: { title: 'Provider' } },
   { path: '/models', name: 'models', component: () => import('./pages/ModelsPage.vue'), meta: { title: 'Models' } },
+  { path: '/routes/:view(cooldowns)?', name: 'routes', component: () => import('./pages/RoutesPage.vue'), meta: { title: 'Routes' } },
   { path: '/benchmark/:view(plan|results|history)?', name: 'benchmark', component: () => import('./pages/BenchmarkPage.vue'), meta: { title: 'Benchmark' } },
   { path: '/sessions/:id?', name: 'sessions', component: () => import('./pages/SessionsPage.vue'), meta: { title: 'Sessions' } },
   { path: '/connections', name: 'connections', component: () => import('./pages/ConnectionsPage.vue'), meta: { title: 'Connections' } },
