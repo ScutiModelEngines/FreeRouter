@@ -153,6 +153,10 @@ test('the connect panel gives the address and header of the chosen API', async (
   const anthropic = values()[0]
   await page.findAll('.segmented button')[1].trigger('click')
   expect(values()).toEqual([`${anthropic}/v1`, 'Authorization: Bearer'])
+  await page.find('button[aria-label="Setup examples"]').trigger('click')
+  const examples = page.findAll('dialog[open] pre').map((block) => JSON.parse(block.text()))
+  expect(examples[0].env.ANTHROPIC_BASE_URL).toBe(anthropic)
+  expect(examples.slice(1).map((example) => example.provider.freerouter.options.baseURL)).toEqual([`${anthropic}/v1`, `${anthropic}/v1`])
 })
 
 test('a new key shows once, cannot be dismissed by accident, and is gone after Done', async () => {

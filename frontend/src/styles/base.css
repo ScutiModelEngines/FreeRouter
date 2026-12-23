@@ -125,6 +125,8 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
 .segmented::before { transform: translateX(var(--at, 0%)); }
 .segmented :is(a, button) { position: relative; display: grid; place-items: center; min-height: 32px; padding: 4px 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
 .segmented :is(a, button):is(:hover, [aria-current]) { color: var(--text); }
+.segmented button { border: 0; }
+.segmented button:is(:hover, :active):not(:disabled) { background: none; transform: none; } /* only the text lights up, as on links */
 
 /* Accordions: one boxed row with a chevron on the right that turns when open. */
 :root { interpolate-size: allow-keywords; }

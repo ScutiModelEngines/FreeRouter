@@ -4,6 +4,7 @@ import type { Client } from '../api/api'
 import ConfirmDialog from '../dashboard/ConfirmDialog.vue'
 import KeyCard from '../dashboard/KeyCard.vue'
 import NewKeyDialog from '../dashboard/NewKeyDialog.vue'
+import SetupDialog from '../dashboard/SetupDialog.vue'
 import { useApi, usePoll } from '../dashboard/util'
 import CopyButton from '../ui/CopyButton.vue'
 import Icon from '../ui/Icon.vue'
@@ -17,6 +18,7 @@ const target = ref<Client>()
 // The page's own address, so it also holds behind a proxy path.
 const root = new URL('.', document.baseURI).href.replace(/\/$/, '')
 const openai = ref(false)
+const examples = ref(false)
 const address = computed(() => openai.value ? `${root}/v1` : root)
 const header = computed(() => openai.value ? 'Authorization: Bearer' : 'x-api-key')
 
@@ -37,11 +39,13 @@ async function revoke() {
       <div class="intro">
         <h3>Connect an app</h3>
         <p class="small muted">Pick the API your app speaks, then give it this address and one of the keys below.</p>
+      </div>
+      <div class="tools">
         <div class="segmented" role="group" aria-label="API format">
           <button type="button" :aria-current="!openai || undefined" @click="openai = false">Anthropic</button>
           <button type="button" :aria-current="openai || undefined" @click="openai = true">OpenAI</button>
         </div>
-        <p class="small muted">{{ openai ? 'Chat Completions and Responses.' : 'Messages, as in Claude Code.' }}</p>
+        <button class="icon-button" type="button" aria-haspopup="dialog" aria-label="Setup examples" title="Setup examples" @click="examples = true"><Icon name="code" /></button>
       </div>
       <div class="value">
         <span class="small muted">Base address</span>
@@ -71,14 +75,15 @@ async function revoke() {
     <ConfirmDialog v-model:open="revoking" title="Revoke this key?" action="Revoke" :work="revoke">
       “{{ target?.name }}” stops working at once. This cannot be undone.
     </ConfirmDialog>
+    <SetupDialog v-model:open="examples" :root="root" />
   </div>
 </template>
 
 <style scoped>
-.connect { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px 24px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.connect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .intro, .value { display: grid; gap: 4px; min-width: 0; }
 .intro h3 { font-size: 15px; }
-.segmented { margin-block: 6px 2px; }
+.tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .box { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .box code { display: block; padding: 8px 40px 8px 12px; overflow-wrap: anywhere; }
 .box :deep(.icon-button) { top: calc(50% - 14px); width: 28px; height: 28px; }
@@ -91,6 +96,6 @@ async function revoke() {
 .plus { display: grid; place-items: center; width: 40px; height: 40px; margin-block-end: 6px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); transition: transform .2s cubic-bezier(.2, .8, .3, 1.4); }
 .new:hover .plus { transform: rotate(90deg); }
 .skeleton { border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-@media (max-width: 899px) { .connect { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 699px) { .connect { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 699px) { .cards { grid-auto-rows: auto; } .new { min-height: 150px; } .skeleton { min-height: 188px; } }
 </style>

@@ -5,6 +5,12 @@ dialog { border-radius: var(--radius); }
 [popover] { border-radius: var(--radius); }
 /* Every modal stays inside the window with a visible margin (--modal-gap on each side) and scrolls when it would be larger. */
 dialog { width: min(440px, 100%); max-width: calc(100vw - 2 * var(--modal-gap)); max-height: calc(var(--view-height) - 2 * var(--modal-gap)); padding: 16px; }
+/* Preset sizes: fixed, with a scrolling .dialog-body and room outside to press. */
+dialog[data-size=medium] { width: min(640px, 100vw - 96px); height: min(600px, var(--view-height) - 96px); max-width: none; max-height: none; overflow: hidden; }
+dialog[data-size=medium][open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding-inline-end: 6px; }
+dialog[data-size=medium] > .row { padding-inline-end: 10px; }
+.dialog-body { display: grid; align-content: start; gap: 18px; min-height: 0; padding-inline-end: 4px; overflow-y: auto; scrollbar-gutter: stable; }
+@media (max-width: 699px) { dialog[data-size=medium] { width: calc(100vw - 24px); height: min(600px, var(--view-height) - 112px); } }
 dialog::backdrop { background: #0e1112b8; }
 /* dialog-motion.ts keeps a closing dialog open and sets data-closing while modal-off plays, then really closes it. */
 dialog { transform-origin: 50% 50%; }
