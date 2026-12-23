@@ -1,4 +1,5 @@
 // The demo transport of ?fake=1: no server calls; changes last until the page reloads.
+import { fakeAnalysis } from './fake-analysis'
 import * as demo from './fake-data'
 import { fakeRecords } from './fake-sessions'
 import { ApiError } from './http'
@@ -54,6 +55,8 @@ export function fakeTransport(): Transport {
 
   return {
     ...fakeRecords(),
+
+    async getAnalysis(range) { return fakeAnalysis(range) },
 
     async getAuth() { return { setup: false, signed_in: signedIn } },
     async setup() { signedIn = true },

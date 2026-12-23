@@ -22,6 +22,7 @@ const routes = [
   { path: '/models', name: 'models', component: () => import('./pages/ModelsPage.vue'), meta: { title: 'Models' } },
   { path: '/routes/:view(cooldowns)?', name: 'routes', component: () => import('./pages/RoutesPage.vue'), meta: { title: 'Routes' } },
   { path: '/benchmark/:view(plan|results|history)?', name: 'benchmark', component: () => import('./pages/BenchmarkPage.vue'), meta: { title: 'Benchmark' } },
+  { path: '/analysis/:view(speed|reliability|tokens|benchmarks)?', name: 'analysis', component: () => import('./pages/AnalysisPage.vue'), meta: { title: 'Analysis' } },
   { path: '/sessions/:id?', name: 'sessions', component: () => import('./pages/SessionsPage.vue'), meta: { title: 'Sessions' } },
   { path: '/connections', name: 'connections', component: () => import('./pages/ConnectionsPage.vue'), meta: { title: 'Connections' } },
   { path: '/keys', name: 'keys', component: () => import('./pages/KeysPage.vue'), meta: { title: 'Keys' } },

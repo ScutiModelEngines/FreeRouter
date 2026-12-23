@@ -9,6 +9,8 @@ import { fakeTransport } from '../api/fake'
 import { keyState } from '../dashboard/util'
 import { byDay } from '../sessions/format'
 import AppDialog from '../ui/AppDialog.vue'
+import { axis, duration } from '../analysis/format'
+import AnalysisPage from './AnalysisPage.vue'
 import BenchmarkPage from './BenchmarkPage.vue'
 import ConnectionsPage from './ConnectionsPage.vue'
 import DashboardPage from './DashboardPage.vue'
@@ -22,6 +24,7 @@ import SetupPage from './SetupPage.vue'
 
 const PAGES: Record<string, Component> = {
   '/dashboard': DashboardPage, '/routes/:view(cooldowns)?': RoutesPage, '/dashboard/:id': ProviderPage, '/models': ModelsPage, '/benchmark/:view(plan|results|history)?': BenchmarkPage,
+  '/analysis/:view(speed|reliability|tokens|benchmarks)?': AnalysisPage,
   '/connections': ConnectionsPage, '/keys': KeysPage, '/sessions/:id?': SessionsPage, '/login': LoginPage, '/setup': SetupPage,
 }
 
@@ -343,4 +346,34 @@ test('the routes page shows 50 routes at a time and starts each list at its firs
   await router.push('/routes/cooldowns')
   await flushPromises()
   expect(page.find('.pager').text()).toContain('1–50 of 60')
+})
+
+test('the analysis page draws every view, switches a chart to its table and asks for the chosen time', async () => {
+  const views: Record<string, string> = {
+    '/analysis': 'Busiest hours', '/analysis/speed': 'Fastest models', '/analysis/reliability': 'Failover',
+    '/analysis/tokens': 'Tokens by model', '/analysis/benchmarks': 'Pass rate',
+  }
+  for (const [path, text] of Object.entries(views)) {
+    const { page, errors } = await open(path)
+    expect(page.text(), path).toContain(text)
+    expect(page.html(), path).not.toMatch(/NaN|undefined|Infinity/)
+    expect(errors, path).toEqual([])
+    page.unmount()
+  }
+  const asked = vi.fn(fakeTransport().getAnalysis)
+  const { page } = await open('/analysis', { getAnalysis: asked })
+  expect(page.text()).toContain('Demo laptop')
+  expect(page.text()).toContain('Deleted key (demo-gone)')
+  await page.find('[aria-label="Show table: Requests"]').trigger('click')
+  expect(page.findAll('.chart-table tbody tr')).toHaveLength(29)
+  await page.findAll('div.segmented button')[0].trigger('click')
+  await vi.waitFor(() => expect(page.findAll('.chart-table tbody tr')).toHaveLength(25))
+  expect(asked.mock.calls.map(([range]) => range)).toEqual(['7d', '24h'])
+})
+
+test('chart axes end on clean numbers at or above the highest value', () => {
+  expect(axis(1)).toEqual([0, .5, 1])
+  expect(axis(37)).toEqual([0, 10, 20, 30, 40])
+  expect(axis(9000)).toEqual([0, 5000, 10000])
+  expect([duration(640), duration(1500), duration(90_000), duration(null)]).toEqual(['640 ms', '1.5 s', '1.5 min', 'No data'])
 })

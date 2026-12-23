@@ -26,6 +26,9 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
   const remove = <T>(path: string) => call<T>(path, { method: 'DELETE' })
 
   return {
+    // The minutes ahead of UTC, so days start at the viewer's midnight.
+    getAnalysis: (range, signal) => get(`analysis?range=${range}&offset=${-new Date().getTimezoneOffset()}`, signal),
+
     getAutoProbe: (signal) => get('autoprobe', signal),
     putAutoProbe: (enabled, dailyRequests) => put('autoprobe', { enabled, daily_requests: dailyRequests }),
 

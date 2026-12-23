@@ -90,7 +90,43 @@ export interface SessionTurn {
 export interface SessionDetail extends SessionRow { items: SessionTurn[] }
 export interface SessionSettings { limit_gb: number; used_bytes: number; dropped: number }
 
+export type AnalysisRange = '24h' | '7d' | '30d' | 'all'
+export type TokenKind = 'input' | 'cached' | 'output'
+export type FailReason = 'timeout' | 'rate_limited' | 'rejected' | 'error'
+export interface ResultCounts { answered: number; failed: number; stopped: number }
+/** The rows below the top of a list are one row with no name. */
+export interface AnalysisModel { provider: string | null; model: string | null }
+export interface AnalysisSpeed { count: number; typical: number | null; slow: number | null }
+interface SpeedSeries { typical: (number | null)[]; slow: (number | null)[] }
+/** Every list of a series holds one value for each of `buckets`, the first at `start` (Unix seconds). */
+export interface AnalysisData {
+  start: number; bucket_s: number; buckets: number
+  /** False while turns from before this page are still being counted. */
+  complete: boolean
+  totals: { requests: number; success_rate: number | null; first_ms: number | null; tokens: number | null }
+  traffic: Record<keyof ResultCounts, number[]> & {
+    /** Monday first, 24 hours each. */
+    hours: number[][]
+    models: ({ name: string | null } & ResultCounts)[]; clients: ({ name: string | null } & ResultCounts)[]
+    providers: { name: string; answered: number }[]
+  }
+  speed: {
+    first: SpeedSeries; total: SpeedSeries; providers: ({ name: string } & AnalysisSpeed)[]
+    fastest: (AnalysisModel & AnalysisSpeed)[]; slowest: (AnalysisModel & AnalysisSpeed)[]
+  }
+  reliability: {
+    reasons: Record<FailReason, number[]>; failover: { first: number; other: number; none: number }
+    providers: { name: string; answered: number[]; tried: number[] }[]
+    models: (AnalysisModel & { failed: number; tried: number })[]
+  }
+  tokens: Record<TokenKind, number[]> & {
+    reported: number; unreported: number; models: (AnalysisModel & Record<TokenKind, number>)[]
+  }
+}
+
 export interface Transport {
+  getAnalysis(range: AnalysisRange, signal?: AbortSignal): Promise<AnalysisData>
+
   getAutoProbe(signal?: AbortSignal): Promise<AutoProbeStatus>
   putAutoProbe(enabled: boolean, dailyRequests: number): Promise<AutoProbeStatus>
 

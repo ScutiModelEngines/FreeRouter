@@ -15,7 +15,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from . import query
+from . import query, stats
 from .record import TurnRecord
 
 _SCHEMA = """
@@ -62,7 +62,7 @@ class SessionStore:
         with self._connect() as db:
             db.execute("PRAGMA auto_vacuum=FULL")  # only takes effect before the first write
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(_SCHEMA)
+            db.executescript(_SCHEMA + stats.SCHEMA)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -91,14 +91,17 @@ class SessionStore:
                 db.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?)",
                            (session, record.client_id, record.session_id, record.at, record.at))
             request, system, tools, messages = self._parts(db, session, record.request)
+            turn = secrets.token_hex(12)
+            attempts = json.dumps([asdict(item) for item in record.attempts])
             db.execute(
                 "INSERT INTO turns (id, session, at, public_model, status, error, attempts, reported_model, "
                 "first_ms, total_ms, request, system, tools, messages, response) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (secrets.token_hex(12), session, record.at, record.public_model, record.status, record.error,
-                 json.dumps([asdict(item) for item in record.attempts]), record.reported_model, record.first_ms,
-                 record.total_ms, request, system, tools, messages,
+                (turn, session, record.at, record.public_model, record.status, record.error, attempts, record.reported_model,
+                 record.first_ms, record.total_ms, request, system, tools, messages,
                  None if record.response is None else query.pack(record.response)))
+            stats.add(db, turn, session, record.at, record.client_id, record.public_model, record.status,
+                      record.error, attempts, record.first_ms, record.total_ms, record.response)
             db.executemany("INSERT OR IGNORE INTO session_routers VALUES (?, ?)",
                            [(session, item.router) for item in record.attempts])
 
@@ -163,7 +166,7 @@ class SessionStore:
     @staticmethod
     def _delete(db: sqlite3.Connection, session_id: str) -> bool:
         hashes = db.execute("SELECT hash FROM session_blobs WHERE session = ?", (session_id,)).fetchall()
-        for table in ("turns", "session_blobs", "session_routers"):
+        for table in ("turns", "turn_stats", "session_blobs", "session_routers"):
             db.execute(f"DELETE FROM {table} WHERE session = ?", (session_id,))
         db.executemany("DELETE FROM blobs WHERE hash = ?1 AND NOT EXISTS "
                        "(SELECT 1 FROM session_blobs WHERE hash = ?1)", [(row["hash"],) for row in hashes])
@@ -182,6 +185,24 @@ class SessionStore:
         with self._write() as db:
             return db.execute("UPDATE turns SET label = ?, note = ? WHERE id = ?",
                               (label, None if label is None else note, turn_id)).rowcount > 0
+
+    def fill_stats(self, after: int = 0) -> int | None:
+        """Count the next few turns saved before their numbers were kept. None when nothing is left."""
+        with self._write() as db:
+            return stats.fill(db, after)
+
+    def stats_filled(self) -> bool:
+        with self._connect() as db:
+            return stats.filled(db)
+
+    def first_turn_at(self) -> float | None:
+        with self._connect() as db:
+            return stats.first_at(db)
+
+    def turn_stats(self, start: float) -> Iterator[sqlite3.Row]:
+        """The numbers of every turn since `start`. Read it in one thread."""
+        with self._connect() as db:
+            yield from stats.since(db, start)
 
     def list(self, cursor: str | None = None, label: str | None = None, provider: str | None = None,
              limit: int = 50) -> dict:

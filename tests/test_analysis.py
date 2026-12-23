@@ -1,0 +1,101 @@
+"""The Analysis page's numbers: how turns are counted, older turns filled in, and the address that serves them."""
+import json
+import sqlite3
+import time
+
+import httpx
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse
+
+from freerouter.analysis import DAY, HOUR, Analysis
+from freerouter.api import analysis
+from freerouter.auth import Auth
+from freerouter.errors import RouterError
+from freerouter.sessionlog import Attempt, SessionLog, SessionStore, TurnRecord
+from freerouter.settings_db import SettingsDb
+
+MONDAY = 1_767_571_200  # 2026-01-05 00:00 UTC
+
+
+def tried(router, outcome, ms=100.0, model="m"):
+    return Attempt(router, model, "p", outcome, ms)
+
+
+def turn(at, attempts, status=200, first=None, usage=None, client="c1", model="freemodels-light"):
+    return TurnRecord(client, f"s{at}", at, model, None, {"content": [], "usage": usage} if usage else None, status,
+                      None if status == 200 else "failed", attempts, None, first, 900.0)
+
+
+def test_turns_become_series_and_lists(tmp_path):
+    store = SessionStore(tmp_path)
+    store.add(turn(MONDAY + 1, [tried("a", "answered")], first=50.0,
+                   usage={"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 2}))
+    store.add(turn(MONDAY + HOUR, [tried("a", "timeout", 300.0), tried("b", "answered")], first=340.0,
+                   usage={"input_tokens": 0, "output_tokens": 0}))
+    store.add(turn(MONDAY + HOUR + 1, [tried("a", "rate_limited")], status=502, client="c2"))
+    store.add(turn(MONDAY + 2 * HOUR, [tried("a", "error")], status=499))  # the client left: not a's fault
+    result = Analysis(MONDAY, MONDAY + 3 * HOUR - 1).add_all(store.turn_stats(MONDAY)).result()
+
+    assert (result["bucket_s"], result["buckets"]) == (HOUR, 3)
+    traffic, reliability = result["traffic"], result["reliability"]
+    assert (traffic["answered"], traffic["failed"], traffic["stopped"]) == ([1, 1, 0], [0, 1, 0], [0, 0, 1])
+    assert traffic["hours"][0][:3] == [1, 2, 1] and sum(map(sum, traffic["hours"])) == 4
+    assert [item["name"] for item in traffic["clients"]] == ["c1", "c2"]
+    assert result["totals"]["success_rate"] == 2 / 3 and result["totals"]["tokens"] == 17
+    assert reliability["reasons"] == {"timeout": [0, 1, 0], "rate_limited": [0, 1, 0], "rejected": [0, 0, 0],
+                                      "error": [0, 0, 0]}
+    assert reliability["failover"] == {"first": 1, "other": 1, "none": 1}
+    assert reliability["providers"][0] == {"name": "a", "answered": [1, 0, 0], "tried": [1, 2, 0]}
+    assert reliability["models"] == [{"provider": "a", "model": "m", "failed": 2, "tried": 3}]
+    # b's time leaves out the 300 ms that a took first.
+    assert [(item["name"], item["typical"]) for item in result["speed"]["providers"]] == [("a", 50.0), ("b", 40.0)]
+    assert result["speed"]["first"]["typical"] == [50.0, 340.0, None] and not result["speed"]["fastest"]
+    assert (result["tokens"]["reported"], result["tokens"]["unreported"]) == (1, 1)
+
+
+def test_buckets_follow_the_viewers_midnight_and_long_lists_fold():
+    offset = 8 * HOUR
+    wide = Analysis(MONDAY, MONDAY + 30 * DAY, offset)
+    assert wide.size == DAY and (wide.start + offset) % DAY == 0 and wide.start <= MONDAY
+    turns = [{"at": MONDAY, "client": "c", "model": f"model-{index}", "status": 200, "failed": 0, "attempts": "[]",
+              "first_ms": None, "total_ms": 1.0, "input": None, "output": None, "cached": None} for index in range(12)]
+    result = wide.add_all(turns).result()
+    models = result["traffic"]["models"]
+    assert len(models) == 10 and models[-1] == {"name": None, "answered": 3, "failed": 0, "stopped": 0}
+    assert result["traffic"]["hours"][0][8] == 12 and result["totals"]["tokens"] is None
+
+
+async def test_older_turns_are_counted_at_the_start_and_go_with_their_session(tmp_path):
+    store = SessionStore(tmp_path)
+    for index in range(130):  # more than one batch
+        store.add(turn(float(index + 1), [tried("a", "answered")], usage={"input_tokens": 3, "output_tokens": 1}))
+    with sqlite3.connect(tmp_path / "sessions.db") as db:
+        db.execute("DELETE FROM turn_stats")
+    log = SessionLog(store, SettingsDb(tmp_path))
+    assert not store.stats_filled()
+    await log.start()
+    await log._filling
+    await log.stop()
+    rows = list(store.turn_stats(0))
+    assert store.stats_filled() and len(rows) == 130 and (rows[0]["input"], rows[0]["client"]) == (3, "c1")
+    store.delete(store.list(limit=1)["sessions"][0]["id"])
+    assert len(list(store.turn_stats(0))) == 129
+
+
+async def test_the_address_needs_a_sign_in_and_checks_its_range(tmp_path):
+    store, auth = SessionStore(tmp_path), Auth(tmp_path)
+    store.add(turn(time.time() - 60, [tried("a", "answered")]))
+    app = Starlette(routes=analysis.routes(auth, store),
+                    exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box") as client:
+        assert (await client.get("/api/analysis")).status_code == 401
+
+        async def allowed(request):
+            return None
+        auth.require_admin = allowed
+        for name in ("24h", "7d", "30d", "all"):
+            answer = await client.get("/api/analysis", params={"range": name, "offset": 480})
+            assert answer.status_code == 200 and answer.json()["totals"]["requests"] == 1, name
+        for bad in ({"range": "1y"}, {"offset": "x"}, {"offset": "9999"}):
+            assert (await client.get("/api/analysis", params=bad)).status_code == 400
+        assert "messages" not in json.dumps(answer.json())

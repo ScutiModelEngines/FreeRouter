@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route, request_response
 
 from . import fcc_admin
-from .api import account, connections, freemodels, move, overview
+from .api import account, analysis, connections, freemodels, move, overview
 from .api import autoprobe as autoprobe_api
 from .api import sessions as sessions_api
 from .auth import Auth
@@ -157,6 +157,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *fcc_admin.routes(auth, http, FCC_ADMIN),
             *autoprobe_api.routes(auth, autoprobe),
             *sessions_api.routes(auth, records, session_log, settings),
+            *analysis.routes(auth, records),
         ],
         middleware=[Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,

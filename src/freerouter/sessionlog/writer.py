@@ -43,6 +43,7 @@ class SessionLog:
         self._bytes = 0
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
+        self._filling: asyncio.Task | None = None
         self._closing = False
         self.dropped = 0
 
@@ -62,16 +63,29 @@ class SessionLog:
         if self._task is None:
             self._closing = False
             self._task = asyncio.create_task(self._run())
+            self._filling = asyncio.create_task(self._fill())
 
     async def stop(self) -> None:
         """Write what is queued, then end."""
         self._closing = True
         self._wake.set()
+        filling, self._filling = self._filling, None
+        if filling is not None:
+            await filling  # ends after its current batch
         task, self._task = self._task, None
         if task is not None:
             await task
         else:
             await self._drain()
+
+    async def _fill(self) -> None:
+        """Count older turns once, in small batches between the normal writes."""
+        after: int | None = 0
+        try:
+            while after is not None and not self._closing:
+                after = await asyncio.to_thread(self._store.fill_stats, after)
+        except Exception as error:
+            log.warning("Counting older session records failed: %s", type(error).__name__)
 
     async def _run(self) -> None:
         await self._prune()
