@@ -24,6 +24,8 @@ function isActive(to: string) {
   return route.path === to || route.path.startsWith(to + "/")
 }
 
+const activeIndex = computed(() => NAV.findIndex((entry) => isActive(entry.to)))
+
 const crumbs = computed(() => {
   const metaTitle = typeof route.meta?.title === "string" ? route.meta.title : ""
   if (props.crumb) return [{label: "Dashboard"}, {label: props.crumb}]
@@ -63,7 +65,7 @@ watch(() => route.path, () => { tip.value = null })
     </header>
 
     <div class="shell-body">
-      <nav class="shell-rail" aria-label="Main">
+      <nav class="shell-rail" :class="{selected: activeIndex >= 0}" :style="{'--at': Math.max(activeIndex, 0)}" aria-label="Main">
         <RouterLink v-for="item in NAV" :key="item.to" :to="item.to" class="shell-nav"
           :aria-current="isActive(item.to) ? 'page' : undefined"
           @mouseenter="showTip($event.currentTarget, item.label)" @mouseleave="hideTip" @focus="showTip($event.currentTarget, item.label)" @blur="hideTip">

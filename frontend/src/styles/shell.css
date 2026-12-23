@@ -16,12 +16,15 @@
 .shell-body { display: flex; min-height: 0; }
 .shell-rail { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 216px; flex: none; padding: 8px; background: var(--bg); overflow: hidden; transition: width .3s cubic-bezier(.2, .8, .2, 1); }
 .shell.collapsed .shell-rail { width: 56px; }
-.shell-nav { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); text-decoration: none; white-space: nowrap; cursor: pointer; font-size: 13px; }
+/* The selected background slides between items: 32px high, 1px apart. */
+.shell-rail::before { content: ""; position: absolute; inset: 8px 8px auto; height: 32px; border-radius: var(--radius); background: var(--surface); opacity: 0; transform: translateY(calc(var(--at) * 33px)); transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .12s; }
+.shell-rail.selected::before { opacity: 1; }
+.shell-nav { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); text-decoration: none; white-space: nowrap; cursor: pointer; font-size: 13px; transition: color .15s; }
 .shell-nav .icon { width: 16px; height: 16px; }
 .shell-nav span { clip-path: inset(0 0 0 0); transition: clip-path .3s cubic-bezier(.2, .8, .2, 1); }
 .shell.collapsed .shell-nav span { clip-path: inset(0 100% 0 0); }
 .shell-rail .shell-nav:hover { color: var(--text); background: var(--surface); }
-.shell-nav[aria-current="page"] { color: var(--accent); background: var(--surface); font-weight: 600; }
+.shell-rail .shell-nav[aria-current="page"] { color: var(--accent); background: none; font-weight: 600; }
 .shell-nav:active { transform: scale(.97); }
 .shell-nav:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .shell-tip { position: fixed; z-index: 50; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }
