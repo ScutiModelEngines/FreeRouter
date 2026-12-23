@@ -22,7 +22,8 @@ from .pins import PinStore
 from .protocol import ChatStream
 from .registry import Registry, RouteEvidence, RouteKey
 from .serving_record import Trace, elapsed_ms, outcome_of
-from .streaming import Opening, error_frame, event_frame, ping_frame, with_idle_ticks
+from .streaming import Opening, with_idle_ticks
+from .wire import Wire
 
 PIN_TTL = 24 * 3600.0
 MIN_SPEED_SPAN_MS = 500  # shorter streams (whole-part routes such as OpenCode) give no honest rate
@@ -63,6 +64,7 @@ class Turn:
     window: int  # estimated prompt tokens
     images: bool  # the request holds images
     trace: Trace
+    wire: Wire
 
     def __post_init__(self) -> None:
         self.started = 0.0  # when the current attempt began
@@ -147,15 +149,15 @@ class Relay:
     async def frames(self, turn: Turn, translator: ChatStream, opening: Opening) -> AsyncIterator[bytes]:
         message = {**translator.message, "content": []}
         translator._started = True  # ChatStream has no public start; avoids a duplicate message_start
-        yield event_frame({"type": "message_start", "message": message})
+        yield turn.wire.event({"type": "message_start", "message": message})
         while not await opening.wait(self.ping_interval):
-            yield ping_frame()
+            yield turn.wire.ping()
         try:
             upstream = opening.response()
         except RouterError as error:
             turn.trace.failed(error)
             log_failure(error)
-            yield error_frame(error)
+            yield turn.wire.error(error)
             return
         evidence = turn.evidence
         route = evidence.key
@@ -165,7 +167,7 @@ class Relay:
                         aclosing(with_idle_ticks(chunks, self.ping_interval)) as events):
                 async for chunk in events:
                     if chunk is None:
-                        yield ping_frame()
+                        yield turn.wire.ping()
                         continue
                     if first_ms is None:
                         first_ms = elapsed_ms(turn.started)
@@ -177,16 +179,16 @@ class Relay:
                     if turn.pending:
                         await self._save_pins(turn, evidence)
                     for event in out:
-                        yield event_frame(event)
+                        yield turn.wire.event(event)
             ending = translator.finish()
             turn.trace.status = 200  # the answer is whole, even if the client leaves before reading its end
             for event in ending:
-                yield event_frame(event)
+                yield turn.wire.event(event)
         except (RouterError, httpx.HTTPError) as error:
             failure = await self._record_broken(turn, route, error, first_ms)
             turn.trace.failed(failure)
             log_failure(failure)
-            yield error_frame(failure)
+            yield turn.wire.error(failure)
             return
         await self._record_answer(turn, route, translator.message, first_ms)
 
@@ -216,7 +218,7 @@ class Relay:
             raise await self._record_broken(turn, route, error, first_ms) from None
         await self._save_pins(turn, evidence)
         await self._record_answer(turn, route, result, first_ms)
-        return JSONResponse(result)
+        return JSONResponse(turn.wire.whole(result))
 
     async def _save_pins(self, turn: Turn, evidence: RouteEvidence) -> None:
         try:

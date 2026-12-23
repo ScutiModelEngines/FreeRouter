@@ -10,6 +10,7 @@ from .errors import RouterError
 
 MAX_BODY = 64 * 1024 * 1024
 SIGN_IN_BODY = 16 * 1024  # calls anyone can make before signing in
+SESSION_HEADERS = ("x-claude-code-session-id", "session-id", "x-session-id")  # Claude Code, Codex, any other app
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
@@ -55,5 +56,5 @@ def require_ui(request: Request) -> None:
 
 
 def session_id(request: Request) -> str:
-    session = request.headers.get("x-claude-code-session-id", "")
+    session = next(filter(None, map(request.headers.get, SESSION_HEADERS)), "")
     return session if SESSION_ID.fullmatch(session) else ""

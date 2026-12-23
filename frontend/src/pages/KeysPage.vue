@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Client } from '../api/api'
 import ConfirmDialog from '../dashboard/ConfirmDialog.vue'
 import KeyCard from '../dashboard/KeyCard.vue'
@@ -15,7 +15,10 @@ const creating = ref(false)
 const revoking = ref(false)
 const target = ref<Client>()
 // The page's own address, so it also holds behind a proxy path.
-const address = new URL('.', document.baseURI).href.replace(/\/$/, '')
+const root = new URL('.', document.baseURI).href.replace(/\/$/, '')
+const openai = ref(false)
+const address = computed(() => openai.value ? `${root}/v1` : root)
+const header = computed(() => openai.value ? 'Authorization: Bearer' : 'x-api-key')
 
 function ask(client: Client) {
   target.value = client
@@ -33,7 +36,12 @@ async function revoke() {
     <section class="connect" aria-label="Connect an app">
       <div class="intro">
         <h3>Connect an app</h3>
-        <p class="small muted">Give the app this address and one of the keys below. It speaks the Anthropic Messages API.</p>
+        <p class="small muted">Pick the API your app speaks, then give it this address and one of the keys below.</p>
+        <div class="segmented" role="group" aria-label="API format">
+          <button type="button" :aria-current="!openai || undefined" @click="openai = false">Anthropic</button>
+          <button type="button" :aria-current="openai || undefined" @click="openai = true">OpenAI</button>
+        </div>
+        <p class="small muted">{{ openai ? 'Chat Completions and Responses.' : 'Messages, as in Claude Code.' }}</p>
       </div>
       <div class="value">
         <span class="small muted">Base address</span>
@@ -41,7 +49,7 @@ async function revoke() {
       </div>
       <div class="value">
         <span class="small muted">Key header</span>
-        <div class="box"><code>x-api-key</code><CopyButton label="Copy key header" :get-text="() => 'x-api-key'" /></div>
+        <div class="box"><code>{{ header }}</code><CopyButton label="Copy key header" :get-text="() => header" /></div>
       </div>
     </section>
 
@@ -67,9 +75,10 @@ async function revoke() {
 </template>
 
 <style scoped>
-.connect { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, .8fr); gap: 16px 24px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.connect { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px 24px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .intro, .value { display: grid; gap: 4px; min-width: 0; }
 .intro h3 { font-size: 15px; }
+.segmented { margin-block: 6px 2px; }
 .box { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .box code { display: block; padding: 8px 40px 8px 12px; overflow-wrap: anywhere; }
 .box :deep(.icon-button) { top: calc(50% - 14px); width: 28px; height: 28px; }

@@ -1,4 +1,4 @@
-"""One /v1/messages request as the record store takes it."""
+"""One answer request, in the Anthropic format, as the record store takes it."""
 from __future__ import annotations
 
 from dataclasses import dataclass

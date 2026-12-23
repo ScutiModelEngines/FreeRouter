@@ -68,7 +68,7 @@ def _to_chat(body: dict, model_id: str, upstream_tool_ids: Mapping[str, str],
                                "stream_options": {"include_usage": True}}
     if body.get("max_tokens") is not None:
         payload["max_tokens"] = body["max_tokens"]
-    for key in ("temperature", "top_p"):
+    for key in ("temperature", "top_p", "response_format"):  # the last only from OpenAI apps
         if body.get(key) is not None:
             payload[key] = body[key]
     if body.get("stop_sequences"):

@@ -1,4 +1,4 @@
-"""The /v1 routes Claude Code calls: messages, token counts, the model list and the live route."""
+"""The /v1 routes apps call: answers in three API formats, token counts, the model list and the live route."""
 from __future__ import annotations
 
 import asyncio
@@ -15,6 +15,7 @@ from .choices import choice_label, choice_of_public
 from .errors import RouterError
 from .gateway import Gateway
 from .live import LiveRoutes
+from .openai import ChatWire, ResponsesWire
 from .pinned import PinnedModels
 from .pins import PinStore
 from .protocol import to_chat, trailing_tool_results
@@ -25,6 +26,7 @@ from .serving_stream import Relay, Turn
 from .streaming import Opening
 from .views import choices
 from .web_request import SESSION_ID, read_json, session_id
+from .wire import AnthropicWire, Wire
 
 FAILOVER_ROUTES = 16  # routes tried per request before the error reaches the client; limits fail fast, timeouts take 10-30 s
 # Verified-free assignments moved from ClaudeBridge renew themselves; assumed-free ones (and ones whose price is no longer verified) do not.
@@ -128,6 +130,8 @@ class Serving:
     def routes(self) -> list[Route]:
         return [Route("/v1/messages", self.messages, methods=["POST"]),
                 Route("/v1/messages/count_tokens", self.count_tokens, methods=["POST"]),
+                Route("/v1/chat/completions", self.chat, methods=["POST"]),
+                Route("/v1/responses", self.responses, methods=["POST"]),
                 Route("/v1/models", self.models),
                 Route("/v1/route", self.route_of)]
 
@@ -141,7 +145,7 @@ class Serving:
     async def models(self, request: Request) -> Response:
         await self._auth.require_client(request)
         rows = (await choices(self._registry, self._pinned))["models"]
-        return JSONResponse({"data": [{"type": "model", "id": row["id"], "display_name": row["label"], "available": row["available"],
+        return JSONResponse({"object": "list", "data": [{"type": "model", "object": "model", "created": 0, "owned_by": "freerouter", "id": row["id"], "display_name": row["label"], "available": row["available"],
                                        "tier": row["tier"], "group": row["group"], "pinned": row["pinned"]}
                                       for row in rows]})
 
@@ -153,6 +157,22 @@ class Serving:
         return JSONResponse(self._live.view(scope), headers={"cache-control": "no-store"})
 
     async def messages(self, request: Request) -> Response:
+        return await self._answer(request, AnthropicWire)
+
+    async def chat(self, request: Request) -> Response:
+        return await self._answer(request, ChatWire)
+
+    async def responses(self, request: Request) -> Response:
+        return await self._answer(request, ResponsesWire)
+
+    async def _answer(self, request: Request, wire_type: Callable[[object], Wire]) -> Response:
+        try:
+            return await self._routed(request, wire_type)
+        except RouterError as error:
+            error.openai = wire_type is not AnthropicWire
+            raise
+
+    async def _routed(self, request: Request, wire_type: Callable[[object], Wire]) -> Response:
         client = await self._auth.require_client(request)
         session = session_id(request)
         trace = Trace(self._log, str(client["id"]), session)
@@ -163,8 +183,12 @@ class Serving:
             except RouterError as error:
                 error.final = True
                 raise
+            if wire_type is not AnthropicWire and isinstance(body, dict):
+                trace.body({"model": body.get("model")})  # all that is recorded of a request that cannot be translated
+            wire = wire_type(body)
+            body = wire.request
             trace.body(body)
-            turn = await self._turn(body, _scope(client, session), trace)
+            turn = await self._turn(body, _scope(client, session), trace, wire)
             if body.get("stream") is True:
                 response = await self._stream(turn)
                 streaming = True  # the stream records the turn when it ends
@@ -179,7 +203,7 @@ class Serving:
             if not streaming:
                 trace.finish()
 
-    async def _turn(self, body: object, scope: str, trace: Trace) -> Turn:
+    async def _turn(self, body: object, scope: str, trace: Trace, wire: Wire) -> Turn:
         """Check the request and line up the routes to try."""
         if not isinstance(body, dict):
             raise RouterError(400, "The request body must be a JSON object.", final=True)
@@ -235,7 +259,8 @@ class Serving:
         candidates = eligible[:FAILOVER_ROUTES]
         build = _builder(body, {item_id: record["upstream_tool_id"] for item_id, record in records.items()})
         first_payload = build(candidates[0])
-        return Turn(body["model"], scope, candidates, build, first_payload, tiers, size, _has_images(body), trace)
+        return Turn(body["model"], scope, candidates, build, first_payload, tiers, size, _has_images(body), trace,
+                    wire)
 
     async def _stream(self, turn: Turn) -> Response:
         translator = turn.translator()

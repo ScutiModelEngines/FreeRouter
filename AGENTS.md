@@ -1,6 +1,6 @@
 # FreeRouter
 
-The FreeModels router (moved out of `../ClaudeBridge`) and its free providers as one Docker Compose stack. It serves the Anthropic `/v1/messages` format on port 29659 and has its own web UI. Spec: `../../../.agents/specs/FreeRouter.md`.
+The FreeModels router (moved out of `../ClaudeBridge`) and its free providers as one Docker Compose stack. It serves the Anthropic `/v1/messages` and the OpenAI `/v1/chat/completions` and `/v1/responses` formats on port 29659 and has its own web UI. Spec: `../../../.agents/specs/FreeRouter.md`.
 
 ## Commands
 - Stack: `docker compose up -d --build`. `run.bat` is a menu: deploy (copies files, starts nothing) and the provider combo tools.
@@ -18,6 +18,7 @@ The FreeModels router (moved out of `../ClaudeBridge`) and its free providers as
 Modules in `src/freerouter/`:
 - `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
 - `serving.py`, `serving_stream.py` - `/v1` routes, failover and the streamed answer. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over.
+- `wire.py` - what an API format must do; `openai/` - the two OpenAI formats, translated to and from the Anthropic form that routing, pins and records use.
 - `gateway.py` - calls to a provider. `registry/` - discovery, tiers, evidence, history, cooldowns, imports.
 - `serving_record.py` builds the one record of each request; `sessionlog/` masks, queues and stores it in `sessions.db`.
 - `autoprobe.py` probes failed or long-untested verified-free routes.

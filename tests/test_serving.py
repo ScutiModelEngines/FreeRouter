@@ -227,7 +227,7 @@ async def test_a_caller_that_leaves_stops_the_upstream_call(service):
 async def test_models_and_token_count(service):
     rows = (await service.client.get("/v1/models", headers=service.headers())).json()["data"]
     light = next(row for row in rows if row["id"] == "freemodels-light")
-    assert light["available"] is True and light["type"] == "model" and set(light) == {"type", "id", "display_name", "available", "tier", "group", "pinned"}
+    assert light["available"] is True and light["type"] == "model" and set(light) == {"type", "object", "created", "owned_by", "id", "display_name", "available", "tier", "group", "pinned"}
     body = {"model": "freemodels-light", "messages": [{"role": "user", "content": "x" * 400}]}
     count = await service.client.post("/v1/messages/count_tokens", json=body, headers=service.headers())
     assert count.json()["input_tokens"] >= 100

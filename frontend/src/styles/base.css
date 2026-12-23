@@ -123,8 +123,8 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
 .segmented::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: var(--radius); background: var(--pressed-bg); transition: transform .18s ease; }
 .segmented:has(> :last-child[aria-current]) { --at: 100%; }
 .segmented::before { transform: translateX(var(--at, 0%)); }
-.segmented a { position: relative; display: grid; place-items: center; min-height: 32px; padding: 4px 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
-.segmented a:is(:hover, [aria-current]) { color: var(--text); }
+.segmented :is(a, button) { position: relative; display: grid; place-items: center; min-height: 32px; padding: 4px 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.segmented :is(a, button):is(:hover, [aria-current]) { color: var(--text); }
 
 /* Accordions: one boxed row with a chevron on the right that turns when open. */
 :root { interpolate-size: allow-keywords; }

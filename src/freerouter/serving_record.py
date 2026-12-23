@@ -1,4 +1,4 @@
-"""Collects what one /v1/messages request did and hands the record store exactly one TurnRecord."""
+"""Collects what one answer request did and hands the record store exactly one TurnRecord."""
 from __future__ import annotations
 
 import time

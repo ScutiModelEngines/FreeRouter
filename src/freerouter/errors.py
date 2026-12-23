@@ -1,4 +1,4 @@
-"""Errors in the shape the Anthropic API returns them."""
+"""Errors in the shape the Anthropic and OpenAI APIs return them."""
 from __future__ import annotations
 
 import time
@@ -7,11 +7,16 @@ from datetime import datetime
 TYPES = {400: "invalid_request_error", 401: "authentication_error", 403: "permission_error", 404: "not_found_error",
          413: "request_too_large", 429: "rate_limit_error", 503: "overloaded_error", 529: "overloaded_error"}
 RATE_CODES = {"rate_limit_exceeded", "slow_down"}  # worth a retry
+# What OpenAI apps look for in "code".
+OPENAI_CODES = {401: "invalid_api_key", 413: "request_too_large", 429: "rate_limit_exceeded",
+                503: "server_is_overloaded", 529: "server_is_overloaded"}
 QUOTA_CODES = {"usage_limit_reached", "usage_not_included", "insufficient_quota"}  # a retry cannot help
 
 
 class RouterError(Exception):
-    """A failure that goes back to Claude Code. `final` tells Claude Code not to retry."""
+    """A failure that goes back to the app. `final` tells it not to retry."""
+
+    openai = False  # set for a request in an OpenAI format
 
     def __init__(self, status: int, message: str, retry_after: str | None = None, final: bool = False) -> None:
         super().__init__(message)
@@ -20,7 +25,19 @@ class RouterError(Exception):
         self.retry_after = retry_after
         self.final = final
 
+    def openai_code(self) -> str | None:
+        # upstream_error and the gateway word every context limit this way
+        if self.message.startswith("prompt is too long"):
+            return "context_length_exceeded"
+        return OPENAI_CODES.get(self.status)
+
+    def openai_body(self) -> dict:
+        return {"error": {"message": self.message, "type": TYPES.get(self.status, "server_error"), "param": None,
+                          "code": self.openai_code()}}
+
     def body(self) -> dict:
+        if self.openai:
+            return self.openai_body()
         return {"type": "error", "error": {"type": TYPES.get(self.status, "api_error"), "message": self.message}}
 
 

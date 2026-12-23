@@ -146,6 +146,15 @@ test('setup is only for the first run and needs matching passwords', async () =>
   expect(router.currentRoute.value.path).toBe('/dashboard')
 })
 
+test('the connect panel gives the address and header of the chosen API', async () => {
+  const { page } = await open('/keys')
+  const values = () => page.findAll('.connect code').map((code) => code.text())
+  expect(values()[1]).toBe('x-api-key')
+  const anthropic = values()[0]
+  await page.findAll('.segmented button')[1].trigger('click')
+  expect(values()).toEqual([`${anthropic}/v1`, 'Authorization: Bearer'])
+})
+
 test('a new key shows once, cannot be dismissed by accident, and is gone after Done', async () => {
   const { page } = await open('/keys', {
     createClient: async ({ name }) => ({ id: 'x', name, created: 1, last_used: null, token: 'fr_mock' }),

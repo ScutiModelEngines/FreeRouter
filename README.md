@@ -33,17 +33,42 @@ If you already use FreeModels in ClaudeBridge, skip steps 4 to 6 and see [Move f
 
 ## Use it
 
-Send Anthropic Messages requests to `http://<host>:29659/v1/messages` with the client key as `x-api-key` or `Authorization: Bearer`.
+FreeRouter speaks the Anthropic and the OpenAI API. Send the client key as `x-api-key` or `Authorization: Bearer`. The base address is `http://<host>:29659` for Anthropic apps and `http://<host>:29659/v1` for OpenAI apps.
 
 | Call | What it does |
 |---|---|
-| `POST /v1/messages` | Answers a message, streamed or whole |
+| `POST /v1/messages` | Anthropic Messages, streamed or whole |
+| `POST /v1/chat/completions` | OpenAI Chat Completions, streamed or whole |
+| `POST /v1/responses` | OpenAI Responses, streamed or whole |
 | `POST /v1/messages/count_tokens` | Estimates the tokens of a message |
 | `GET /v1/models` | Lists the models and whether each is ready |
 | `GET /v1/route?session=<id>` | Shows which provider and model a session is using |
 | `GET /health` | Answers `{"status": "ok"}` without a key, also when providers are down |
 
-The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `freemodels-extreme` and the named models on the **Models** page. Send `x-claude-code-session-id` to see the session's route in `/v1/route`.
+The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `freemodels-extreme` and the named models on the **Models** page. Send a session ID in `x-claude-code-session-id`, `session-id` (Codex does this itself) or `x-session-id`. It groups the turns under **Sessions**, keeps the session on one route and shows that route in `/v1/route`.
+
+### OpenAI apps
+
+Routing, failover, images, tool calls and session records are the same for both APIs. For Codex, put the client key in the environment variable `FREEROUTER_KEY` and add this to `~/.codex/config.toml`:
+
+```toml
+model = "freemodels-heavy"
+model_provider = "freerouter"
+
+[model_providers.freerouter]
+name = "FreeRouter"
+base_url = "http://<host>:29659/v1"
+env_key = "FREEROUTER_KEY"
+wire_api = "responses"
+```
+
+Codex warns that it has no metadata for the model and uses its defaults.
+
+- FreeRouter stores no responses. `previous_response_id`, `conversation`, `background` and stored prompts are refused; the app sends the whole input each time.
+- Tools that OpenAI runs itself, such as `web_search`, are left out without an error in Responses. Function, custom and namespaced tools work.
+- `response_format` and `text.format` go to the provider unchanged. A free model may ignore them.
+- `n` above 1, `logprobs`, audio and the old `functions` field are refused. `seed`, penalties and reasoning settings are ignored.
+- There are no embeddings, image or audio endpoints.
 
 `run.bat` option 9 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
 
@@ -58,7 +83,7 @@ The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `f
 
 ## Session records
 
-Every `/v1/messages` request from a signed-in client is recorded with its full text: prompts, code, tool output, the answer, and which routes were tried. A request refused by the client key's rate limit is not recorded. The **Sessions** page shows the records, lets you label a turn `good`, `bad` or `wrong model`, deletes a session and downloads JSONL.
+Every message, chat or response request from a signed-in client is recorded with its full text: prompts, code, tool output, the answer, and which routes were tried. A request refused by the client key's rate limit is not recorded. The **Sessions** page shows the records, lets you label a turn `good`, `bad` or `wrong model`, deletes a session and downloads JSONL.
 
 - Strings that look like keys or passwords are masked first. Masking is best effort, so a secret can stay in a record.
 - Records are in `data/sessions.db`, which is **not encrypted**. Anyone with the admin password or the server's disk can read them.
