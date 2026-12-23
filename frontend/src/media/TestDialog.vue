@@ -21,6 +21,7 @@ const result = ref<Shown>()
 const note = ref('')
 const error = ref('')
 const busy = ref(false)
+const opened = ref(0) // a new form, so its button is not still showing the last result
 const button = ref<HTMLButtonElement>()
 let running: AbortController | undefined
 
@@ -34,8 +35,9 @@ watch(open, (now) => {
   clear()
   if (!now) return
   file.value = undefined
+  opened.value++
   for (const field of sample.value!.fields) values[field.name] = field.value
-}, { flush: 'sync' })
+})
 onBeforeUnmount(() => { running?.abort(); clear() })
 
 async function run() {
@@ -52,9 +54,9 @@ async function run() {
     sent = new FormData()
     sent.append('file', file.value)
   }
-  busy.value = true
   const started = performance.now()
   await press(button.value!, async () => {
+    busy.value = true
     try {
       const { blob, provider } = await api.testMedia(kind.id, sent, mine.signal)
       const answer = await shown(kind.id, blob, body)
@@ -79,7 +81,7 @@ async function run() {
       <button class="icon-button" type="button" aria-label="Close" title="Close" @click="open = false"><Icon name="close" /></button>
     </div>
     <div class="dialog-body">
-      <form v-if="sample" class="form" novalidate @submit.prevent="run">
+      <form v-if="sample" :key="opened" class="form" novalidate @submit.prevent="run">
         <div v-for="(field, index) in sample.fields" :key="`${kind?.id} ${field.name}`" class="connections-field">
           <label class="connections-label" :for="`${id}-${field.name}`">{{ field.label }}</label>
           <textarea v-if="field.rows" :id="`${id}-${field.name}`" v-model="values[field.name]" :rows="field.rows" :autofocus="!index" />
@@ -87,7 +89,7 @@ async function run() {
         </div>
         <div v-if="sample.file" class="connections-field">
           <label class="connections-label" :for="`${id}-file`">File</label>
-          <input :id="`${id}-file`" :key="String(open)" type="file" :accept="sample.file" autofocus @change="file = ($event.target as HTMLInputElement).files?.[0]">
+          <input :id="`${id}-file`" type="file" :accept="sample.file" autofocus @change="file = ($event.target as HTMLInputElement).files?.[0]">
         </div>
         <div class="run">
           <p class="small muted grow">Uses one request of a free quota.{{ kind?.id === 'video' ? ' A video can take 5 minutes; keep this open.' : '' }}</p>

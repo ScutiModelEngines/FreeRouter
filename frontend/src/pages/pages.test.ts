@@ -553,6 +553,19 @@ test('chart axes end on clean numbers at or above the highest value', () => {
   expect([duration(640), duration(1500), duration(90_000), duration(null)]).toEqual(['640 ms', '1.5 s', '1.5 min', 'No data'])
 })
 
+test('media: each test opens with the example of its own kind and runs at once', async () => {
+  const { page } = await open('/media')
+  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('5 of 8'))
+  for (const [name, example] of [['Rerank', 'What do cats eat?'], ['Decisions', 'My order arrived broken, I want my money back.']]) {
+    await page.find(`button[aria-label="Test ${name}"]`).trigger('click')
+    expect((page.find('form.form :is(input, textarea)').element as HTMLInputElement).value).toBe(example)
+    await page.find('form.form').trigger('submit')
+    await vi.waitFor(() => expect(page.find('.answer').text()).toContain('answered in'), 3000)
+    await page.find('dialog[open] button[aria-label="Close"]').trigger('click')
+  }
+  page.unmount()
+})
+
 test('media: a chosen model is saved and shown, and a test shows its answer or its failure', async () => {
   const { page } = await open('/media')
   const press = (name: string) => page.find(`button[aria-label="${name}"]`).trigger('click')

@@ -238,8 +238,9 @@ class Media:
         if is_exhaustion(status, data):
             return rate_error(route.router, cooldown_until(response.headers, data, time.time()))
         # The provider's own words can quote the request, and this message is logged.
-        return RouterError(status if status in REQUEST_FAULT else 502,
-                           f"The {route.router} route refused the request (HTTP {status}).")
+        said = (f"could not serve the request (HTTP {status}). Check its keys and its request log."
+                if status >= 500 else f"refused the request (HTTP {status}).")
+        return RouterError(status if status in REQUEST_FAULT else 502, f"The {route.router} route {said}")
 
     @staticmethod
     def _reply(kind: Kind, route: MediaRoute, response: httpx.Response, content: bytes) -> Response:

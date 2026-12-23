@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { MediaKind } from '../api/api'
-import { millis, providerLabel, relative } from '../dashboard/util'
+import { providerLabel, relative } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
 import { modelName, stateOf } from './state'
 
@@ -12,7 +12,7 @@ const state = computed(() => stateOf(props.kind))
 const last = computed(() => {
   const item = props.kind.last
   if (!item) return 'Not used since the last restart'
-  return item.ok ? `Answered ${relative(item.at)} in ${millis(item.ms)}` : `Failed ${relative(item.at)}`
+  return item.ok ? `${(item.ms / 1000).toFixed(1)} s, ${relative(item.at)}` : `Failed ${relative(item.at)}`
 })
 </script>
 
@@ -29,7 +29,7 @@ const last = computed(() => {
     </div>
     <div class="how">
       <p class="state"><span class="dot" :class="state.dot" aria-hidden="true" />{{ state.text }}</p>
-      <p class="small muted" :title="kind.last?.message ?? undefined">{{ last }}</p>
+      <p class="small muted" :title="kind.last?.message ?? last">{{ last }}</p>
     </div>
     <div class="actions">
       <button class="icon-button" type="button" aria-haspopup="dialog" :disabled="!kind.current" :aria-label="`Test ${kind.label}`" title="Test" @click="emit('test')"><Icon name="pulse" /></button>
