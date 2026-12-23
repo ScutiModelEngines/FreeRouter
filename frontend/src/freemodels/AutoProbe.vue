@@ -51,7 +51,7 @@ async function save() {
     </header>
     <p v-if="error" class="small error" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
     <form class="bench-checks" novalidate @submit.prevent="save" @input="dirty = true">
-      <label class="bench-check"><input v-model="enabled" type="checkbox" :disabled="!data"> Run automatic probes</label>
+      <label class="bench-check"><input v-model="enabled" type="checkbox" role="switch" :disabled="!data"> Run automatic probes</label>
       <label class="row">Daily request budget
         <input v-model.number="budget" class="budget" type="number" min="0" max="1000" inputmode="numeric" :disabled="!data"
           :aria-invalid="!!saveError" aria-describedby="budget-error">

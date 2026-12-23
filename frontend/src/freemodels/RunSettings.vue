@@ -51,7 +51,7 @@ defineExpose({ read })
 </script>
 
 <template>
-  <div class="connections-fields">
+  <div class="connections-fields bench-settings">
     <div class="connections-field">
       <label class="connections-label" :for="`${id}-cap`">Request cap (optional)</label>
       <input :id="`${id}-cap`" ref="cap" type="number" name="max_requests" min="2" max="200" step="1" inputmode="numeric"
@@ -70,10 +70,17 @@ defineExpose({ read })
         value="4" autocomplete="off" :aria-describedby="`${id}-parallel-hint`" :aria-invalid="invalid === 'parallel' || undefined" @input="onLimit" />
       <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. A provider with one account runs one at a time.</span>
     </div>
-  </div>
-  <div class="bench-checks" role="group" aria-label="Route options">
-    <label class="bench-check"><input v-model="disabled" type="checkbox" @change="onLimit" /> Include disabled routes (their service may refuse them)</label>
-    <label class="bench-check"><input v-model="pricing.assume" type="checkbox" @change="onPricing" /> Benchmark assumed-free routes (may incur charges)</label>
-    <label class="bench-check"><input v-model="pricing.smart" type="checkbox" :disabled="!pricing.assume" @change="onPricing" /> Allow passing assumed-free routes in Smart (may incur charges)</label>
+    <label class="bench-check bench-option">
+      <span class="connections-label">Include disabled routes<span class="connections-hint small muted">Their service may refuse them.</span></span>
+      <input v-model="disabled" type="checkbox" role="switch" @change="onLimit" />
+    </label>
+    <label class="bench-check bench-option">
+      <span class="connections-label">Test assumed-free routes<span class="connections-hint small muted">May incur charges.</span></span>
+      <input v-model="pricing.assume" type="checkbox" role="switch" @change="onPricing" />
+    </label>
+    <label class="bench-check bench-option" :title="pricing.assume ? undefined : 'Turn on Test assumed-free routes first'">
+      <span class="connections-label">Allow them in Smart<span class="connections-hint small muted">Assumed-free routes that pass. May incur charges.</span></span>
+      <input v-model="pricing.smart" type="checkbox" role="switch" :disabled="!pricing.assume" @change="onPricing" />
+    </label>
   </div>
 </template>

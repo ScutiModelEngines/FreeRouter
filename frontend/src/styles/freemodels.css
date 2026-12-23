@@ -151,11 +151,11 @@
 .bench-nav .segmented { flex: 0 1 280px; }
 .bench-nav a .icon { display: none; }
 .bench-steps { position: relative; display: flex; gap: 4px; }
-.bench-steps::before { content: ""; position: absolute; inset-block: 0; left: 0; width: var(--hover-width); transform: translateX(var(--hover-x)); border-radius: var(--radius); background: var(--hover); opacity: 0; transition: opacity .18s; }
+.bench-steps::before { content: ""; position: absolute; inset-block: 0; left: 0; width: var(--hover-width); transform: translateX(var(--hover-x)); border-radius: var(--radius) var(--radius) 0 0; background: var(--hover); opacity: 0; transition: opacity .18s; }
 .bench-steps.hovering::before { opacity: 1; }
 .bench-steps.hovering.sliding::before { transition: opacity .18s, transform .18s ease, width .18s ease; }
 .bench-steps::after { content: ""; position: absolute; bottom: 0; left: anchor(--bench-step left); right: anchor(--bench-step right); height: 2px; background: var(--accent); transition: left .18s ease, right .18s ease; pointer-events: none; }
-.bench-steps a { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--radius); color: var(--muted); font-weight: 600; text-decoration: none; }
+.bench-steps a { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--radius) var(--radius) 0 0; color: var(--muted); font-weight: 600; text-decoration: none; }
 .bench-steps a:hover { color: var(--text); }
 .bench-steps a[aria-current] { color: var(--text); anchor-name: --bench-step; }
 @supports not (anchor-name: --a) {
@@ -168,28 +168,37 @@
 .bench-link-row a::after { content: ""; position: absolute; inset: 0; }
 .bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .bench-panel h3 { font-size: 16px; }
-.bench-panel > .connections-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.bench-panel > .bench-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 899px) { .bench-panel > .bench-settings { grid-template-columns: minmax(0, 1fr); } }
 .bench-actions button { min-width: 132px; }
 .bench-actions .primary:disabled { background: var(--pressed-bg); }
 .bench-panel > .freemodels-routes { margin: 0; }
 .bench-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 /* The arrows' box has the button's own background, so it hides the letters it passes over. */
 .bench-panel .bench-continue { position: relative; overflow: hidden; padding-inline-end: 50px; }
-.bench-arrows { position: absolute; inset-block: 0; right: 10px; display: flex; align-items: center; padding-inline: 2px; background: inherit; pointer-events: none; }
+.bench-arrows { position: absolute; inset-block: 0; right: var(--rest, 10px); display: flex; align-items: center; padding-inline: 2px; background: inherit; pointer-events: none; }
 .bench-arrows .icon { width: 18px; height: 18px; stroke-width: 3; }
 .bench-arrows .icon + .icon { margin-inline-start: -9px; }
 .bench-continue.sliding .bench-arrows { animation: bench-arrows 320ms; }
 @keyframes bench-arrows {
-  0% { right: 10px; animation-timing-function: ease-in; }
+  0% { right: var(--rest, 10px); animation-timing-function: ease-in; }
   30% { right: -42px; }
   30.1% { right: 100%; animation-timing-function: ease-out; }
-  100% { right: 10px; }
+  100% { right: var(--rest, 10px); }
 }
 .bench-head > :first-child { flex: 1 1 320px; display: grid; gap: 2px; min-width: 0; }
 .bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { background: var(--panel); min-height: 36px; }
 .bench-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .bench-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-.bench-check input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--accent); }
+.bench-check input { appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; padding: 0; border: 1px solid var(--muted); border-radius: 999px; background: transparent; cursor: inherit; transition: background .15s, border-color .15s; }
+.bench-check input::before { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.bench-check input:checked { border-color: var(--accent); background: var(--accent); }
+.bench-check input:checked::before { transform: translateX(16px); background: var(--accent-ink); }
+.bench-check input:disabled { opacity: .5; }
+.bench-option { align-self: stretch; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.bench-option:hover:not(:has(input:disabled)) { border-color: var(--muted); }
+.bench-option .connections-label { display: grid; gap: 2px; min-width: 0; color: inherit; }
+.bench-option .connections-hint { font-weight: 400; }
 .bench-check:has(input:disabled) { color: var(--muted); cursor: default; }
 .bench-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block-start: 16px; border-top: 1px solid var(--line); }
 .bench-coverage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
@@ -212,7 +221,7 @@
   .freemodels-card .connections-field :is(input, select, textarea), .freemodels-filter input { font-size: 16px; }
   .freemodels-card .connections-field :is(input, select), .freemodels-filter input { min-height: 44px; }
   .freemodels-route, .bench-check, .bench-panel :is(.primary, .secondary, .freemodels-provider-toggle, input:not([type=checkbox])) { min-height: 44px; }
-  .bench-actions, .bench-head > a { flex: 1 1 100%; }
+  .bench-actions { flex: 1 1 100%; }
   .bench-actions button { flex: 1 1 auto; }
   .freemodels-route-count, .freemodels-route-count .icon-button { min-height: 44px; }
   .freemodels-route-count .icon-button { width: 44px; }
@@ -225,7 +234,12 @@
 /* Phones, upright or on their side: icons only. */
 @media (max-width: 767px), (max-height: 500px) {
   .bench-nav a .icon { display: block; width: 20px; height: 20px; }
-  .bench-nav a > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .bench-nav a > span, .bench-continue-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .bench-head:has(> .bench-continue) { flex-wrap: nowrap; }
+  .bench-head:has(> .bench-continue) > :first-child { flex: 1; }
+  .bench-panel .bench-continue { --rest: 6px; flex: none; width: 44px; height: 44px; padding: 0; border-radius: var(--radius); }
+  .bench-arrows .icon { width: 14px; height: 14px; }
+  .bench-arrows .icon + .icon { margin-inline-start: -7px; }
   .bench-nav a:has(.spinner) .icon { display: none; }
   .bench-nav .segmented { flex: none; width: auto; }
   .bench-nav a { position: relative; justify-content: center; min-width: 48px; min-height: 44px; padding: 0; }
