@@ -2,6 +2,8 @@ import type { MediaKindId } from '../api/api'
 
 export interface SampleField { name: string; label: string; value: string; rows?: number }
 interface Sample {
+  /** The line on the empty page. */
+  ask: string
   fields: SampleField[]
   /** The file types to pick from, for a kind that takes a file. */
   file?: string
@@ -13,26 +15,26 @@ export interface Shown { text?: string; image?: string; audio?: string; video?: 
 const lines = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean)
 
 export const SAMPLES: Record<MediaKindId, Sample> = {
-  embedding: { fields: [{ name: 'input', label: 'Text', value: 'A quick brown fox.', rows: 3 }], body: ({ input }) => ({ input }) },
-  rerank: {
+  embedding: { ask: 'Turn text into numbers', fields: [{ name: 'input', label: 'Text', value: 'A quick brown fox.', rows: 3 }], body: ({ input }) => ({ input }) },
+  rerank: { ask: 'Sort texts by how well they answer',
     fields: [{ name: 'query', label: 'Question', value: 'What do cats eat?' },
       { name: 'documents', label: 'Texts, one per line', value: 'Cats eat meat.\nParis is in France.\nDogs bark.', rows: 5 }],
     body: ({ query, documents }) => ({ query, documents: lines(documents) }),
   },
-  speech: {
+  speech: { ask: 'What should it say?',
     fields: [{ name: 'input', label: 'Text to say', value: 'Hello from FreeRouter.', rows: 3 }, { name: 'voice', label: 'Voice', value: 'alloy' }],
     body: ({ input, voice }) => ({ input, voice }),
   },
-  transcription: { fields: [], file: 'audio/*', body: () => ({}) },
-  image: { fields: [{ name: 'prompt', label: 'Describe the image', value: 'A lighthouse at sunset, watercolour', rows: 3 }], body: ({ prompt }) => ({ prompt }) },
-  video: { fields: [{ name: 'prompt', label: 'Describe the video', value: 'Waves on a quiet beach', rows: 3 }], body: ({ prompt }) => ({ prompt }) },
-  decision: {
+  transcription: { ask: 'Turn speech into text', fields: [], file: 'audio/*', body: () => ({}) },
+  image: { ask: 'What should it draw?', fields: [{ name: 'prompt', label: 'Describe the image', value: 'A lighthouse at sunset, watercolour', rows: 3 }], body: ({ prompt }) => ({ prompt }) },
+  video: { ask: 'What should it film?', fields: [{ name: 'prompt', label: 'Describe the video', value: 'Waves on a quiet beach', rows: 3 }], body: ({ prompt }) => ({ prompt }) },
+  decision: { ask: 'Get a yes or no',
     fields: [{ name: 'state', label: 'Situation', value: 'My order arrived broken, I want my money back.', rows: 3 },
       { name: 'question', label: 'Yes or no question', value: 'Does the customer ask for a refund?' }],
     body: ({ state, question }) => ({ state, questions: { answer: { type: 'noul', instructions: question } } }),
   },
-  ocr: { fields: [], file: 'image/*,application/pdf', body: () => ({}) },
-  search: { fields: [{ name: 'query', label: 'Search for', value: 'Latest stable Python release' }], body: ({ query }) => ({ query }) },
+  ocr: { ask: 'Read the text in a picture', fields: [], file: 'image/*,application/pdf', body: () => ({}) },
+  search: { ask: 'What do you want to find?', fields: [{ name: 'query', label: 'Search for', value: 'Latest stable Python release' }], body: ({ query }) => ({ query }) },
 }
 
 type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any

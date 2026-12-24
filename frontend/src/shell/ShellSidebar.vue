@@ -7,7 +7,7 @@ import {dark, swapTheme, themeLabel} from "../ui/theme"
 import type {NavOrder} from "./useNavOrder"
 import {isActive} from "./useNavPlace"
 
-const props = defineProps<{order: NavOrder<typeof NAV[number]>; activeIndex: number; collapsed: boolean; leaving?: boolean}>()
+const props = defineProps<{order: NavOrder<typeof NAV[number]>; activeIndex: number; path: string; collapsed: boolean; leaving?: boolean}>()
 const emit = defineEmits<{signOut: []}>()
 
 const route = useRoute()
@@ -36,7 +36,7 @@ watch([() => route.path, () => !drag.value, () => props.collapsed], hideTip)
     <RouterLink v-for="(item, index) in items" :key="item.to" :to="item.to" class="shell-nav" :class="{held: drag?.from === index}" :style="shift(index)"
       draggable="false" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       @pointerdown="down($event, index)" @pointermove="track" @pointerup="up" @pointercancel="cancel" @click.capture="click" @keydown="key($event, index)"
-      :aria-current="isActive(item.to, route.path) ? 'page' : undefined"
+      :aria-current="isActive(item.to, path) ? 'page' : undefined"
       @mouseenter="showTip($event.currentTarget, item.label)" @mouseleave="hideTip" @focus="showTip($event.currentTarget, item.label)" @blur="hideTip">
       <Icon :name="item.icon" />
       <span>{{ item.label }}</span>

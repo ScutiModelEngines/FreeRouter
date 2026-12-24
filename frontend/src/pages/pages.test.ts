@@ -629,14 +629,13 @@ test('playground: every kind has its own example, runs, and keeps its input and 
   page.unmount()
 })
 
-test('playground: four kinds in sight, the others in the More menu', async () => {
+test('playground: one button names the kind, its menu opens the others', async () => {
   const { page, router } = await open('/playground')
-  await vi.waitFor(() => expect(page.findAll('a.kind').map((link) => link.text())).toEqual(['Chat', 'Images', 'Speech', 'Video']))
-  expect(page.get('button.kind').text()).toBe('More')
-  expect(page.findAll('.other')).toHaveLength(6)
-  await page.findAll('.other').find((button) => button.text() === 'Rerank')!.trigger('click')
-  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/playground/rerank'))
-  expect(page.get('button.kind[aria-current]').text()).toBe('Rerank')
+  expect(page.get('.play-kind').text()).toBe('Chat')
+  await vi.waitFor(() => expect(page.findAll('.kind')).toHaveLength(10))
+  await page.findAll('.kind').find((button) => button.text() === 'Rerank')!.trigger('click')
+  await vi.waitFor(() => expect(page.get('.play-kind').text()).toBe('Rerank'))
+  expect(router.currentRoute.value.path).toBe('/playground/rerank')
   page.unmount()
 })
 
@@ -681,7 +680,7 @@ test('playground: a kind without a model asks for one, then runs', async () => {
   await page.findAll('form button').find((item) => item.text() === 'Choose model')!.trigger('click')
   await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3))
   await page.findAll('.option')[0].trigger('click')
-  await vi.waitFor(() => expect(page.find('form .primary').text()).toBe('Run test'))
+  await vi.waitFor(() => expect(page.find('form .primary').attributes('aria-label')).toBe('Run test'))
   await page.find('form').trigger('submit')
   await vi.waitFor(() => expect(page.find('.answer').text()).toContain('One vector of 1024 numbers.'), 3000)
   page.unmount()

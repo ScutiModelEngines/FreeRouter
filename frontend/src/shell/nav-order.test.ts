@@ -104,10 +104,9 @@ test("More pressed on the More page returns to the page before it", async () => 
 
 test("on phones pages slide towards the side of their tab, and pages from More come in from the right", async () => {
   const slides: string[] = []
-  document.startViewTransition = ((update: () => Promise<void>) => {
-    slides.push(document.documentElement.dataset.slide!)
-    const finished = update()
-    return {ready: Promise.resolve(), finished}
+  // The page that opens starts at the side it comes from.
+  HTMLElement.prototype.animate = ((frames: Keyframe[]) => {
+    if (Array.isArray(frames)) slides.push(String(frames[0]!.transform).includes("-") ? "back" : "next")
   }) as never
   narrow.value = true
   try {
@@ -116,7 +115,7 @@ test("on phones pages slide towards the side of their tab, and pages from More c
     const router = createRouter({history: createMemoryHistory(), routes: paths.map((path) => ({path, component}))})
     await router.push("/dashboard")
     const page = mount(AppShell, {global: {plugins: [router]}})
-    const to = async (path: string) => { slides.length = 0; await router.push(path); return slides[0] }
+    const to = async (path: string) => { slides.length = 0; await router.push(path); await flushPromises(); return slides[0] }
     const at = () => page.get<HTMLElement>(".shell-tabs").element.style.getPropertyValue("--tab")
     expect([await to("/routes"), at()]).toEqual(["next", "3"])
     expect([await to("/models"), at()]).toEqual(["back", "1"])
@@ -129,12 +128,9 @@ test("on phones pages slide towards the side of their tab, and pages from More c
     await to("/models")
     narrow.value = false
     expect([await to("/routes"), router.currentRoute.value.path]).toEqual([undefined, "/routes"])
-    await flushPromises()
-    expect(document.documentElement.dataset.slide).toBeUndefined()
     page.unmount()
   } finally {
     narrow.value = false
-    delete (document as {startViewTransition?: unknown}).startViewTransition
   }
 })
 

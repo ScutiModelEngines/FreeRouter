@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, useId } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import type { ChatMessage, ChatProgress, FreeModel } from '../api/api'
 import { errorText, providerLabel, useApi } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
 import MarkdownText from './MarkdownText.vue'
+import './playground.css'
 
 const props = defineProps<{ models?: FreeModel[]; failed: string }>()
 const emit = defineEmits<{ retry: [] }>()
 
 const api = useApi()
-const id = useId()
 const GROUPS = ['Smart tiers', 'Pinned models', 'Other models']
 const groups = computed(() => GROUPS
   .map((label, group) => ({ label, models: props.models?.filter((model) => model.available && (model.group ?? 2) === group) ?? [] }))
@@ -22,8 +22,7 @@ const model = computed({
   },
   set: (value) => { picked.value = value },
 })
-const state = computed(() => !props.models ? { text: props.failed ? 'Models not loaded' : 'Loading models…', dot: props.failed ? 'fail' : '' }
-  : model.value ? { text: 'Ready', dot: 'ok' } : { text: 'No route is ready', dot: 'fail' })
+const missing = computed(() => !props.models ? props.failed ? 'Models not loaded' : 'Loading models…' : 'No route is ready')
 
 interface Shown extends ChatMessage { note?: string; progress?: ChatProgress }
 const thread = ref<Shown[]>([])
@@ -94,26 +93,20 @@ function enter(event: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="chat" :aria-labelledby="`${id}-title`">
-    <header>
-      <div class="what">
-        <h3 :id="`${id}-title`">Chat</h3>
-        <code class="small muted">/v1/messages</code>
-      </div>
-      <p class="state"><span class="dot" :class="state.dot" aria-hidden="true" />{{ state.text }}</p>
+  <section class="play chat" aria-label="Chat">
+    <header class="play-bar">
+      <slot />
+      <select v-model="model" class="play-pick" aria-label="Model" title="Model" :disabled="!groups.length">
+        <option v-if="!groups.length" value="">{{ missing }}</option>
+        <optgroup v-for="group in groups" :key="group.label" :label="group.label">
+          <option v-for="item in group.models" :key="item.id" :value="item.id">{{ item.label }}</option>
+        </optgroup>
+      </select>
       <button v-if="failed && !models" class="secondary" type="button" @click="emit('retry')">Retry</button>
-      <div class="model">
-        <select v-model="model" aria-label="Model" :disabled="!groups.length">
-          <option v-if="!groups.length" value="">{{ state.text }}</option>
-          <optgroup v-for="group in groups" :key="group.label" :label="group.label">
-            <option v-for="item in group.models" :key="item.id" :value="item.id">{{ item.label }}</option>
-          </optgroup>
-        </select>
-        <button class="icon-button" type="button" aria-label="New chat" title="New chat" :disabled="!thread.length" @click="clear"><Icon name="plus" /></button>
-      </div>
+      <button v-if="thread.length" class="icon-button" type="button" aria-label="New chat" title="New chat" @click="clear"><Icon name="plus" /></button>
     </header>
-    <div ref="list" class="thread" tabindex="0" role="log" aria-label="Chat" :aria-busy="!!running">
-      <p v-if="!thread.length" class="empty small muted">Send a message to see which route answers and how fast.</p>
+    <div ref="list" class="play-view thread" tabindex="0" role="log" aria-label="Messages" :aria-busy="!!running">
+      <p v-if="!thread.length" class="play-empty"><Icon name="m-chat" />What do you want to ask?</p>
       <div v-for="(item, index) in thread" :key="index" class="message" :class="{ mine: item.role === 'user' }">
         <h4 class="sr-only">{{ item.role === 'user' ? 'You' : 'Answer' }}</h4>
         <ul v-if="item.progress?.failed.length" class="failed small" aria-label="Routes that failed">
@@ -125,47 +118,27 @@ function enter(event: KeyboardEvent) {
         <p v-if="item.note" class="small muted">{{ item.note }}</p>
       </div>
     </div>
-    <form novalidate @submit.prevent="send">
+    <form class="play-form" novalidate @submit.prevent="send">
       <div v-if="error" class="error" role="alert">
         <p>{{ error }}</p>
         <ul v-if="lost.length" class="failed small"><li v-for="(one, at) in lost" :key="at">{{ reason(one) }}</li></ul>
       </div>
-      <textarea ref="field" v-model="text" rows="3" aria-label="Message" placeholder="Message" @keydown.enter="enter" />
-      <div class="run">
-        <p class="small muted grow">Uses your quota. This chat is not saved.</p>
-        <button v-if="running" class="secondary" type="button" @click="running.abort()">Stop</button>
-        <button v-else class="primary" type="submit" :disabled="!model || !text.trim()">Send</button>
+      <div class="play-box">
+        <!-- rows is for browsers without field-sizing. -->
+        <div class="play-fields"><textarea ref="field" v-model="text" rows="2" aria-label="Message" placeholder="Message" @keydown.enter="enter" /></div>
+        <!-- pointerdown.prevent keeps the focus in the field, so the phone keyboard stays open. -->
+        <button v-if="running" class="icon-button primary" type="button" aria-label="Stop" title="Stop" @pointerdown.prevent @click="running.abort()"><Icon name="stop" /></button>
+        <button v-else class="icon-button primary" type="submit" aria-label="Send" title="Send" :disabled="!model || !text.trim()" @pointerdown.prevent><Icon name="send" /></button>
       </div>
     </form>
   </section>
 </template>
 
 <style scoped>
-.chat { container-type: inline-size; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface); overflow: clip; }
-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
-p { margin: 0; }
-h3 { font-size: 18px; line-height: 1.3; }
-.state { display: flex; align-items: center; gap: 8px; }
-.model { display: flex; align-items: center; gap: 8px; min-width: 0; margin-inline-start: auto; }
-.model select { width: 260px; min-width: 0; }
-.thread { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: var(--gutter) calc(var(--gutter) - var(--sb)) var(--gutter) var(--gutter); overflow-y: auto; scrollbar-gutter: stable; }
-.thread:focus-visible { outline-offset: -2px; }
+select { max-width: 220px; appearance: none; field-sizing: content; text-overflow: ellipsis; cursor: pointer; }
 .message { display: grid; gap: 4px; }
-.text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
-.mine .text { justify-self: end; max-width: 80%; padding: 8px 12px; border-radius: var(--radius); background: var(--hover); }
+.text { white-space: pre-wrap; line-height: 1.6; }
+.mine .text { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: var(--radius); background: var(--field); }
 .failed { max-height: 120px; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; color: var(--error); overflow-wrap: anywhere; }
-.waiting { overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; }
-.empty { margin: auto; }
-form { display: grid; gap: 12px; padding: 12px var(--gutter); border-top: 1px solid var(--line); }
-textarea { width: 100%; padding: 8px 10px; border: 1px solid transparent; background: var(--field); resize: none; }
-textarea:focus { background: var(--field-focus); }
-.run { display: flex; align-items: center; gap: 12px; }
-.run button { min-width: 88px; }
-@container (max-width: 480px) {
-  .model { flex-basis: 100%; }
-  .model select { flex: 1; }
-}
-@media (max-width: 899px) {
-  textarea, .model select { font-size: 16px; }
-}
+.waiting { display: flex; align-items: center; gap: 8px; }
 </style>

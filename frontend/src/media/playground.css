@@ -1,0 +1,34 @@
+/* Shared by ChatTest and KindTest: one quiet row, the answer, one text box. */
+.play { --out: min(var(--sb), var(--page) - var(--sb)); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.play p { margin: 0; }
+.play-bar { display: flex; align-items: center; gap: 4px; min-height: 36px; margin-inline: -10px max(var(--icon-edge), var(--sb) - var(--page)); }
+.play-bar > .icon-button { margin-inline-start: auto; }
+.play-pick { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; min-height: 36px; padding: 4px 10px; border: 0; background: none; color: var(--muted); font-size: 14px; }
+.play-pick:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.play-pick > span:not(.dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-pick > .icon { width: 18px; height: 18px; }
+.play-pick > .icon:last-child { width: 14px; height: 14px; color: var(--muted); }
+
+.play-view { display: flex; flex-direction: column; gap: 20px; min-height: 0; margin-inline-end: calc(-1 * var(--out)); padding-block: 16px; overflow-y: auto; scrollbar-gutter: stable; overflow-wrap: anywhere; }
+.play-view:focus-visible { outline-offset: -2px; }
+.play .play-empty { display: grid; justify-items: center; gap: 12px; margin: auto; color: var(--muted); font-size: 20px; font-weight: 600; text-align: center; }
+.play-empty .icon { width: 32px; height: 32px; }
+
+.play-form { display: grid; gap: 8px; min-width: 0; margin-inline-end: calc(var(--sb) - var(--out)); }
+.play-box { display: flex; align-items: flex-end; min-width: 0; border-radius: var(--radius); background: var(--field); transition: background-color .12s; }
+.play-box:focus-within { background: var(--field-focus); }
+.play-box:has(:is(input, textarea):focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.play-fields { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.play-fields > label { padding: 10px 14px 0; color: var(--muted); font-size: 12px; }
+.play-box :is(input:not([type=file]), textarea, :focus) { width: 100%; min-width: 0; min-height: 48px; padding: 13px 14px; border: 0; outline: 0; background: none; font-size: 15px; line-height: 22px; }
+.play-box textarea { display: block; max-height: min(200px, var(--view-height) / 4); resize: none; field-sizing: content; overflow-y: auto; }
+.play-box label:not(.sr-only) + :is(input, textarea) { min-height: 32px; padding-block: 2px 8px; }
+.play-box > .icon-button { width: 36px; height: 36px; margin: 6px; }
+.play-box > .primary:not(.icon-button) { margin: 8px; }
+@media (max-width: 767px) {
+  .play-bar, .play-pick { min-height: 44px; }
+  .play-pick { font-size: 15px; }
+  .play-box :is(input:not([type=file]), textarea) { font-size: 16px; }
+  .play-box > .icon-button { position: relative; }
+  .play-box > .icon-button::before { content: ""; position: absolute; inset: -6px; }
+}

@@ -31,6 +31,7 @@ select, input:not([type=checkbox], [type=radio], [type=range]) { background: var
 input::-ms-reveal, input::-ms-clear, input::-webkit-search-cancel-button { display: none; }
 /* The focused text field is lighter. */
 input, textarea { transition: background-color .12s; }
+input, textarea { scroll-margin-block: 24px 96px; }
 input:not([type=checkbox], [type=radio], [type=range]):focus, textarea:focus { background: var(--field-focus); }
 .password-field > .icon-button:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
 

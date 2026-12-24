@@ -17,10 +17,11 @@ provide(signOutKey, {leaving: toRef(props, "leaving"), signOut: () => emit("sign
 const route = useRoute()
 const order = useNavOrder(NAV)
 const {items} = order
-const {activeIndex, barItems, placeOf, tab} = useNavPlace(items)
+const {activeIndex, barItems, path, placeOf, pressed, pressedIndex, tab} = useNavPlace(items)
 const collapsed = ref(localStorage.getItem(`${APP.key}.sidebar`) === "collapsed")
 
-usePageSlide(placeOf)
+const view = ref<HTMLElement>()
+usePageSlide(view, pressed, placeOf)
 
 // Load the other pages early, so the first press on each one opens it at once.
 const router = useRouter()
@@ -28,7 +29,6 @@ const early = setTimeout(() => { for (const {to} of [...items.value, {to: MORE}]
 onBeforeUnmount(() => clearTimeout(early))
 
 const main = ref<HTMLElement>()
-const view = ref<HTMLElement>()
 // Another page starts at its top; another view of the same page keeps its place.
 watch(() => route.matched[0], () => { if (view.value) view.value.scrollTop = 0 }, {flush: "post"})
 const title = computed(() => phoneHead.title ?? items.value[activeIndex.value]?.label ?? route.meta.title)
@@ -66,7 +66,7 @@ async function toggle() {
     </header>
 
     <div class="shell-body">
-      <ShellSidebar :order="order" :active-index="activeIndex" :collapsed="collapsed" :leaving="leaving" @sign-out="emit('signOut')" />
+      <ShellSidebar :order="order" :active-index="pressedIndex" :path="path" :collapsed="collapsed" :leaving="leaving" @sign-out="emit('signOut')" />
 
       <main ref="main" class="shell-main">
         <header class="shell-mhead">
@@ -80,6 +80,6 @@ async function toggle() {
       </main>
     </div>
 
-    <ShellTabs :items="barItems" :tab="tab" />
+    <ShellTabs :items="barItems" :tab="tab" :path="path" />
   </div>
 </template>

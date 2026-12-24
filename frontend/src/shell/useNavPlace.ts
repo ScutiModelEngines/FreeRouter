@@ -1,4 +1,4 @@
-import {computed} from "vue"
+import {computed, ref} from "vue"
 import type {Ref} from "vue"
 import {useRoute} from "vue-router"
 import {HOME} from "../app.config"
@@ -8,7 +8,11 @@ export const isActive = (to: string, path: string) => path === to || path.starts
 
 export function useNavPlace<T extends {to: string}>(items: Readonly<Ref<T[]>>) {
   const route = useRoute()
+  /** The page that is about to open. The menus show it at once, before the page is ready. */
+  const pressed = ref<string>()
+  const path = computed(() => pressed.value ?? route.path)
   const activeIndex = computed(() => items.value.findIndex((entry) => isActive(entry.to, route.path)))
+  const pressedIndex = computed(() => items.value.findIndex((entry) => isActive(entry.to, path.value)))
   // The home page sits in the middle of the bar, wherever it is among the first pages.
   const barItems = computed(() => {
     const bar = items.value.slice(0, BAR_PAGES)
@@ -26,7 +30,7 @@ export function useNavPlace<T extends {to: string}>(items: Readonly<Ref<T[]>>) {
     const index = barItems.value.indexOf(entry)
     return index >= 0 ? index : more + path.slice(entry.to.length).split("/").length
   }
-  const tab = computed(() => Math.min(placeOf(route.path), barItems.value.length))
+  const tab = computed(() => Math.min(placeOf(path.value), barItems.value.length))
 
-  return {activeIndex, barItems, placeOf, tab}
+  return {activeIndex, barItems, path, placeOf, pressed, pressedIndex, tab}
 }

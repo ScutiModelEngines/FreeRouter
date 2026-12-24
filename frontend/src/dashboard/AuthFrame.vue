@@ -28,7 +28,7 @@ defineProps<{ heading: string; working: boolean; step: string }>()
 </template>
 
 <style scoped>
-.auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 32px; align-items: safe center; height: var(--view-height); overflow: auto; padding: 16px; }
+.auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 32px; align-items: safe center; position: relative; top: var(--view-top, 0px); height: var(--view-height); overflow: auto; padding: 16px; }
 .card { grid-column: 1; grid-row: 1; justify-self: center; display: grid; gap: 16px; width: 100%; max-width: 400px; padding: 32px; border-radius: var(--radius); background: var(--panel); }
 .card h1 { margin: 0; font-size: 32px; line-height: 1.2; }
 .side { grid-column: 2; grid-row: 1; display: grid; justify-items: end; gap: 16px; min-width: 0; }

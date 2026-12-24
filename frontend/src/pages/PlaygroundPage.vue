@@ -30,27 +30,18 @@ const choosing = ref(false)
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
       <RetryButton v-if="!data" :retry="restart" />
     </p>
-    <div class="split">
-      <KindNav v-if="data || error" :kinds="tabs" :current="String(route.params.kind || 'chat')" />
-      <div v-else class="ghost" />
-      <!-- Kept alive, so each kind keeps its input and answer, and a running test goes on. -->
-      <KeepAlive>
-        <ChatTest v-if="chatting || (data && !kind)" key="chat" :models="choices?.models" :failed="choicesError" @retry="reloadChoices()" />
-        <KindTest v-else-if="kind" :key="kind.id" :kind="kind" @tested="restart()" @choose="choosing = true" />
-      </KeepAlive>
-      <div v-if="!chatting && !data && !error" class="ghost"><p class="sr-only" role="status">Loading kinds…</p></div>
-    </div>
+    <!-- Kept alive, so each kind keeps its input and answer, and a running test goes on. -->
+    <KeepAlive>
+      <ChatTest v-if="chatting || (data && !kind)" key="chat" :models="choices?.models" :failed="choicesError" @retry="reloadChoices()"><KindNav :kinds="tabs" current="chat" /></ChatTest>
+      <KindTest v-else-if="kind" :key="kind.id" :kind="kind" @tested="restart()" @choose="choosing = true"><KindNav :kinds="tabs" :current="kind.id" /></KindTest>
+    </KeepAlive>
+    <div v-if="!chatting && !data && !error" class="ghost"><p class="sr-only" role="status">Loading kinds…</p></div>
     <ModelDialog v-model:open="choosing" :kind="kind" @saved="restart()" />
   </div>
 </template>
 
 <style scoped>
-.playground { display: flex; flex-direction: column; }
-.split { flex: 1; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--gap); min-height: 0; }
-.ghost { min-height: 64px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-.playground:has(.chat) { flex: 1 1 0; min-height: 460px; }
-@media (min-width: 900px) { .playground { flex: 1 1 0; min-height: 460px; } }
-@media (max-width: 899px) {
-  .split { grid-template: auto 1fr / minmax(0, 1fr); }
-}
+.playground { display: flex; flex-direction: column; flex: 1 1 0; min-height: 280px; }
+.playground > .play { flex: 1; }
+.ghost { width: 180px; height: 36px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 </style>
