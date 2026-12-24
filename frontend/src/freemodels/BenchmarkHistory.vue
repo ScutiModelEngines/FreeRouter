@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import type { BenchmarkSnapshot, BenchmarkSummary } from '../api/api'
 import { errorText, useApi, usePoll, when } from '../dashboard/util'
 import { press } from '../ui/usePress'
-import Icon from '../ui/Icon.vue'
+import DataTable from '../ui/DataTable.vue'
+import type { Column, RowAction } from '../ui/columns'
 import AutoProbe from './AutoProbe.vue'
 import RunResults from './RunResults.vue'
 import RetryButton from '../ui/RetryButton.vue'
@@ -41,12 +42,27 @@ async function open(id: string) {
 watch(selected, open, { immediate: true })
 onUnmounted(() => controller?.abort())
 
-async function continueRun(id: string, button: HTMLButtonElement, label?: HTMLElement) {
+async function continueRun(id: string, button: HTMLElement, label?: HTMLElement) {
   runError.value = ''
   const result = await press(button, () => props.resume(id), { lazy: true, loading: 'Continuing', done: label && 'Continued', tip: 'Continued', label })
   if (!result) return
   if (result.ok) await router.push('/benchmark/results')
   else runError.value = errorText(result.error)
+}
+
+const COLUMNS: Column<BenchmarkSummary>[] = [
+  { id: 'started', label: 'Started', width: 120, text: (run) => when(run.started_at) },
+  { id: 'status', label: 'Status', width: 110, text: (run) => STATES[run.state] ?? run.state },
+  { id: 'passed', label: 'Passed', width: 80, text: (run) => run.passed },
+  { id: 'failed', label: 'Failed', width: 80, text: (run) => run.failed },
+  { id: 'tested', label: 'Tested', width: 110, text: (run) => `${run.tested} of ${run.planned_routes}` },
+  { id: 'duration', label: 'Duration', width: 120, text: duration },
+  { id: 'requests', label: 'Requests', width: 90, text: (run) => run.attempted },
+]
+function actions(run: BenchmarkSummary): RowAction[] {
+  const results: RowAction = { id: 'results', label: 'See results', icon: 'table', primary: true, run: () => router.push({ path: '/benchmark/history', query: { run: run.id } }) }
+  return run.can_continue ? [results, { id: 'continue', label: 'Continue run', icon: 'play', disabled: props.running,
+    hint: props.running ? 'A run is already active' : undefined, run: (button) => continueRun(run.id, button) }] : [results]
 }
 
 function duration(run: BenchmarkSummary): string {
@@ -73,34 +89,17 @@ function duration(run: BenchmarkSummary): string {
       <header class="bench-head">
         <div>
           <h3 id="bench-past-title">Past benchmarks</h3>
-          <p class="small muted">The last 100 finished runs. Select one to see its results.</p>
+          <p class="small muted">The last 100 finished runs. Select one to see its details.</p>
         </div>
       </header>
       <p v-if="runError" class="small error" role="alert">{{ runError }}</p>
       <p v-if="error" class="small error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
       <p v-else-if="!runs" class="row small muted" role="status"><span class="spinner" /> Loading…</p>
       <p v-if="runs && !runs.length" class="small muted">No finished benchmark yet.</p>
-      <div v-else-if="runs" class="table-wrap bench-table small" role="region" aria-label="Past benchmarks" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Started</th><th scope="col">Status</th><th scope="col">Tested</th><th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Requests</th><th scope="col">Duration</th></tr></thead>
-          <tbody>
-            <tr v-for="run in runs" :key="run.id" class="bench-link-row">
-              <td><RouterLink :to="{ path: '/benchmark/history', query: { run: run.id } }">{{ when(run.started_at) }}</RouterLink></td>
-              <td>
-                <span class="row">{{ STATES[run.state] ?? run.state }}
-                  <button v-if="run.can_continue" class="icon-button bench-row-continue" type="button" aria-label="Continue run" :disabled="running"
-                    :title="running ? 'A run is already active' : 'Continue run'" @click="continueRun(run.id, $event.currentTarget as HTMLButtonElement)"><Icon name="play" /></button>
-                </span>
-              </td>
-              <td>{{ run.tested }} of {{ run.planned_routes }}</td>
-              <td class="positive">{{ run.passed }}</td>
-              <td :class="{ error: run.failed }">{{ run.failed }}</td>
-              <td>{{ run.attempted }}</td>
-              <td>{{ duration(run) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <DataTable v-else-if="runs" class="bench-table small" label="Past benchmarks" :columns="COLUMNS" :rows="runs" :row-key="(run) => run.id" :actions="actions">
+        <template #passed="{ row }"><span class="positive">{{ row.passed }}</span></template>
+        <template #failed="{ row }"><span :class="{ error: row.failed }">{{ row.failed }}</span></template>
+      </DataTable>
     </section>
     <AutoProbe />
   </template>

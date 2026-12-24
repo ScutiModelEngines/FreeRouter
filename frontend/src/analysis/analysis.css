@@ -56,7 +56,7 @@
 .chart-legend.line i { width: 14px; height: 2px; }
 .chart-body { position: relative; flex: 1; min-width: 0; }
 .chart-empty { display: grid; place-items: center; min-height: 120px; margin: 0; }
-.chart-table { height: 220px; overflow: auto; scrollbar-gutter: stable; }
+.chart-table { height: 220px; overflow-y: auto; scrollbar-gutter: stable; border: 0; background: none; }
 .chart-table th { position: sticky; top: 0; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
 
 .time-chart { border-radius: var(--radius); touch-action: pan-y; }
@@ -93,7 +93,7 @@
 .bar-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); }
 .bar-icon .icon { width: 16px; height: 16px; }
 .bar-text { display: grid; min-width: 0; }
-.bar-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-name { font-weight: 600; }
 .bar-track { height: 6px; border-radius: 3px; background: var(--free); overflow: hidden; }
 .bar-track i { display: block; min-width: 2px; height: 100%; border-radius: 3px; background: var(--chart-1); transition: width .25s ease; }

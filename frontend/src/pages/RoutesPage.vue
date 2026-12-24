@@ -45,5 +45,5 @@ watch(kind, () => { page.value = 0 })
 /* Only the table scrolls. It ends at its last row when everything fits. */
 .routes-page { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .table-wrap { min-height: 120px; overflow-y: auto; scrollbar-gutter: stable; }
-.table-wrap :deep(th) { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
+.table-wrap :deep(th) { position: sticky; top: 0; z-index: 2; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
 </style>

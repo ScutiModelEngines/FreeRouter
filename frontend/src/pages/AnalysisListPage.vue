@@ -58,7 +58,7 @@ watch(page, () => { if (list.value) list.value.scrollTop = 0 })
     <p v-if="data && !data.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
     <p v-if="data && !total" class="muted">Nothing recorded in this time</p>
     <div v-else-if="data" ref="list" class="list-scroll" :class="{ busy }" tabindex="0" role="region" :aria-label="info.title" :aria-busy="busy">
-      <BarList :bars="data.bars.slice(offset, offset + PAGE_SIZE)" :top="Math.max(...data.bars.map((bar) => bar.value))" />
+      <BarList :measure="info.measure" :bars="data.bars.slice(offset, offset + PAGE_SIZE)" :top="Math.max(...data.bars.map((bar) => bar.value))" />
     </div>
     <div v-else-if="!error" class="list-scroll" role="status">
       <span class="sr-only">Loading the list…</span>

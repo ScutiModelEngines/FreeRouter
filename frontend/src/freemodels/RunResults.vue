@@ -3,6 +3,8 @@ import { computed, ref, useId, watch } from 'vue'
 import type { BenchmarkResult, BenchmarkSnapshot } from '../api/api'
 import { millis } from '../dashboard/util'
 import { benchmarkProgress } from '../lib/freemodels-ui'
+import DataTable from '../ui/DataTable.vue'
+import type { Column } from '../ui/columns'
 import PageNav from '../ui/PageNav.vue'
 import { usePages } from '../ui/usePages'
 import { routerLabel } from './constants'
@@ -23,8 +25,8 @@ watch([() => props.snapshot?.id, lastPage], ([run, last], [oldRun, oldLast]) => 
   else if (page.value === oldLast) page.value = last
 }, { immediate: true })
 
-const table = ref<HTMLElement>()
-watch(page, () => { if (table.value) table.value.scrollTop = 0 })
+const table = ref<{ toTop: () => void }>()
+watch(page, () => table.value?.toTop())
 const status = computed(() => {
   const snapshot = props.snapshot
   if (!snapshot) return props.waiting ? 'Run started. Waiting for the first result…' : ''
@@ -42,6 +44,17 @@ function outcome(result: BenchmarkResult): { text: string; tone: string; dot: st
   if (result.requeued) return { text: 'Requeued', tone: 'muted', dot: '' }
   return result.passed ? { text: 'Passed', tone: 'positive', dot: 'ok' } : { text: 'Failed', tone: 'error', dot: 'fail' }
 }
+
+const COLUMNS: Column<BenchmarkResult>[] = [
+  { id: 'model', label: 'Model', width: 170, text: (result) => result.model_id ?? '' },
+  { id: 'result', label: 'Result', width: 110, text: (result) => outcome(result).text },
+  { id: 'first', label: 'First token', width: 100, text: (result) => millis(result.first_ms) },
+  { id: 'total', label: 'Total', width: 100, text: (result) => millis(result.total_ms) },
+  { id: 'note', label: 'Note', width: 200, grow: true, text: (result) => result.error || 'None' },
+  { id: 'requests', label: 'Requests', width: 90, text: (result) => result.attempts ?? 0 },
+  { id: 'call', label: 'Tool call', width: 90, text: (result) => result.tool_call ? 'Yes' : 'No' },
+  { id: 'answer', label: 'Tool result', width: 100, text: (result) => result.tool_result ? 'Yes' : 'No' },
+]
 
 defineExpose({ focus: () => statusLine.value?.focus() })
 </script>
@@ -67,24 +80,11 @@ defineExpose({ focus: () => statusLine.value?.focus() })
     <progress v-if="progress.planned" class="bench-progress" aria-label="Benchmark routes tested"
       :max="progress.planned" :value="progress.tested" />
     <p class="small error" role="alert" :hidden="!error">{{ error }}</p>
-    <div v-if="results.length" ref="table" class="table-wrap bench-table small" role="region" aria-label="Benchmark results" tabindex="0">
-      <table>
-        <thead><tr><th scope="col">Result</th><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Tool call</th><th scope="col">Tool result</th><th scope="col">Requests</th><th scope="col">First token</th><th scope="col">Total</th><th scope="col">Note</th></tr></thead>
-        <tbody>
-          <tr v-for="(result, index) in results.slice(offset, offset + PAGE_SIZE)" :key="offset + index">
-            <td :class="outcome(result).tone"><span class="dot" :class="outcome(result).dot" /> {{ outcome(result).text }}</td>
-            <td>{{ routerLabel(result.router ?? '') }}</td>
-            <td>{{ result.model_id }}</td>
-            <td>{{ result.tool_call ? 'Yes' : 'No' }}</td>
-            <td>{{ result.tool_result ? 'Yes' : 'No' }}</td>
-            <td>{{ result.attempts }}</td>
-            <td>{{ millis(result.first_ms) }}</td>
-            <td>{{ millis(result.total_ms) }}</td>
-            <td class="bench-note">{{ result.error }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <DataTable v-if="results.length" ref="table" class="bench-table small" label="Benchmark results" :columns="COLUMNS" :rows="results.slice(offset, offset + PAGE_SIZE)"
+      :row-key="(_result, index) => offset + index" :note="(result) => routerLabel(result.router ?? '')">
+      <template #result="{ row }"><span :class="outcome(row).tone"><span class="dot" :class="outcome(row).dot" /> {{ outcome(row).text }}</span></template>
+      <template #note="{ row }">{{ row.error }}</template>
+    </DataTable>
     <p v-else-if="!status && !error" class="small muted"><slot name="empty" /></p>
     <PageNav v-model:page="page" :total="results.length" :size="PAGE_SIZE" />
   </section>

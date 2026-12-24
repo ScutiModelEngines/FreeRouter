@@ -17,19 +17,9 @@
   summary { min-height: 52px; }
   .pager button { min-width: 104px; justify-content: center; }
 
-  .table-wrap:has(> .phone-rows) { overflow-x: hidden; }
-  .phone-rows, .phone-rows tbody { display: block; }
-  .phone-rows thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .phone-rows tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 64px; padding: 10px 16px; border-block-end: 1px solid var(--line); }
-  .phone-rows tbody tr:last-child { border: 0; }
-  .phone-rows td { grid-column: 2; padding: 0; border: 0; text-align: end; }
-  .phone-rows td:first-child { grid-area: 1 / 1 / span 2; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
-  .phone-rows td:first-child .muted { font-weight: 400; }
-  .phone-rows td:nth-child(n + 3) { color: var(--muted); font-size: 13px; }
-  .phone-rows td:nth-child(2):last-child { grid-row: 1 / span 2; }
-  .connections-card > .table-wrap:has(> .phone-rows) { margin-inline: calc(-1 * var(--card)); border-width: 1px 0; border-radius: 0; background: none; }
-  .connections-card > .table-wrap:has(> .phone-rows):last-child { margin-block-end: calc(-1 * var(--card)); border-block-end: 0; }
-  .page > .table-wrap:has(> .phone-rows) { margin-inline: -16px calc(var(--sb) - 16px); border-width: 1px 0; border-radius: 0; background: none; }
+  .connections-card > .table-wrap { margin-inline: calc(-1 * var(--card)); border-width: 1px 0; border-radius: 0; background: none; }
+  .connections-card > .table-wrap:last-child { margin-block-end: calc(-1 * var(--card)); border-block-end: 0; }
+  .page > .table-wrap { margin-inline: -16px calc(var(--sb) - 16px); border-width: 1px 0; border-radius: 0; background: none; }
 
   dialog:not([data-side]) { --from: translateY(100%); inset: auto 0 var(--keyboard, 0px); width: 100vw; max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); margin: 0; padding-block: 20px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: var(--radius) var(--radius) 0 0; }
   dialog[data-size] { height: min(var(--dialog-height), var(--view-height) - 56px - var(--keyboard, 0px)); }

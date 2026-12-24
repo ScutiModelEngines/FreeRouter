@@ -42,6 +42,7 @@ Modules in `src/freerouter/`:
 - UI and redirects use relative URLs only (ServiceHub proxies below `/s/<id>/`).
 - A colour token has both themes in one line: `light-dark(light, dark)`. Never `@media (prefers-color-scheme)`: it ignores the theme the user chose.
 - Every password or key input is `frontend/src/ui/PasswordField.vue` (show/hide button), never a bare `type="password"`.
+- No table or list scrolls sideways. Every table is `frontend/src/ui/DataTable.vue`: columns in order of importance, each with the `width` it needs. What does not fit is in the details dialog that a press on the row opens. Row actions are icons, three at most (two on phones), the others behind the three dots.
 - Keep the `fcc` network private to FreeRouter: port 8081 has no sign-in and is never published.
 - Providers are unmodified upstream installs. No `depends_on` from the router to a provider.
 - The image starts as root only to give `/data` (host `./data`) to uid 1000, then runs as that user.

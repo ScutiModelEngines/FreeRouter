@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import DataTable from '../ui/DataTable.vue'
 import Icon from '../ui/Icon.vue'
 import type { ChartTable, Series } from './format'
 
 defineProps<{ title: string; icon?: string; note?: string; legend?: Series[]; line?: boolean; empty?: boolean; table?: ChartTable }>()
 const asTable = ref(false)
+const columns = (table: ChartTable) => table.head.map((label, at) => ({ id: `c${at}`, label, width: at ? 110 : 130, text: (row: ChartTable['rows'][number]) => row[at] }))
 </script>
 
 <template>
@@ -29,12 +31,7 @@ const asTable = ref(false)
         </ul>
         <div class="chart-body">
           <p v-if="empty" class="chart-empty muted">Nothing recorded in this time</p>
-          <div v-else-if="asTable && table" class="chart-table" tabindex="0" role="region" :aria-label="`Table: ${title}`">
-            <table>
-              <thead><tr><th v-for="name in table.head" :key="name" scope="col">{{ name }}</th></tr></thead>
-              <tbody><tr v-for="(row, index) in table.rows" :key="index"><td v-for="(cell, place) in row" :key="place">{{ cell }}</td></tr></tbody>
-            </table>
-          </div>
+          <DataTable v-else-if="asTable && table" class="chart-table" :label="`Table: ${title}`" :columns="columns(table)" :rows="table.rows" :row-key="(_row, index) => index" />
           <slot v-else />
         </div>
       </div>

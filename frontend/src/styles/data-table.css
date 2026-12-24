@@ -1,0 +1,30 @@
+/* ui/DataTable.vue. Fixed layout: the first and growing columns share the room the others leave. */
+.table-wrap:has(> .data-table) { overflow-x: hidden; }
+.data-table { table-layout: fixed; }
+.data-table :is(th, td) { vertical-align: middle; overflow-wrap: anywhere; white-space: normal; }
+.data-table tbody td { height: 48px; }
+.table-wrap > .data-table th { z-index: 2; }
+.data-table .data-actions { padding: 4px 8px; text-align: end; }
+/* The table can have small text, its dialog has not. */
+.table-wrap > dialog { font-size: 1rem; }
+/* Above the button that covers the row. */
+.row-actions { position: relative; z-index: 1; display: inline-flex; gap: 2px; }
+.row-actions .menu { font-size: 1rem; text-align: start; }
+.row-actions .menu button.error { border-color: transparent; }
+@media (max-width: 767px) { .data-table tbody td { height: 56px; } }
+
+tr:has(.row-open), .bar-list li { position: relative; }
+tr:has(.row-open):hover { background: var(--hover); }
+tr:has(.row-open:active) { background: var(--pressed-bg); }
+.row-open:not(.icon-button) { min-height: 0; padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; text-align: start; }
+.row-open:not(.icon-button):is(:hover, :active):not(:disabled) { background: none; transform: none; }
+.row-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.row-open:focus-visible { outline: 0; }
+.row-open:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.skeleton-value { display: inline-block; width: 5ch; max-width: 100%; height: .75em; border-radius: var(--radius); background: var(--edge); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.skeleton-value.wide { width: 10ch; }

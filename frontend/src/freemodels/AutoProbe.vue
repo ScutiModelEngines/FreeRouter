@@ -3,7 +3,20 @@ import { ref, watch } from 'vue'
 import { errorText, millis, providerLabel, useApi, usePoll, when } from '../dashboard/util'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
+import DataTable from '../ui/DataTable.vue'
+import type { Column } from '../ui/columns'
+import type { AutoProbeStatus } from '../api/types'
 import RetryButton from '../ui/RetryButton.vue'
+
+type Row = AutoProbeStatus['results'][number]
+const outcome = (row: Row) => row.passed ? 'Passed' : row.error || 'Failed'
+const COLUMNS: Column<Row>[] = [
+  { id: 'model', label: 'Model', width: 145, text: (row) => row.model_id },
+  { id: 'result', label: 'Result', width: 150, grow: true, text: outcome },
+  { id: 'at', label: 'Time', width: 184, text: (row) => when(row.at) },
+  { id: 'first', label: 'First token', width: 100, text: (row) => millis(row.first_ms) },
+  { id: 'total', label: 'Total', width: 100, text: (row) => millis(row.total_ms) },
+]
 
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getAutoProbe(signal), 30_000)
@@ -62,21 +75,10 @@ async function save() {
     <p id="budget-error" class="field-error" role="alert" :hidden="!saveError">{{ saveError }}</p>
     <template v-if="data">
       <p v-if="!data.results.length" class="small muted">No probe results since the last start.</p>
-      <div v-else class="table-wrap bench-table small" role="region" aria-label="Last probe results" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Time</th><th scope="col">Provider</th><th scope="col">Model</th><th scope="col">Result</th><th scope="col">First token</th><th scope="col">Total</th></tr></thead>
-          <tbody>
-            <tr v-for="row in data.results" :key="`${row.at}-${row.router}-${row.model_id}`">
-              <td>{{ when(row.at) }}</td>
-              <td>{{ providerLabel(row.router) }}</td>
-              <td>{{ row.model_id }}</td>
-              <td class="bench-note" :class="row.passed ? 'positive' : 'error'">{{ row.passed ? 'Passed' : row.error || 'Failed' }}</td>
-              <td>{{ millis(row.first_ms) }}</td>
-              <td>{{ millis(row.total_ms) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <DataTable v-else class="bench-table small" label="Last probe results" :columns="COLUMNS" :rows="data.results"
+        :row-key="(row) => `${row.at}-${row.router}-${row.model_id}`" :note="(row) => providerLabel(row.router)">
+        <template #result="{ row }"><span :class="row.passed ? 'positive' : 'error'">{{ outcome(row) }}</span></template>
+      </DataTable>
     </template>
   </section>
 </template>

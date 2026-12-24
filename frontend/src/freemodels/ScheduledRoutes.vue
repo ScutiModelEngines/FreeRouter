@@ -1,16 +1,22 @@
 <script setup lang="ts">
+import type { Column } from '../ui/columns'
 import { routerLabel } from './constants'
 import PagedTable from './PagedTable.vue'
 import type { PlanView } from './preview'
 
-defineProps<{ routes: PlanView['routes'] }>()
+type Row = PlanView['routes'][number]
+defineProps<{ routes: Row[] }>()
+const COLUMNS: Column<Row>[] = [
+  { id: 'model', label: 'Model', width: 145, text: (row) => row.model },
+  { id: 'use', label: 'Use', width: 150, grow: true, text: (row) => row.use },
+  { id: 'pricing', label: 'Pricing', width: 160, text: (row) => row.pricing },
+]
 </script>
 
 <template>
-  <PagedTable v-slot="{ row }" :rows="routes" :columns="['Provider', 'Model', 'Pricing', 'Use']" label="Scheduled routes">
-    <td>{{ routerLabel(row.router) }}</td>
-    <td>{{ row.model }}</td>
-    <td>{{ row.pricing }}<template v-if="row.href"> · <a :href="row.href" target="_blank" rel="noopener noreferrer">OpenRouter pricing, {{ row.checked }}</a></template></td>
-    <td>{{ row.use }}</td>
+  <PagedTable :rows="routes" :columns="COLUMNS" label="Scheduled routes" :note="(row) => routerLabel(row.router)">
+    <template #details="{ row }">
+      <template v-if="row.href"><dt>Source</dt><dd><a :href="row.href" target="_blank" rel="noopener noreferrer">OpenRouter pricing, {{ row.checked }}</a></dd></template>
+    </template>
   </PagedTable>
 </template>

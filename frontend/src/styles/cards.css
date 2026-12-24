@@ -69,8 +69,8 @@
 .connections-toolbar .connections-button.primary { background: var(--primary); color: var(--primary-ink); }
 .connections-card .connections-button { min-height: 32px; }
 
-/* Tables: plain rows, horizontal scroller when wider than the page. */
-.table-wrap { min-width: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+/* ui/DataTable.vue is the only table. */
+.table-wrap { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 th { color: var(--muted); font-size: 12px; font-weight: 600; }

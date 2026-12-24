@@ -21,6 +21,6 @@ const total = computed(() => props.data.counts[props.kind])
     <template #actions>
       <RouterLink v-if="total > bars.length" class="icon-button" :to="info.path" :aria-label="`Show all ${total}: ${info.title}`" :title="`Show all ${total}`"><Icon name="chevron" /></RouterLink>
     </template>
-    <BarList :bars="bars" />
+    <BarList :bars="bars" :measure="info.measure" />
   </ChartPanel>
 </template>

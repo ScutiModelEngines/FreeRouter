@@ -50,7 +50,7 @@ const providers = computed(() => [...props.data.speed.providers].sort((a, b) => 
       <DonutPanel title="Time to whole answer" icon="check" :slices="slices(data.speed.total)" unit="answers" />
     </div>
   </div>
-  <ChartPanel title="First token by provider" icon="connections" note="Shorter is better." :empty="!providers.length"><BarList :bars="providers" /></ChartPanel>
+  <ChartPanel title="First token by provider" icon="connections" note="Shorter is better." :empty="!providers.length"><BarList :bars="providers" measure="First token" /></ChartPanel>
   <RankPanel kind="fastest" :data="data" :names="names" />
   <RankPanel v-if="data.speed.slowest.length" class="wide" kind="slowest" :data="data" :names="names" />
 </template>
