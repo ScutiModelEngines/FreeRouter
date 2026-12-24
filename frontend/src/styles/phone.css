@@ -27,7 +27,7 @@
   .connections-titles, .bench-head > :first-child { gap: 6px; }
   .bench-option + .bench-option { margin-block-start: -8px; }
 
-  dialog:not([data-side]) { --from: translateY(100%); inset: auto 0 var(--keyboard, 0px); width: 100vw; max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); margin: 0; padding-block: 20px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: var(--radius) var(--radius) 0 0; }
+  dialog:not([data-side]) { --from: translateY(100%); inset: auto 0 var(--keyboard, 0px); width: 100vw; max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); margin: 0; padding-block: 20px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--radius) var(--radius) 0 0; }
   dialog[data-size] { height: min(var(--dialog-height), var(--view-height) - 56px - var(--keyboard, 0px)); }
   dialog:not([data-side])[open] { animation: drawer-on 280ms cubic-bezier(.2, .8, .2, 1) backwards; }
   dialog:not([data-side])[open][data-closing] { animation: drawer-off 200ms ease-in both; }
@@ -38,7 +38,7 @@
   /* Menus are sheets too. The menu itself is the shade around the sheet, so a press beside it reaches nothing below. */
   .menu { inset: 0; width: 100vw; max-width: none; height: 100%; max-height: none; padding: 0 0 var(--keyboard, 0px); border: 0; border-radius: 0; background: var(--scrim); align-content: end; animation-duration: 200ms; }
   .menu:popover-open { animation: menu-in 200ms ease-out backwards; }
-  .menu > .menu-body { --from: translateY(100%); max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); padding: 12px 8px calc(12px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--edge); border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); mask-image: none; animation: drawer-off 200ms ease-in both; }
+  .menu > .menu-body { --from: translateY(100%); max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); padding: 12px 8px calc(12px + env(safe-area-inset-bottom)); border-radius: var(--radius) var(--radius) 0 0; background: var(--float); mask-image: none; animation: drawer-off 200ms ease-in both; }
   .menu:popover-open > .menu-body { animation: drawer-on 280ms cubic-bezier(.2, .8, .2, 1) backwards; }
   .menu-title { padding: 4px 12px 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
   .menu button, .menu:popover-open button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; font-size: 16px; animation: none; }

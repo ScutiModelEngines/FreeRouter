@@ -2,7 +2,7 @@
 :root { --modal-gap-x: 48px; --modal-gap-y: 48px; }
 @media (max-width: 767px) { :root { --modal-gap-x: 12px; --modal-gap-y: 56px; } }
 @media (max-height: 480px) { :root { --modal-gap-x: 56px; --modal-gap-y: 12px; } }
-dialog, [popover] { color: var(--text); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); }
+dialog, [popover] { color: var(--text); background: var(--float); border: 0; box-shadow: var(--lift); border-radius: var(--radius); }
 
 dialog { width: min(480px, 100vw - 2 * var(--modal-gap-x)); max-width: none; max-height: calc(var(--view-height) - 2 * var(--modal-gap-y)); padding: var(--gutter); padding-inline-end: calc(var(--gutter) - var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
 dialog[data-size] { width: min(var(--dialog-width), 100vw - 2 * var(--modal-gap-x)); height: min(var(--dialog-height), var(--view-height) - 2 * var(--modal-gap-y)); padding-inline-end: var(--gutter); overflow: hidden; scrollbar-gutter: auto; }

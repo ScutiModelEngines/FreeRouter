@@ -42,8 +42,7 @@ const left = computed(() => {
 </template>
 
 <style scoped>
-.key-card { --tone: var(--positive); display: grid; gap: 16px; align-content: space-between; min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
-.key-card:hover { border-color: var(--edge); }
+.key-card { --tone: var(--positive); display: grid; gap: 16px; align-content: space-between; min-width: 0; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .key-card[data-tone=idle] { --tone: var(--muted); }
 .key-card[data-tone=soon] { --tone: var(--accent); }
 .key-card[data-tone=expired] { --tone: var(--error); }

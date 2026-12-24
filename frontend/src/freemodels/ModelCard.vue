@@ -31,7 +31,7 @@ const model = computed(() => first.value?.model_id.split('/').pop() ?? 'No quali
 
 <style scoped>
 /* A stronger muted colour than on a plain panel. */
-.model-card { --muted: light-dark(#404040, #d0d0d0); position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 14px 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font-size: 12px; text-align: start; overflow: hidden; }
+.model-card { --muted: light-dark(#404040, #d0d0d0); position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 14px 12px 10px; border-radius: 12px; background: var(--panel); color: var(--text); font-size: 12px; text-align: start; overflow: hidden; }
 /* Larger than the card, so the blur shows no pale rim. */
 .art { position: absolute; inset: -24px; z-index: -1; background: center / cover no-repeat; filter: blur(14px) saturate(1.3); }
 /* Keeps the words readable over any art, in both themes. */

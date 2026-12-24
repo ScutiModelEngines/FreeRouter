@@ -122,7 +122,7 @@ function deleted(id: string) {
 <style scoped>
 /* The page itself never scrolls: the list and the conversation each scroll in their own panel. */
 .sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; }
-.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .panel-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 8px 8px 8px var(--gutter); }
 .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; padding: 0 var(--gutter) 12px; border-bottom: 1px solid var(--line); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 calc(var(--gutter) - 10px - var(--sb)) 8px calc(var(--gutter) - 10px); }
@@ -135,7 +135,7 @@ ul a:focus-visible { outline-offset: -2px; }
 ul a[aria-current=page] { background: var(--accent-soft); }
 .client { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 2px; }
-.tag { padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
+.tag { padding: 0 7px; border-radius: var(--radius); background: var(--hover); color: var(--muted); }
 .tag.good { color: var(--positive); }
 .tag.bad { color: var(--error); }
 .empty { padding: 14px 10px; }

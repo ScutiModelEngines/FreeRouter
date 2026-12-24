@@ -8,13 +8,13 @@
 .freemodels-sources .source-intro { display: grid; gap: 3px; padding: 10px 0 18px; }
 .freemodels-sources .source-intro h3 { font-size: 24px; font-weight: 650; letter-spacing: -.035em; }
 .freemodels-sources .source-layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.45fr); gap: 14px; align-items: start; }
-.freemodels-sources .source-list-card, .freemodels-sources .source-editor-card { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.freemodels-sources .source-list-card, .freemodels-sources .source-editor-card { display: grid; gap: 12px; min-width: 0; padding: 14px; border-radius: var(--radius); background: var(--bg); }
 .freemodels-sources .source-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .freemodels-sources .source-heading h4 { font-size: 15px; }
-.freemodels-sources .source-count { padding: 4px 9px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.freemodels-sources .source-count { padding: 4px 9px; border-radius: var(--radius); background: var(--hover); color: var(--muted); font-size: 11px; white-space: nowrap; }
 .freemodels-sources .source-list { display: grid; gap: 8px; min-width: 0; }
-.freemodels-sources .source-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; min-width: 0; min-height: 66px; text-align: start; padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.freemodels-sources .source-option[aria-selected=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.freemodels-sources .source-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; min-width: 0; min-height: 66px; text-align: start; padding: 11px 12px; border-radius: var(--radius); background: var(--surface); }
+.freemodels-sources .source-option[aria-selected=true] { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .freemodels-sources .source-option strong { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
 .freemodels-sources .source-option .source-address { grid-column: 1 / -1; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; }
 .freemodels-sources .source-option .source-ready { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -26,7 +26,7 @@
 .freemodels-sources .source-editor-card .connections-card-head h4 { font-size: 20px; letter-spacing: -.025em; }
 .freemodels-sources .source-editor-card .connections-badge { width: auto; padding: 4px 10px; font-size: 11px; }
 .freemodels-sources .source-editor-card .connections-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.freemodels-sources .source-editor-card .connections-field input { min-height: 44px; background: var(--surface); }
+.freemodels-sources .source-editor-card .connections-field input { min-height: 44px; background: var(--field); }
 .freemodels-sources .source-status { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
 .freemodels-sources .source-status p { font-size: 12px; color: var(--muted); }
 .freemodels-sources .source-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -35,7 +35,7 @@
 .freemodels-sources .source-action-content .icon { width: 16px; height: 16px; flex: none; }
 .freemodels-sources .source-actions .error { grid-column: 1 / -1; justify-self: start; color: var(--error); border-color: transparent; background: transparent; padding-inline: 0; }
 .freemodels-sources .source-actions .error:hover:not(:disabled) { background: var(--hover); }
-.freemodels-sources .source-security { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 12px; display: grid; gap: 4px; }
+.freemodels-sources .source-security { border-radius: var(--radius); background: var(--surface); padding: 12px; display: grid; gap: 4px; }
 .freemodels-sources .source-security strong { font-size: 13px; }
 .freemodels-sources .source-security p { font-size: 12px; line-height: 1.5; color: var(--muted); }
 @container (max-width: 620px) { .freemodels-sources .source-layout { grid-template-columns: minmax(0, 1fr); } }
@@ -43,10 +43,10 @@
 .freemodels-card .connections-toolbar .connections-button { min-height: 30px; flex: none; }
 .freemodels-card .connections-field select,
 .freemodels-card .connections-field textarea { width: 100%; min-width: 0; padding: 8px 12px; }
-.freemodels-card .connections-field textarea { background: var(--surface); border: 1px solid var(--edge); resize: vertical; font: inherit; line-height: 1.45; min-height: 112px; }
+.freemodels-card .connections-field textarea { background: var(--field); border: 1px solid transparent; resize: vertical; font: inherit; line-height: 1.45; min-height: 112px; }
 .freemodels-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
-.freemodels-tier { display: grid; grid-template-columns: 17px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted); }
-.freemodels-tier[data-available] { color: var(--text); border-color: color-mix(in srgb, var(--positive) 40%, var(--line)); }
+.freemodels-tier { display: grid; grid-template-columns: 17px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 12px; border-radius: var(--radius); background: var(--surface); color: var(--muted); }
+.freemodels-tier[data-available] { color: var(--text); }
 .freemodels-tile { position: relative; display: grid; }
 .freemodels-tile .freemodels-tier-copy { padding-inline-end: 30px; }
 .freemodels-pin, .freemodels-pin:is(:hover, :active):not(:disabled) { position: absolute; inset-block-start: 50%; inset-inline-end: 6px; transform: translateY(-50%); width: 28px; height: 28px; background: transparent; border-color: transparent; color: var(--muted); }
@@ -66,15 +66,15 @@
 .freemodels-tier-name { font-weight: 650; }
 .freemodels-status { container-type: inline-size; min-width: 0; }
 .freemodels-status .status-caption { color: var(--muted); font-size: 12px; line-height: 1.5; }
-.freemodels-status .status-block { display: grid; gap: var(--gap); min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.freemodels-status .connections-section.status-block { padding: var(--gutter); border: 1px solid var(--line); }
+.freemodels-status .status-block { display: grid; gap: var(--gap); min-width: 0; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
+.freemodels-status .connections-section.status-block { padding: var(--gutter); }
 .freemodels-status .status-block > h4 { font-size: 16px; margin: 0; }
 .freemodels-status .status-block > .status-caption { margin-block-start: -8px; }
 .freemodels-status .tiers-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
 .freemodels-status .tiers-head h3 { font-size: 15px; }
 .freemodels-status .tiers-head .icon-button.error { color: var(--error); }
 .freemodels-status .smart-tier-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.freemodels-status .smart-tier-list .freemodels-tier { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 12px; min-width: 0; min-height: 180px; border-color: var(--line); background: var(--panel); }
+.freemodels-status .smart-tier-list .freemodels-tier { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 12px; min-width: 0; min-height: 180px; background: var(--panel); }
 .freemodels-status .smart-tier-list .freemodels-tier:hover { background: var(--hover); }
 .freemodels-status .tier-title { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; min-width: 0; }
 .freemodels-status .tier-title .freemodels-tier-icon { flex: none; }
@@ -91,7 +91,7 @@
 .freemodels-status .freemodels-named-models { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 64px; gap: 8px; }
 @container (min-width: 560px) { .freemodels-status .freemodels-named-models { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1150px) { .freemodels-status .freemodels-named-models { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.freemodels-status .freemodels-named-models .freemodels-tile { grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; cursor: grab; transition: background-color .16s, border-color .16s, transform .16s, box-shadow .16s; }
+.freemodels-status .freemodels-named-models .freemodels-tile { grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 5px; padding: 3px 8px; border-radius: var(--radius); background: var(--panel); min-width: 0; cursor: grab; transition: background-color .16s, border-color .16s, transform .16s, box-shadow .16s; }
 /* The whole panel is the hover target and, through the button's overlay, the press target. */
 .freemodels-status .freemodels-named-models .freemodels-tile:hover { background: var(--hover); border-color: var(--edge); transform: translateY(-2px); box-shadow: 0 6px 16px #0003; }
 .freemodels-status .freemodels-named-models .freemodels-tile:active { transform: none; box-shadow: none; }
@@ -127,9 +127,9 @@
 .freemodels-route-count .icon-button { width: 28px; height: 28px; }
 .freemodels-route-notes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
 .freemodels-providers { display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.freemodels-provider-toggle { padding: 4px 14px; min-height: 32px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
-.freemodels-provider-toggle:hover { border-color: var(--muted); }
-.freemodels-provider-toggle[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.freemodels-provider-toggle { padding: 4px 14px; min-height: 32px; border-radius: 999px; background: var(--field); color: var(--muted); cursor: pointer; }
+.freemodels-provider-toggle:hover { background: var(--field-focus); }
+.freemodels-provider-toggle[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
 /* Cards have one size: long names are cut and shown in full in the tooltip. */
 .freemodels-route-list { display: grid; grid-auto-rows: 82px; gap: 8px; min-width: 0; padding: 2px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 .freemodels-route-card { position: relative; min-width: 0; content-visibility: auto; }
@@ -137,9 +137,9 @@
 .freemodels-route-card .freemodels-route-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .freemodels-route-card:has(.icon-button) .freemodels-route { padding-inline-end: 48px; }
 .freemodels-route-card .icon-button { position: absolute; inset-block-start: 50%; inset-inline-end: 8px; translate: 0 -50%; }
-.freemodels-route { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
-.freemodels-route:hover { border-color: var(--muted); }
-.freemodels-route:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.freemodels-route { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); cursor: pointer; }
+.freemodels-route:hover { background: var(--hover); }
+.freemodels-route:has(input:checked) { background: var(--accent-soft); }
 .freemodels-route:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .freemodels-route input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } /* the card's colour shows the choice */
 .freemodels-route-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
@@ -163,7 +163,7 @@
   .bench-steps::after { display: none; }
   .bench-steps a[aria-current] { box-shadow: inset 0 -2px var(--accent); }
 }
-.bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .bench-panel h3 { font-size: 16px; }
 .bench-panel > .bench-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 899px) { .bench-panel > .bench-settings { grid-template-columns: minmax(0, 1fr); } }
@@ -184,7 +184,7 @@
   100% { right: var(--rest, 10px); }
 }
 .bench-head > :first-child { flex: 1 1 320px; display: grid; gap: 2px; min-width: 0; }
-.bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { background: var(--panel); min-height: 36px; }
+.bench-panel .connections-field input, .bench-panel .freemodels-filter input, .bench-panel .budget { min-height: 36px; }
 .bench-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .bench-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .bench-check input { appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; padding: 0; border: 1px solid var(--muted); border-radius: 999px; background: transparent; cursor: inherit; transition: background .15s, border-color .15s; }
@@ -192,8 +192,8 @@
 .bench-check input:checked { border-color: var(--accent); background: var(--accent); }
 .bench-check input:checked::before { transform: translateX(16px); background: var(--accent-ink); }
 .bench-check input:disabled { opacity: .5; }
-.bench-option { align-self: stretch; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.bench-option:hover:not(:has(input:disabled)) { border-color: var(--muted); }
+.bench-option { align-self: stretch; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); }
+.bench-option:hover:not(:has(input:disabled)) { background: var(--hover); }
 .bench-option .connections-label { display: grid; gap: 2px; min-width: 0; color: inherit; }
 .bench-option .connections-hint { font-weight: 400; }
 .bench-check:has(input:disabled) { color: var(--muted); cursor: default; }

@@ -76,7 +76,7 @@ watch(page, () => { if (list.value) list.value.scrollTop = 0 })
 .chart-title { flex: 1; }
 .chart-title h2 { font-size: 17px; }
 @media (max-width: 767px) { .back, .chart-title h2 { display: none; } }
-.list-scroll { min-height: 120px; padding: 8px calc(var(--gutter) - var(--sb)) 8px var(--gutter); overflow-y: auto; scrollbar-gutter: stable; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.list-scroll { min-height: 120px; padding: 8px calc(var(--gutter) - var(--sb)) 8px var(--gutter); overflow-y: auto; scrollbar-gutter: stable; border-radius: var(--radius); background: var(--surface); }
 .busy { animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .row-skeleton { height: 52px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .row-skeleton + .row-skeleton { margin-block-start: 8px; }

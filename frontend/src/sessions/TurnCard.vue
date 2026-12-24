@@ -109,7 +109,7 @@ summary { min-height: 34px; padding: 0 12px; color: var(--muted); }
 .dash-facts dd { text-align: start; }
 h4 { margin: 0; font-size: 12px; }
 ol { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
-.labels { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.labels { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--hover); }
 .labels button { min-height: 28px; padding: 2px 12px; color: var(--muted); }
 .labels button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
 .note { position: relative; flex: 1; min-width: min(100%, 220px); }

@@ -25,20 +25,20 @@
 .connections-indicator { position: absolute; inset-inline: 8px; top: 0; height: 0; border-radius: var(--radius); background: var(--surface); pointer-events: none; opacity: 0; transition: transform 120ms ease, height 120ms ease, opacity 90ms ease; }
 .connections-indicator.visible { opacity: 1; }
 
-.connections-card { display: grid; gap: var(--gap); padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.connections-card { display: grid; gap: var(--gap); padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .connections-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .connections-titles { display: grid; gap: 2px; min-width: 0; }
 .connections-card h3 { font-size: 15px; line-height: 1.25; }
-.connections-badge { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 11rem; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted); white-space: nowrap; }
+.connections-badge { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; width: 11rem; padding: 3px 9px; border-radius: var(--radius); background: var(--hover); color: var(--muted); white-space: nowrap; }
 .connections-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-.connections-badge[data-ready] { border-color: color-mix(in srgb, var(--positive) 40%, var(--line)); background: color-mix(in srgb, var(--positive) 10%, transparent); color: var(--positive); }
+.connections-badge[data-ready] { background: color-mix(in srgb, var(--positive) 10%, transparent); color: var(--positive); }
 .connections-badge[data-ready]::before { background: var(--positive); }
 .connections-footer-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .connections-message { flex: 1; min-width: 0; margin: 0; padding-inline-start: 24px; overflow-wrap: anywhere; }
 .connections-message.error { color: var(--error); }
 .connections-info[hidden] { display: none; }
 .connections-info > button { anchor-name: --connections-info; }
-.connections-info-pop { position-anchor: --connections-info; position-area: top span-left; margin: 0 0 8px; max-width: 300px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); line-height: 1.5; }
+.connections-info-pop { position-anchor: --connections-info; position-area: top span-left; margin: 0 0 8px; max-width: 300px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); color: var(--text); line-height: 1.5; }
 .connections-intro { max-width: 75ch; line-height: 1.55; }
 
 .connections-section { position: relative; display: grid; gap: 10px; min-width: 0; }
@@ -51,7 +51,7 @@
 .connections-field { display: grid; gap: 5px; min-width: 0; align-content: start; }
 .connections-label { font-size: 12px; font-weight: 600; color: var(--text); }
 .connections-field input, .connections-field select, .connections-field textarea { width: 100%; min-width: 0; padding: 6px 10px; }
-.connections-field textarea { background: var(--surface); border: 1px solid var(--edge); resize: vertical; font: inherit; line-height: 1.45; }
+.connections-field textarea { background: var(--field); border: 1px solid transparent; resize: vertical; font: inherit; line-height: 1.45; }
 .connections-hint { margin: 0; line-height: 1.45; }
 .connections-section > h4:has(+ .connections-hint) { margin-block-end: -8px; }
 .connections-section > h4 + .connections-hint { margin-block-end: 16px; }
@@ -70,7 +70,7 @@
 .connections-card .connections-button { min-height: 32px; }
 
 /* ui/DataTable.vue is the only table. */
-.table-wrap { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.table-wrap { min-width: 0; border-radius: var(--radius); background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 th { color: var(--muted); font-size: 12px; font-weight: 600; }

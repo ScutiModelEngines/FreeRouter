@@ -92,7 +92,7 @@ function saved() {
 </template>
 
 <style scoped>
-.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .summary h3 { font-size: 15px; }
 .summary .grow { flex: 1 1 260px; }
 .ready { min-height: 1lh; font-variant-numeric: tabular-nums; }

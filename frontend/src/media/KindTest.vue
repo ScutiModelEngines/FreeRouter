@@ -119,7 +119,7 @@ async function run() {
 </template>
 
 <style scoped>
-.bench { container-type: inline-size; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr); min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+.bench { container-type: inline-size; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr); min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface); overflow: clip; }
 header { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
 p { margin: 0; }
 h3 { font-size: 18px; line-height: 1.3; }
@@ -129,8 +129,8 @@ h3 { font-size: 18px; line-height: 1.3; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
 form { display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--line); }
 .inputs { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: var(--gutter) calc(var(--gutter) - var(--sb)) var(--gutter) var(--gutter); overflow-y: auto; scrollbar-gutter: stable; }
-.inputs :is(input, textarea) { background: var(--panel); }
-.inputs :is(input, textarea):focus { background: var(--hover); }
+.inputs :is(input, textarea) { background: var(--field); }
+.inputs :is(input, textarea):focus { background: var(--field-focus); }
 .drop { position: relative; flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 180px; padding: 16px; border: 1px dashed var(--edge); border-radius: var(--radius); background: var(--panel); text-align: center; overflow-wrap: anywhere; transition: background-color .12s; }
 .drop:hover { background: var(--hover); }
 .drop:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }

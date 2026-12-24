@@ -151,8 +151,7 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
 .group-head { flex-wrap: nowrap; }
 .group-head > .row { flex: none; }
 .group-filter { flex-wrap: wrap; }
-.group-filter input { min-height: 36px; background: var(--panel); }
-.group-filter input:focus { background: var(--hover); }
+.group-filter input { min-height: 36px; }
 .group-filter .select-menu { flex: 0 1 180px; min-width: 0; }
 @container (max-width: 559px) {
   .group-filter input { flex-basis: 100%; }

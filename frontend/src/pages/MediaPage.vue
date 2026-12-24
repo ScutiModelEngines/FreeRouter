@@ -41,11 +41,11 @@ const choosing = ref(false)
 </template>
 
 <style scoped>
-.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .summary p { margin: 0; }
 .summary .grow { flex: 1 1 260px; }
 .lead strong { margin-inline-end: 4px; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.kinds { container-type: inline-size; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+.kinds { container-type: inline-size; border-radius: var(--radius); background: var(--surface); overflow: clip; }
 .kinds ul { margin: 0; padding: 0; list-style: none; }
 .ghost { height: 68px; border-top: 1px solid var(--line); animation: freemodels-pulse 1.2s ease-in-out infinite; background: var(--hover); }
 </style>

@@ -16,6 +16,6 @@ defineProps<{ message: string; retry: () => Promise<boolean> }>()
 
 <style scoped>
 .connect-error { display: grid; place-items: center; min-height: min(100%, var(--view-height)); padding: 16px; }
-.connect-panel { display: grid; justify-items: center; gap: 16px; width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: center; }
+.connect-panel { display: grid; justify-items: center; gap: 16px; width: 100%; max-width: 400px; padding: 32px; border-radius: var(--radius); background: var(--panel); text-align: center; }
 h1 { margin: 0; font-size: 22px; }
 </style>

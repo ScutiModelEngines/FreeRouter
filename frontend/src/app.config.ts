@@ -3,13 +3,13 @@ export const APP = { name: 'FreeRouter', key: 'freerouter' }
 
 export const HOME = '/dashboard'
 
-/** Phones show the first four in the bottom bar, the others on the More page. */
+/** Phones show the first four in the bottom bar with the home page in the middle, the others on the More page. */
 export const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/playground', label: 'Playground', icon: 'playground' },
   { to: '/models', label: 'Models', icon: 'models' },
   { to: '/routes', label: 'Routes', icon: 'routes' },
   { to: '/media', label: 'Media', icon: 'media' },
-  { to: '/playground', label: 'Playground', icon: 'playground' },
   { to: '/benchmark', label: 'Benchmark', icon: 'benchmark' },
   { to: '/analysis', label: 'Analysis', icon: 'analysis' },
   { to: '/sessions', label: 'Sessions', icon: 'clock' },

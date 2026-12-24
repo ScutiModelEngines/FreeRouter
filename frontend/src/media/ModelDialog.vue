@@ -102,7 +102,7 @@ async function choose(model: MediaModel | null) {
 <style scoped>
 .picker { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .picker input { width: 100%; padding: 6px 10px; }
-.list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); }
+.list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; border-radius: var(--radius); background: var(--surface); }
 .list li + li { border-top: 1px solid var(--line); }
 .option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 0; background: none; text-align: start; }
 .option:hover { background: var(--hover); }

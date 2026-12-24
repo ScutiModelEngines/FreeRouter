@@ -52,5 +52,5 @@ h5 { font-weight: 400; }
 .coverage > h5 { margin-block-start: 6px; }
 .coverage-lead strong { font-size: 28px; line-height: 1.2; margin-inline-end: 4px; }
 .coverage-names { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.coverage-names li { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.coverage-names li { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px; border-radius: var(--radius); background: var(--hover); }
 </style>

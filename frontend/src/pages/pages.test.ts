@@ -629,6 +629,17 @@ test('playground: every kind has its own example, runs, and keeps its input and 
   page.unmount()
 })
 
+test('playground: four kinds in sight, the others in the More menu', async () => {
+  const { page, router } = await open('/playground')
+  await vi.waitFor(() => expect(page.findAll('a.kind').map((link) => link.text())).toEqual(['Chat', 'Images', 'Speech', 'Video']))
+  expect(page.get('button.kind').text()).toBe('More')
+  expect(page.findAll('.other')).toHaveLength(6)
+  await page.findAll('.other').find((button) => button.text() === 'Rerank')!.trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/playground/rerank'))
+  expect(page.get('button.kind[aria-current]').text()).toBe('Rerank')
+  page.unmount()
+})
+
 test('playground: chat streams, keeps its turns, gives a failed question back and can be stopped', async () => {
   const chat = vi.fn(fakeTransport().chat)
   const { page, router } = await open('/playground', { chat })

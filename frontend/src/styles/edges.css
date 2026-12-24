@@ -1,5 +1,5 @@
 /* One left edge: a panel's title, text, fields and tables all start at --gutter. No box inside a panel moves its text further in. */
-:is(.connections-card, .bench-panel) .table-wrap:not(dialog *) { margin-inline: calc(-1 * var(--gutter)); border-width: 1px 0; border-radius: 0; background: none; }
+:is(.connections-card, .bench-panel) .table-wrap:not(dialog *) { margin-inline: calc(-1 * var(--gutter)); border-radius: 0; background: none; }
 :is(.connections-card, .bench-panel) > .table-wrap:last-child:not(dialog *) { margin-block-end: calc(-1 * var(--gutter)); border-block-end: 0; }
 :is(.connections-card, .bench-panel) .table-wrap th { background: var(--surface); }
 .data-table :is(th, td):first-child { padding-inline-start: var(--gutter); }

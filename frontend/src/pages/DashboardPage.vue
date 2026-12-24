@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import BriefList from '../dashboard/BriefList.vue'
 import DownWarning from '../dashboard/DownWarning.vue'
+import PlaygroundCard from '../dashboard/PlaygroundCard.vue'
 import ProviderTile from '../dashboard/ProviderTile.vue'
 import { PROVIDER_IDS, useApi, usePoll, when } from '../dashboard/util'
 import HomeModels from '../freemodels/HomeModels.vue'
@@ -62,6 +63,7 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
         <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="provider(id)" />
       </div>
     </div>
+    <PlaygroundCard />
     <div class="freemodels-card freemodels-status">
       <HomeModels v-if="narrow" :data="models" :loading="tierLoading" @open="(choice, kind) => dialog?.open(choice, kind)" />
       <SmartTiers v-else :data="models" :error="tierError" :loading="tierLoading" :reload="reload" @open="dialog?.open($event, 'tier')" />

@@ -28,23 +28,23 @@ const at = (clientY: number) => ({clientY, button: 0, isPrimary: true, pointerId
 
 test("dragging a page moves it, keeps the order and does not open the page", async () => {
   const {page, router, labels} = await shell()
-  const models = page.findAll(".shell-rail a")[1]!
+  const models = page.findAll(".shell-rail a")[2]!
   await models.trigger("pointerdown", at(50))
   await models.trigger("pointermove", at(50 + 66))
   await models.trigger("pointerup", at(50 + 66))
   await models.trigger("click", {button: 0})
   await flushPromises()
-  expect(labels().slice(0, 4)).toEqual(["Dashboard", "Routes", "Media", "Models"])
+  expect(labels().slice(0, 4)).toEqual(["Dashboard", "Playground", "Routes", "Media"])
   expect(router.currentRoute.value.path).toBe("/dashboard")
-  expect(page.findAll(".shell-tabs a")[3]!.text()).toBe("Models")
+  expect(page.findAll(".shell-tabs a")[3]!.text()).toBe("Media")
   page.unmount()
-  expect((await shell()).labels()[3]).toBe("Models")
+  expect((await shell()).labels()[4]).toBe("Models")
 })
 
 test("a press without a move opens the page, and Escape cancels a drag", async () => {
   const {page, router, labels} = await shell()
   const before = labels()
-  const models = page.findAll(".shell-rail a")[1]!
+  const models = page.findAll(".shell-rail a")[2]!
   await models.trigger("pointerdown", at(50))
   await models.trigger("pointermove", at(150))
   await models.trigger("keydown", {key: "Escape"})
@@ -118,17 +118,17 @@ test("on phones pages slide towards the side of their tab, and pages from More c
     const page = mount(AppShell, {global: {plugins: [router]}})
     const to = async (path: string) => { slides.length = 0; await router.push(path); return slides[0] }
     const at = () => page.get<HTMLElement>(".shell-tabs").element.style.getPropertyValue("--tab")
-    expect([await to("/media"), at()]).toEqual(["next", "3"])
-    expect([await to("/models"), at()]).toEqual(["back", "0"])
+    expect([await to("/routes"), at()]).toEqual(["next", "3"])
+    expect([await to("/models"), at()]).toEqual(["back", "1"])
     expect([await to("/more"), at()]).toEqual(["next", "4"])
     expect([await to("/analysis"), at()]).toEqual(["next", "4"])
     expect(await to("/analysis/speed")).toBeUndefined()
     expect(await to("/more")).toBe("back")
-    expect([await to("/media"), at()]).toEqual(["back", "3"])
+    expect([await to("/routes"), at()]).toEqual(["back", "3"])
     expect(await to("/lost")).toBeUndefined()
     await to("/models")
     narrow.value = false
-    expect([await to("/media"), router.currentRoute.value.path]).toEqual([undefined, "/media"])
+    expect([await to("/routes"), router.currentRoute.value.path]).toEqual([undefined, "/routes"])
     await flushPromises()
     expect(document.documentElement.dataset.slide).toBeUndefined()
     page.unmount()
@@ -163,8 +163,8 @@ test("a page puts its title, back arrow and buttons in the phone header, and tak
   expect(head.get(".shell-page").text()).toBe("Run 1")
   expect(head.get(".shell-back").attributes("href")).toBe("/sessions")
   expect(head.get(".shell-actions").text()).toBe("Refresh")
-  await router.push("/media")
+  await router.push("/routes")
   await flushPromises()
-  expect(head.text()).toBe("Media")
+  expect(head.text()).toBe("Routes")
   expect(head.find(".shell-back").exists()).toBe(false)
 })

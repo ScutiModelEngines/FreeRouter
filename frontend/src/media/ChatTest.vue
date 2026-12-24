@@ -141,13 +141,13 @@ function enter(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-.chat { container-type: inline-size; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+.chat { container-type: inline-size; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface); overflow: clip; }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
 p { margin: 0; }
 h3 { font-size: 18px; line-height: 1.3; }
 .state { display: flex; align-items: center; gap: 8px; }
 .model { display: flex; align-items: center; gap: 8px; min-width: 0; margin-inline-start: auto; }
-.model select { width: 260px; min-width: 0; background: var(--panel); }
+.model select { width: 260px; min-width: 0; }
 .thread { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: var(--gutter) calc(var(--gutter) - var(--sb)) var(--gutter) var(--gutter); overflow-y: auto; scrollbar-gutter: stable; }
 .thread:focus-visible { outline-offset: -2px; }
 .message { display: grid; gap: 4px; }
@@ -157,8 +157,8 @@ h3 { font-size: 18px; line-height: 1.3; }
 .waiting { overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; }
 .empty { margin: auto; }
 form { display: grid; gap: 12px; padding: 12px var(--gutter); border-top: 1px solid var(--line); }
-textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--edge); background: var(--panel); resize: none; }
-textarea:focus { background: var(--hover); }
+textarea { width: 100%; padding: 8px 10px; border: 1px solid transparent; background: var(--field); resize: none; }
+textarea:focus { background: var(--field-focus); }
 .run { display: flex; align-items: center; gap: 12px; }
 .run button { min-width: 88px; }
 @container (max-width: 480px) {

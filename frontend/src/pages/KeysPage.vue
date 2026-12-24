@@ -81,18 +81,18 @@ async function revoke() {
 </template>
 
 <style scoped>
-.connect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.connect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .intro, .value { display: grid; gap: 4px; min-width: 0; }
 .intro h3 { font-size: 15px; }
 .tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.box { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.box { position: relative; min-width: 0; border-radius: var(--radius); background: var(--panel); }
 .box code { display: block; padding: 8px 40px 8px 12px; overflow-wrap: anywhere; }
 .box :deep(.icon-button) { top: calc(50% - 14px); width: 28px; height: 28px; }
 .box :deep(.icon-button)::after { content: ""; position: absolute; inset: -6px; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); grid-auto-rows: minmax(188px, auto); gap: var(--gap); }
-.new { display: grid; place-content: center; justify-items: center; gap: 4px; padding: 16px; border: 1px dashed var(--edge); }
-.new:hover:not(:disabled) { border-color: var(--accent); }
+.new { display: grid; place-content: center; justify-items: center; gap: 4px; padding: 16px; background: var(--surface); }
+.new:hover:not(:disabled) { background: var(--hover); }
 .new strong { font-size: 15px; }
 .plus { display: grid; place-items: center; width: 40px; height: 40px; margin-block-end: 6px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); transition: transform .2s cubic-bezier(.2, .8, .3, 1.4); }
 .new:hover .plus { transform: rotate(90deg); }

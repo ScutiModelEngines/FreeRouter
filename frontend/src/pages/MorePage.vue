@@ -33,7 +33,7 @@ const session = inject(signOutKey, undefined)
 </template>
 
 <style scoped>
-.list-group { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); list-style: none; overflow: clip; }
+.list-group { margin: 0; padding: 0; border-radius: var(--radius); background: var(--surface); list-style: none; overflow: clip; }
 .list-group > li + li { border-top: 1px solid var(--line); }
 .list-group > li > :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; }
 .list-group > li > :is(a, button) { border: 0; border-radius: 0; color: var(--text); text-align: start; text-decoration: none; }

@@ -6,16 +6,16 @@
 .freemodels-routing-dialog .routing-ready { width: auto; flex: none; padding: 5px 10px; }
 .freemodels-routing-dialog .freemodels-routing-body { flex: 1; display: grid; align-content: start; min-width: 0; min-height: 0; gap: 14px; overflow-y: auto; overflow-wrap: anywhere; padding: 0 3px 2px; scrollbar-gutter: stable; }
 .freemodels-routing-dialog .routing-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.freemodels-routing-dialog .routing-metric { display: grid; gap: 6px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.freemodels-routing-dialog .routing-metric { display: grid; gap: 6px; padding: 12px 14px; background: var(--surface); border-radius: var(--radius); min-width: 0; }
 .freemodels-routing-dialog .routing-metric strong { font-size: 22px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
 .freemodels-routing-dialog .routing-metric:first-child strong { color: var(--positive); }
-.freemodels-routing-dialog .routing-section { display: grid; gap: 10px; padding: 14px; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.freemodels-routing-dialog .routing-section { display: grid; gap: 10px; padding: 14px; min-width: 0; background: var(--bg); border-radius: var(--radius); }
 .freemodels-routing-dialog .routing-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .freemodels-routing-dialog .routing-section h3 { font-size: 15px; font-weight: 650; margin: 0 0 3px; }
 .freemodels-routing-dialog .routing-routes { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; min-width: 0; }
-.freemodels-routing-dialog .routing-route { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(91px, auto) 70px 69px; gap: 10px; align-items: center; min-width: 0; padding: 10px 11px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.freemodels-routing-dialog .routing-route:first-child:not(.routing-cooling) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.freemodels-routing-dialog .routing-rank { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.freemodels-routing-dialog .routing-route { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(91px, auto) 70px 69px; gap: 10px; align-items: center; min-width: 0; padding: 10px 11px; background: var(--surface); border-radius: var(--radius); }
+.freemodels-routing-dialog .routing-route:first-child:not(.routing-cooling) { background: var(--accent-soft); }
+.freemodels-routing-dialog .routing-rank { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius); background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .freemodels-routing-dialog .routing-route:first-child:not(.routing-cooling) .routing-rank { color: var(--accent); }
 .freemodels-routing-dialog .routing-route-name { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .freemodels-routing-dialog .routing-route-name strong { font-size: 12px; font-weight: 650; line-height: 1.45; }
@@ -27,7 +27,7 @@
 .freemodels-routing-dialog .routing-cooling { grid-template-columns: minmax(0, 1fr) minmax(93px, auto) 70px 69px; }
 .freemodels-routing-dialog .routing-cooldown { grid-column: 1 / -1; display: block; color: var(--muted); font-size: 11px; padding-block-start: 7px; border-top: 1px solid var(--line); }
 .freemodels-routing-dialog .routing-catalog { display: grid; list-style: none; padding: 0; margin: 0; gap: 8px; }
-.freemodels-routing-dialog .routing-catalog li { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 11px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-wrap: anywhere; }
+.freemodels-routing-dialog .routing-catalog li { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 11px 12px; background: var(--surface); border-radius: var(--radius); overflow-wrap: anywhere; }
 .freemodels-routing-dialog .routing-strategy summary { justify-content: flex-start; font-size: 14px; }
 .freemodels-routing-dialog .routing-strategy ul { padding-inline-start: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .freemodels-routing-dialog .dialog-actions { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: nowrap; }

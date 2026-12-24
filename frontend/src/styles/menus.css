@@ -20,10 +20,10 @@
 .menu hr { height: 8px; margin: 0; border: 0; }
 .menu button .icon { display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; vertical-align: -2px; }
 
-.dropdown-button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 12px; text-align: left; background: var(--surface); border: 1px solid var(--edge); transition: border-color .18s ease-out, background-color .12s; }
+.dropdown-button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 12px; text-align: left; background: var(--field); border: 1px solid transparent; transition: border-color .18s ease-out, background-color .12s; }
 .dropdown-button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropdown-button > .icon:last-child { margin-inline-start: auto; width: 13px; height: 13px; }
 .dropdown-button .icon:not(:last-child) { width: 14px; height: 14px; }
 .fields .row .dropdown-button { flex: 1; }
-.dropdown-button:hover:not(:disabled) { background: var(--hover); }
+.dropdown-button:hover:not(:disabled) { background: var(--field-focus); }
 @media (max-width: 767px) { .menu button, .dropdown-button { min-height: 44px; } }
