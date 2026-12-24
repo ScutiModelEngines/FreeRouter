@@ -13,9 +13,11 @@
 .crumbs li:last-child { color: var(--text); font-weight: 600; }
 .shell-crumbs { height: 24px; padding-inline-start: 16px; border-inline-start: 1px solid var(--line); line-height: 24px; }
 
-.shell-body { display: flex; min-height: 0; }
-.shell-rail { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 216px; flex: none; padding: 8px; background: var(--bg); overflow: hidden; transition: width .3s cubic-bezier(.2, .8, .2, 1); }
-.shell.collapsed .shell-rail { width: 56px; }
+.shell-body { display: flex; min-height: 0; overflow: clip; }
+.shell-rail { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 216px; flex: none; padding: 8px; background: var(--bg); overflow: hidden; }
+/* Collapsed, the page covers the rail; AppShell.vue slides it there, so nothing is laid out per frame. */
+.shell.collapsed .shell-rail { margin-inline-end: -160px; }
+.shell.collapsed .shell-rail::before, .shell.collapsed .shell-nav { width: 40px; }
 /* Items are 32px high, 1px apart; useNavOrder.ts has the same step. */
 .shell-rail::before { content: ""; position: absolute; inset: 8px 8px auto; height: 32px; border-radius: var(--radius); background: var(--nav); opacity: 0; transform: translateY(calc(var(--at) * 33px)); transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .12s; }
 .shell-rail.selected::before { opacity: 1; }
@@ -36,7 +38,7 @@
 .shell-nav:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .shell-tip { position: fixed; z-index: 50; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }
 
-.shell-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 8px 8px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.shell-main { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0 8px 8px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 .shell-view { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .shell-mhead { display: none; }
 .shell-tabs { display: none; }
@@ -68,9 +70,12 @@
 :root[data-slide] { view-transition-name: none; }
 :root[data-slide] .shell-main { view-transition-name: page; }
 ::view-transition { pointer-events: none; }
-::view-transition-old(page), ::view-transition-new(page) { animation: page-out .28s cubic-bezier(.2, .8, .2, 1) both; mix-blend-mode: normal; }
-::view-transition-new(page) { animation-name: page-in; }
-:root[data-slide=next] { --page-from: 100%; --page-to: -100%; }
-:root[data-slide=back] { --page-from: -100%; --page-to: 100%; }
-@keyframes page-in { from { transform: translateX(var(--page-from)); } }
-@keyframes page-out { to { transform: translateX(var(--page-to)); } }
+::view-transition-old(page), ::view-transition-new(page) { animation: to-left .28s cubic-bezier(.2, .8, .2, 1) both; mix-blend-mode: normal; }
+/* No variables on :root here: every element inherits them, so the whole page would restyle. */
+:root[data-slide=next]::view-transition-new(page) { animation-name: from-right; }
+:root[data-slide=back]::view-transition-old(page) { animation-name: to-right; }
+:root[data-slide=back]::view-transition-new(page) { animation-name: from-left; }
+@keyframes from-right { from { transform: translateX(100%); } }
+@keyframes from-left { from { transform: translateX(-100%); } }
+@keyframes to-right { to { transform: translateX(100%); } }
+@keyframes to-left { to { transform: translateX(-100%); } }

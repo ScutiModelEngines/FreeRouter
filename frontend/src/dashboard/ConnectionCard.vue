@@ -60,7 +60,7 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
 .line .icon { position: absolute; inset: 0 auto auto calc(50% - 14px); width: 28px; height: 16px; background: var(--surface); color: var(--tone); }
 .pulse { position: absolute; top: 7px; left: -30%; width: 30%; height: 2px; border-radius: var(--radius); background: var(--tone); opacity: 0; }
 [data-tone=busy] .pulse { opacity: 1; animation: travel 1.1s ease-in-out infinite; }
-@keyframes travel { to { left: 100%; } }
+@keyframes travel { to { transform: translateX(434%); } }
 
 header { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .titles { flex: 1; min-width: 0; }

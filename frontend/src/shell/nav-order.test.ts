@@ -78,7 +78,7 @@ test("the theme button sits above Sign out", async () => {
 test("on phones the bar has four pages and More, and a page from More leads back to it", async () => {
   const {page, router} = await shell()
   const current = () => page.get(".shell-tabs [aria-current=page]").text()
-  expect(page.findAll(".shell-tabs a").map((link) => link.text())).toEqual([...NAV.slice(0, 4).map((item) => item.label), "More"])
+  expect(page.findAll(".shell-tabs a").map((link) => link.text())).toEqual([1, 2, 0, 3].map((index) => NAV[index]!.label).concat("More"))
   expect([current(), page.get(".shell-page").text(), page.find(".shell-back").exists()]).toEqual(["Dashboard", "Dashboard", false])
   await router.push("/analysis")
   expect([current(), page.get(".shell-page").text()]).toEqual(["More", "Analysis"])
@@ -119,7 +119,7 @@ test("on phones pages slide towards the side of their tab, and pages from More c
     const to = async (path: string) => { slides.length = 0; await router.push(path); return slides[0] }
     const at = () => page.get<HTMLElement>(".shell-tabs").element.style.getPropertyValue("--tab")
     expect([await to("/media"), at()]).toEqual(["next", "3"])
-    expect([await to("/models"), at()]).toEqual(["back", "1"])
+    expect([await to("/models"), at()]).toEqual(["back", "0"])
     expect([await to("/more"), at()]).toEqual(["next", "4"])
     expect([await to("/analysis"), at()]).toEqual(["next", "4"])
     expect(await to("/analysis/speed")).toBeUndefined()

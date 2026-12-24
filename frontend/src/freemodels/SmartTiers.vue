@@ -1,25 +1,21 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { transportKey, type FreeModel, type FreeModels } from '../api/api'
-import { activeTierRoutes, routeTotals } from '../lib/freemodels-ui'
+import { routeTotals } from '../lib/freemodels-ui'
 import Icon from '../ui/Icon.vue'
 import MenuPopover from '../ui/MenuPopover.vue'
+import { narrow } from '../ui/narrow'
 import { press } from '../ui/usePress'
 import { routerLabel, tierLabel } from './constants'
+import ModelCard from './ModelCard.vue'
+import { tierCards } from './tier-cards'
 
 const props = defineProps<{ data: FreeModels | null; error: string; loading: boolean; reload: () => Promise<void> }>()
 const emit = defineEmits<{ open: [choice: FreeModel] }>()
 const api = inject(transportKey)!
 
-const RANK = ['extreme', 'heavy', 'standard', 'light']
-const key = (choice: FreeModel) => choice.id.replace(/^freemodels-/, '')
 const tiers = computed(() => props.data?.tiers ?? [])
-const cards = computed(() => [...tiers.value]
-  .sort((a, b) => Number(!a.available) - Number(!b.available) || RANK.indexOf(key(a)) - RANK.indexOf(key(b)))
-  .map((choice) => {
-    const routes = activeTierRoutes(choice)
-    return { choice, routes, first: routes[0], glyph: RANK.includes(key(choice)) ? 't-' + key(choice) : 'plug' }
-  }))
+const cards = computed(() => tierCards(tiers.value))
 
 const warning = ref<HTMLButtonElement>()
 const totals = computed(() => routeTotals(tiers.value))
@@ -64,7 +60,11 @@ function refresh(event: Event) {
         <button type="button" class="icon-button" aria-label="Refresh status" title="Refresh status" @click="refresh"><Icon name="retry" /></button>
       </div>
     </div>
-    <div class="freemodels-tiers smart-tier-list" :aria-busy="loading ? 'true' : undefined">
+    <div v-if="narrow && data" class="card-grid">
+      <ModelCard v-for="{ choice, routes } in cards" :key="choice.id" :choice="choice" :routes="routes" @click="emit('open', choice)" />
+      <p v-if="!cards.length" class="small muted">No FreeModels tier status was reported.</p>
+    </div>
+    <div v-else class="freemodels-tiers smart-tier-list" :aria-busy="loading ? 'true' : undefined">
       <template v-if="!data && loading">
         <div v-for="n in 4" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
           <span class="freemodels-skeleton-icon" /><span class="freemodels-skeleton-name" />

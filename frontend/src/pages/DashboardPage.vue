@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import ClientTable from '../dashboard/ClientTable.vue'
+import BriefList from '../dashboard/BriefList.vue'
 import DownWarning from '../dashboard/DownWarning.vue'
 import ProviderTile from '../dashboard/ProviderTile.vue'
-import RouteTable from '../dashboard/RouteTable.vue'
-import { PROVIDER_IDS, useApi, usePoll } from '../dashboard/util'
+import { PROVIDER_IDS, useApi, usePoll, when } from '../dashboard/util'
+import HomeModels from '../freemodels/HomeModels.vue'
 import RoutingDialog from '../freemodels/RoutingDialog.vue'
 import SmartTiers from '../freemodels/SmartTiers.vue'
 import { useStatus } from '../freemodels/useStatus'
+import CardCarousel from '../ui/CardCarousel.vue'
 import Icon from '../ui/Icon.vue'
+import { narrow } from '../ui/narrow'
 import '../dashboard/pages.css'
 import RetryButton from '../ui/RetryButton.vue'
 
@@ -27,12 +29,19 @@ watch(() => JSON.stringify(data.value?.overview.tiers), (_now, before) => { if (
 
 const loading = computed(() => !data.value && !error.value)
 const ids = computed(() => data.value?.overview.providers.map((provider) => provider.id) ?? PROVIDER_IDS)
+const provider = (id: string) => data.value?.overview.providers.find((item) => item.id === id)
 const down = computed(() => data.value?.overview.providers.filter((provider) => provider.down_since !== null) ?? [])
 const RECENT = 5
-const LISTS = [
-  { kind: 'recent', title: 'Recently used routes', to: '/routes' },
-  { kind: 'cooldowns', title: 'Active cooldowns', to: '/routes/cooldowns' },
-] as const
+const routeItem = (row: { provider: string; model: string }, time: number | null) =>
+  ({ id: `${row.provider} ${row.model}`, name: row.model, provider: row.provider, time: when(time) })
+const lists = computed(() => {
+  const overview = data.value?.overview
+  return [
+    { title: 'Recently used routes', to: '/routes', empty: 'No route used yet.', items: overview?.recent_routes.slice(0, RECENT).map((row) => routeItem(row, row.last_used_at)) },
+    { title: 'Active cooldowns', to: '/routes/cooldowns', empty: 'No active cooldowns.', items: overview?.cooldowns.slice(0, RECENT).map((row) => routeItem(row, row.until)) },
+  ]
+})
+const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id, name: client.name, time: when(client.last_used, 'Never used') })))
 </script>
 
 <template>
@@ -45,31 +54,37 @@ const LISTS = [
     </p>
     <div v-if="error && !data"><RetryButton :retry="restart" /></div>
     <DownWarning v-if="down.length" :providers="down" />
-    <div class="dash-tiles">
+    <CardCarousel v-if="narrow" class="dash-carousel" label="Providers" :items="ids" :waiting="loading">
+      <template #default="{ item }"><ProviderTile :id="item" :loading="loading" :provider="provider(item)" /></template>
+    </CardCarousel>
+    <div v-else class="dash-tiles">
       <div class="dash-grid">
-        <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="data?.overview.providers.find((item) => item.id === id)" />
+        <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="provider(id)" />
       </div>
     </div>
     <div class="freemodels-card freemodels-status">
-      <SmartTiers :data="models" :error="tierError" :loading="tierLoading" :reload="reload" @open="dialog?.open($event, 'tier')" />
+      <HomeModels v-if="narrow" :data="models" :loading="tierLoading" @open="(choice, kind) => dialog?.open(choice, kind)" />
+      <SmartTiers v-else :data="models" :error="tierError" :loading="tierLoading" :reload="reload" @open="dialog?.open($event, 'tier')" />
       <p v-if="tierError" class="small error result-note" role="alert">{{ tierError }}</p>
     </div>
     <div class="dash-panels">
-      <section v-for="list in LISTS" :key="list.kind" class="connections-card">
+      <section v-for="list in lists" :key="list.to" class="connections-card">
         <div class="dash-head">
           <h3>{{ list.title }}</h3>
           <RouterLink class="icon-button" :to="list.to" :aria-label="`Show all: ${list.title}`" title="Show all"><Icon name="chevron" /></RouterLink>
         </div>
-        <RouteTable v-if="data || loading" :kind="list.kind" :overview="data?.overview" :limit="RECENT" />
+        <BriefList v-if="data || loading" :label="list.title" :empty="list.empty" :items="list.items" icons />
         <p v-else class="muted">No data</p>
       </section>
     </div>
     <section class="connections-card">
-      <h3>Client keys</h3>
-      <ClientTable v-if="data" :clients="data.clients" />
-      <span v-else-if="loading" class="dash-value wide" />
+      <div class="dash-head">
+        <h3>Client keys</h3>
+        <RouterLink class="icon-button" to="/keys" aria-label="Show all: Client keys" title="Show all"><Icon name="chevron" /></RouterLink>
+      </div>
+      <BriefList v-if="data || loading" label="Client keys" empty="No client keys yet." :items="keys" :blanks="1" />
       <p v-else class="muted">No data</p>
     </section>
-    <RoutingDialog ref="dialog" :tiers="models?.tiers ?? []" :named="[]" :strategy="models?.strategy ?? []" :named-strategy="[]" />
+    <RoutingDialog ref="dialog" :tiers="models?.tiers ?? []" :named="models?.named_models ?? []" :strategy="models?.strategy ?? []" :named-strategy="models?.named_strategy ?? []" />
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, provide, ref, toRef, watch} from "vue"
-import {useRoute} from "vue-router"
+import {computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, watch} from "vue"
+import {loadRouteLocation, useRoute, useRouter} from "vue-router"
 import {APP, HOME, NAV} from "../app.config"
 import Icon from "../ui/Icon.vue"
 import {BAR_PAGES, MORE, phoneHead, signOutKey} from "./phone"
@@ -22,6 +22,12 @@ const collapsed = ref(localStorage.getItem(`${APP.key}.sidebar`) === "collapsed"
 
 usePageSlide(placeOf)
 
+// Load the other pages early, so the first press on each one opens it at once.
+const router = useRouter()
+const early = setTimeout(() => { for (const {to} of [...items.value, {to: MORE}]) loadRouteLocation(router.resolve(to)).catch(() => {}) }, 1500)
+onBeforeUnmount(() => clearTimeout(early))
+
+const main = ref<HTMLElement>()
 const view = ref<HTMLElement>()
 // Another page starts at its top; another view of the same page keeps its place.
 watch(() => route.matched[0], () => { if (view.value) view.value.scrollTop = 0 }, {flush: "post"})
@@ -37,9 +43,13 @@ const crumbs = computed(() => {
   return [...new Set([item?.label ?? route.meta.title, inner])].filter(Boolean)
 })
 
-function toggle() {
+async function toggle() {
+  const from = main.value!.getBoundingClientRect().left
   collapsed.value = !collapsed.value
   localStorage.setItem(`${APP.key}.sidebar`, collapsed.value ? "collapsed" : "expanded")
+  await nextTick()
+  const shift = from - main.value!.getBoundingClientRect().left
+  main.value!.animate?.([{transform: `translateX(${shift}px)`}, {transform: "none"}], {duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)"})
 }
 </script>
 
@@ -58,7 +68,7 @@ function toggle() {
     <div class="shell-body">
       <ShellSidebar :order="order" :active-index="activeIndex" :collapsed="collapsed" :leaving="leaving" @sign-out="emit('signOut')" />
 
-      <main class="shell-main">
+      <main ref="main" class="shell-main">
         <header class="shell-mhead">
           <RouterLink v-if="back" class="icon-button shell-back" :to="back" aria-label="Back" title="Back"><Icon name="chevron" /></RouterLink>
           <strong class="shell-page">{{ title }}</strong>
