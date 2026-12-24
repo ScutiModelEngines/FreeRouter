@@ -13,6 +13,7 @@ from starlette.requests import Request
 
 from ..errors import RouterError
 from ..web_request import MAX_BODY, read_json
+from . import search
 from .kinds import AUTO, Kind
 
 
@@ -84,6 +85,8 @@ async def read(request: Request, kind: Kind) -> Body:
     for name in kind.required:
         if name != "file" and not body.fields.get(name):
             raise RouterError(400, f"{name} is required.", final=True)
+    if kind.id == "search":
+        search.check(body.fields)
     if kind.id == "image":
         body.fields.setdefault("response_format", "b64_json")  # as LocalRouter; a provider's own link can expire
     return body

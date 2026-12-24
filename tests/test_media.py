@@ -125,7 +125,25 @@ def test_a_provider_without_a_model_field_picks_its_own(site):
     assert models(site) == [("free", None)]
 
 
+def test_search_asks_omniroute_first_and_answers_in_one_form(site):
+    site.providers.answers = {
+        "omni": httpx.Response(200, json={"results": []}),
+        "free": httpx.Response(200, json={"results": [{"title": "T", "url": "https://a.invalid/", "content": "words"},
+                                                      {"title": "no address"}]})}
+    answer = site.post("/v1/search", json={"query": "q", "topic": "news"})
+    assert answer.json() == {"results": [{"title": "T", "url": "https://a.invalid/", "snippet": "words"}]}
+    assert [(host, json.loads(request.content)) for host, request in site.providers.asked] == [
+        ("omni", {"query": "q", "max_results": 5, "search_type": "news", "time_range": "day"}),
+        ("free", {"query": "q", "max_results": 5, "topic": "news"})]
+
+    site.providers.answers["free"] = httpx.Response(200, json={"results": []})
+    assert site.post("/v1/search", json={"query": "q"}).status_code == 422  # nothing found, and nobody rests
+    assert site.get("/v1/models?kind=search").json()["data"][0]["available"]
+
+
 @pytest.mark.parametrize("path, body, message", [
+    ("/v1/search", {"query": "x", "max_results": 11}, "max_results"),
+    ("/v1/search", {"query": "x", "topic": "sport"}, "topic"),
     ("/v1/images/generations", {}, "prompt is required"),
     ("/v1/images/generations", {"prompt": "x", "model": "gpt-image"}, 'Use "freemodels-image"'),
     ("/v1/videos/generations", [], "JSON object"),
@@ -151,7 +169,7 @@ def test_a_slow_video_is_not_tried_again_elsewhere(site):
 def test_the_plain_model_list_stays_chat_only(site):
     assert not any("image" in row["id"] for row in site.get("/v1/models").json()["data"])
     rows = {row["kind"]: row["available"] for row in site.get("/v1/models?kind=all").json()["data"]}
-    assert len(rows) == 8 and rows["image"] and not rows["embedding"] and not rows["ocr"]
+    assert len(rows) == 9 and rows["image"] and not rows["embedding"] and not rows["ocr"]
     assert site.get("/v1/models?kind=smell").status_code == 400
 
 

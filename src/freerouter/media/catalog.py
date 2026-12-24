@@ -11,7 +11,7 @@ from ..registry import connection_fingerprint
 from ..registry.catalog_rows import _catalog_free_state, _normalise_routes_payload, _row_available
 from ..registry.model import _COMBO_ID, _base_url, _valid_key_value
 from ..sources import Source
-from .kinds import Kind
+from .kinds import AUTO, Kind
 
 TTL = 300.0
 RETRY = 60.0  # seconds before a list that did not load is asked for again
@@ -64,6 +64,8 @@ class MediaCatalog:
             if source.name == "freellmapi":
                 found.extend(MediaRoute(source.name, model, True) for model in kind.freellmapi)
             elif source.name == "omniroute":
+                if kind.omniroute_auto:
+                    found.insert(0, MediaRoute(source.name, AUTO, True))
                 found.extend(MediaRoute(source.name, model, False) for model in kind.fixed)
                 if kind.catalog:
                     found.extend(await self._listed(kind, source, stale))

@@ -1,4 +1,4 @@
-"""Everything that is not chat: embeddings, rerank, speech, transcription, images, video, decisions and OCR."""
+"""Everything that is not chat: embeddings, rerank, speech, transcription, images, video, decisions, OCR and web search."""
 from .kinds import KINDS, PUBLIC_IDS, Kind
 from .service import Media
 

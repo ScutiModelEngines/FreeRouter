@@ -32,6 +32,7 @@ export const SAMPLES: Record<MediaKindId, Sample> = {
     body: ({ state, question }) => ({ state, questions: { answer: { type: 'noul', instructions: question } } }),
   },
   ocr: { fields: [], file: 'image/*,application/pdf', body: () => ({}) },
+  search: { fields: [{ name: 'query', label: 'Search for', value: 'Latest stable Python release' }], body: ({ query }) => ({ query }) },
 }
 
 type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -42,6 +43,9 @@ function fromJson(kind: MediaKindId, data: Json, body: Record<string, unknown>):
   if (kind === 'rerank' && Array.isArray(data.results)) {
     const documents = body.documents as string[]
     return { text: data.results.map((item: Json) => `${Number(item.relevance_score).toFixed(3)}  ${documents[item.index]}`).join('\n') }
+  }
+  if (kind === 'search' && Array.isArray(data.results)) {
+    return { text: data.results.map((item: Json) => `${item.title}\n${item.url}\n${item.snippet}`).join('\n\n') }
   }
   if (first?.b64_json) return kind === 'video' ? { video: `data:video/mp4;base64,${first.b64_json}` } : { image: `data:image/png;base64,${first.b64_json}` }
   if (typeof first?.url === 'string') return first.url.startsWith('data:image/') ? { image: first.url } : /^https?:/.test(first.url) ? { link: first.url } : {}

@@ -20,6 +20,7 @@ class Kind:
     timeout: float  # seconds one provider may take for the whole answer
     freellmapi: tuple[str, ...] = (AUTO,)
     names_auto: bool = True  # False: FreeLLMAPI wants no model at all instead of "auto"
+    omniroute_auto: bool = False  # OmniRoute picks by itself too, and is asked first
     catalog: str | None = None  # address of OmniRoute's list
     subtype: str | None = None
     fixed: tuple[str, ...] = ()  # OmniRoute models it does not list, so their price is not known
@@ -47,5 +48,7 @@ KINDS: dict[str, Kind] = {kind.id: kind for kind in (
     Kind("decision", "Decisions", "/v1/systemone", ("state", "questions"), 60, names_auto=False,
          catalog="/v1/systemone/models"),
     Kind("ocr", "OCR", "/v1/ocr", ("document",), 120, (), fixed=OCR_MODELS, upload=True),
+    # Two providers have to fit in the minute an app waits.
+    Kind("search", "Web search", "/v1/search", ("query",), 25, names_auto=False, omniroute_auto=True),
 )}
 PUBLIC_IDS = frozenset(kind.public_id for kind in KINDS.values())

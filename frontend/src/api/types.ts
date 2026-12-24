@@ -136,7 +136,7 @@ export interface AnalysisData {
   }
 }
 
-export type MediaKindId = 'embedding' | 'rerank' | 'speech' | 'transcription' | 'image' | 'video' | 'decision' | 'ocr'
+export type MediaKindId = 'embedding' | 'rerank' | 'speech' | 'transcription' | 'image' | 'video' | 'decision' | 'ocr' | 'search'
 /** `free` false: its provider names no price. */
 export interface MediaModel { router: string; model_id: string; free: boolean }
 type MediaPlace = Omit<MediaModel, 'free'>

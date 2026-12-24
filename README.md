@@ -82,6 +82,7 @@ These calls have the same addresses as in LocalRouter and take the same client k
 | `POST /v1/videos/generations` | `freemodels-video` | `prompt` |
 | `POST /v1/systemone` | `freemodels-decision` | `state`, `questions` |
 | `POST /v1/ocr` | `freemodels-ocr` | an uploaded `file`, or a `document` |
+| `POST /v1/search` | `freemodels-search` | `query` |
 
 - The **Media** page shows which model answers each kind. You can choose the model there.
 - The **Playground** page has a chat that shows which route answered. It also sends a test to each kind and shows the answer: text, image, sound or video. Both use your quota, and nothing of them is saved or counted in Analysis.
@@ -89,6 +90,7 @@ These calls have the same addresses as in LocalRouter and take the same client k
 - **Embeddings never change model by themselves**, because vectors of different models do not mix. Choose the model on the Media page first.
 - Only free models are used by themselves: FreeLLMAPI's, and OmniRoute's with `:free` in the ID. OmniRoute often shows a price of zero for images and audio that do cost money, so its other models are used only if you choose them. A model that shows a price is never listed.
 - Which kinds really work depends on the keys you saved in FreeLLMAPI and OmniRoute. Use **Test** to find out.
+- A web search also takes `max_results` (1 to 10, normally 5) and `topic` (`general` or `news`). It answers `{"results": [{"title", "url", "snippet"}]}`. OmniRoute is asked first, then FreeLLMAPI.
 - An image comes back as `b64_json` unless you ask for `response_format: "url"`. A video can take up to 5 minutes.
 - These requests are counted in Analysis. Their content is not saved.
 

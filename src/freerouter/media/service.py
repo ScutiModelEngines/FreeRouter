@@ -22,6 +22,7 @@ from ..sessionlog import SessionLog
 from ..settings_db import SettingsDb
 from ..sources import Source
 from ..streaming import parse_json, read_limited
+from . import search
 from .body import Body, read
 from .catalog import MediaCatalog, MediaRoute
 from .kinds import AUTO, KINDS, Kind
@@ -226,6 +227,8 @@ class Media:
         self._note(kind, route, started, error.message)
 
     async def _ask(self, kind: Kind, source: Source, route: MediaRoute, body: Body) -> Response:
+        if kind.id == "search":
+            body = Body(search.request(body.fields, route.router))
         model = None if route.model_id == AUTO and not kind.names_auto else route.model_id
         try:
             async with asyncio.timeout(kind.timeout):
@@ -264,6 +267,8 @@ class Media:
                 raise RouterError(502, f"The {route.router} route sent an unusable answer.")
             if kind.id == "ocr":
                 content = _with_text(content, data)
+            elif kind.id == "search":
+                content = search.answer(data, route.router)
         elif not content or plain == "text/html":
             raise RouterError(502, f"The {route.router} route sent an unusable answer.")
         return Response(content, headers={"content-type": media_type, "cache-control": "no-store",

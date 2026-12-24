@@ -578,11 +578,11 @@ test('chart axes end on clean numbers at or above the highest value', () => {
 
 test('media: a chosen model is saved and shown, and each kind links to its test', async () => {
   const { page } = await open('/media')
-  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('5 of 8'))
+  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('6 of 9'))
   await page.find('button[aria-label="Choose the Embeddings model"]').trigger('click')
   await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3)) // no Automatic: vectors do not mix
   await page.findAll('.option')[0].trigger('click')
-  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('6 of 8'))
+  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('7 of 9'))
   expect(page.find('.media-row').text()).toContain('bge-m3')
   expect(page.find('a[aria-label^="Test Rerank"]').attributes('href')).toBe('/playground/rerank')
   page.unmount()

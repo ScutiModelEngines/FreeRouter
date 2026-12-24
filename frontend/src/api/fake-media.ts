@@ -16,11 +16,13 @@ const MODELS: Record<MediaKindId, MediaModel[]> = {
   video: [auto],
   decision: [auto, omni('demo/decide', false)],
   ocr: [omni('mistral/mistral-ocr-latest', false)],
+  search: [omni('auto'), auto],
 }
 const NAMES: [MediaKindId, string, string][] = [
   ['embedding', 'Embeddings', '/v1/embeddings'], ['rerank', 'Rerank', '/v1/rerank'], ['speech', 'Text to speech', '/v1/audio/speech'],
   ['transcription', 'Transcription', '/v1/audio/transcriptions'], ['image', 'Images', '/v1/images/generations'],
   ['video', 'Video', '/v1/videos/generations'], ['decision', 'Decisions', '/v1/systemone'], ['ocr', 'OCR', '/v1/ocr'],
+  ['search', 'Web search', '/v1/search'],
 ]
 
 export function fakeMedia(): Pick<Transport, 'getMedia' | 'getMediaModels' | 'putMediaModel' | 'testMedia'> {
@@ -54,6 +56,7 @@ export function fakeMedia(): Pick<Transport, 'getMedia' | 'getMediaModels' | 'pu
       const answers: Partial<Record<MediaKindId, object>> = {
         embedding: { data: [{ embedding: Array(1024).fill(0) }] }, image: { data: [{ b64_json: DOT }] },
         rerank: { results: [{ index: 0, relevance_score: 0.98 }, { index: 2, relevance_score: 0.11 }] }, decision: { answers: { answer: { value: true } } },
+        search: { results: [{ title: 'Demo page', url: 'https://example.com/', snippet: 'Demo: a line from the page.' }] },
       }
       last.set(id, { at: Date.now() / 1000, ok: true, router: 'freellmapi', model_id: 'auto', ms: 600, message: null })
       return { blob: new Blob([JSON.stringify(answers[id] ?? { text: 'Demo: the words of the file.' })], { type: 'application/json' }), provider: 'freellmapi' }
