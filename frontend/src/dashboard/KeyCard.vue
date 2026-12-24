@@ -42,7 +42,7 @@ const left = computed(() => {
 </template>
 
 <style scoped>
-.key-card { --tone: var(--positive); display: grid; gap: 16px; align-content: space-between; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
+.key-card { --tone: var(--positive); display: grid; gap: 16px; align-content: space-between; min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
 .key-card:hover { border-color: var(--edge); }
 .key-card[data-tone=idle] { --tone: var(--muted); }
 .key-card[data-tone=soon] { --tone: var(--accent); }
@@ -61,4 +61,5 @@ footer { display: grid; gap: 8px; }
 footer .row { flex-wrap: wrap; gap: 2px 12px; }
 .life { height: 4px; border-radius: var(--radius); background: var(--hover); overflow: hidden; }
 .life span { display: block; height: 100%; border-radius: var(--radius); background: var(--tone); }
+@media (max-width: 767px) { .badge { display: none; } .icon-button { margin: -12px var(--icon-edge) 0 0; } }
 </style>

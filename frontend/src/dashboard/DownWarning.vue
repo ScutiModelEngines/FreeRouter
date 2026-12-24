@@ -18,7 +18,7 @@ defineProps<{ providers: OverviewProvider[] }>()
 
 <style scoped>
 .down { display: grid; gap: 8px; }
-a { display: flex; align-items: center; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--error) 55%, var(--edge)); border-radius: var(--radius); background: color-mix(in srgb, var(--error) 10%, var(--surface)); color: var(--text); text-decoration: none; }
+a { display: flex; align-items: center; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 10px var(--gutter); border: 1px solid color-mix(in srgb, var(--error) 55%, var(--edge)); border-radius: var(--radius); background: color-mix(in srgb, var(--error) 10%, var(--surface)); color: var(--text); text-decoration: none; }
 a:hover { background: color-mix(in srgb, var(--error) 16%, var(--surface)); }
 a:active { background: color-mix(in srgb, var(--error) 22%, var(--surface)); }
 a > .icon { flex: none; }

@@ -76,7 +76,7 @@ async function save() {
 </template>
 
 <style scoped>
-.login { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.login { display: flex; align-items: center; gap: 12px; min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .grow { min-width: 0; }
 h3 { font-size: 15px; }
 .mark { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--radius); background: var(--hover); color: var(--muted); }

@@ -66,8 +66,8 @@
 .freemodels-tier-name { font-weight: 650; }
 .freemodels-status { container-type: inline-size; min-width: 0; }
 .freemodels-status .status-caption { color: var(--muted); font-size: 12px; line-height: 1.5; }
-.freemodels-status .status-block { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.freemodels-status .connections-section.status-block { padding: 14px; border: 1px solid var(--line); }
+.freemodels-status .status-block { display: grid; gap: var(--gap); min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.freemodels-status .connections-section.status-block { padding: var(--gutter); border: 1px solid var(--line); }
 .freemodels-status .status-block > h4 { font-size: 16px; margin: 0; }
 .freemodels-status .status-block > .status-caption { margin-block-start: -8px; }
 .freemodels-status .tiers-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
@@ -85,7 +85,7 @@
 .freemodels-status .tier-primary { display: grid; gap: 3px; min-width: 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
 .freemodels-status .tier-primary strong { font-size: 12px; font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
 .freemodels-status .tier-link { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-block-start: auto; padding-block-start: 8px; border-top: 1px solid var(--line); color: var(--accent); font-size: 11px; }
-.freemodels-status .named-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-block-start: 14px; align-items: start; }
+.freemodels-status .named-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-block-start: var(--gap); align-items: start; }
 /* 1, 2 or 5 columns: each divides the 10 and 20 slots of a page, so no row ends short. Rows have one height. */
 .freemodels-status .named-grid > section { container-type: inline-size; min-width: 0; }
 .freemodels-status .freemodels-named-models { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 64px; gap: 8px; }
@@ -146,7 +146,7 @@
 .freemodels-evidence-form { display: grid; gap: 12px; min-width: 0; }
 .freemodels-card .connections-button { min-height: 44px; }
 /* Benchmark page: full-width panels, each with its title left and its actions or totals right. */
-.bench-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.bench-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .bench-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bench-nav .segmented { flex: 0 1 280px; }
 .bench-nav a .icon { display: none; }
@@ -162,7 +162,7 @@
   .bench-steps::after { display: none; }
   .bench-steps a[aria-current] { box-shadow: inset 0 -2px var(--accent); }
 }
-.bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .bench-panel h3 { font-size: 16px; }
 .bench-panel > .bench-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 899px) { .bench-panel > .bench-settings { grid-template-columns: minmax(0, 1fr); } }

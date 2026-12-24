@@ -159,5 +159,5 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
   .group-filter .select-menu { flex: 1 1 0; }
 }
 .blank { display: grid; place-items: center; min-width: 0; padding: 0 8px; overflow: hidden; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 10px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
 </style>

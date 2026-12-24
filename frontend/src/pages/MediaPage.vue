@@ -41,7 +41,7 @@ const choosing = ref(false)
 </template>
 
 <style scoped>
-.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .summary p { margin: 0; }
 .summary .grow { flex: 1 1 260px; }
 .lead strong { margin-inline-end: 4px; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }

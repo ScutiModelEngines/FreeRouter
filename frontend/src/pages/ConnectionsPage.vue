@@ -92,7 +92,7 @@ function saved() {
 </template>
 
 <style scoped>
-.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .summary h3 { font-size: 15px; }
 .summary .grow { flex: 1 1 260px; }
 .ready { min-height: 1lh; font-variant-numeric: tabular-nums; }
@@ -100,9 +100,9 @@ function saved() {
 .primary { min-width: 104px; }
 /* Four, two or one per row, so the four providers never leave a hole. */
 .links { container-type: inline-size; }
-.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 @container (min-width: 560px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1140px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-@media (max-width: 767px) { .ready { flex: 1; } }
+@media (max-width: 767px) { .ready { flex: 1; } .summary .grow { flex-basis: 100%; } }
 </style>

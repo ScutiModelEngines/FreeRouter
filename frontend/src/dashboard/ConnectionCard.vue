@@ -43,7 +43,7 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
 </template>
 
 <style scoped>
-.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
+.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
 .link-card:hover { border-color: var(--edge); }
 .link-card[data-tone=ok] { --tone: var(--positive); }
 .link-card[data-tone=busy] { --tone: var(--accent); }
@@ -75,4 +75,5 @@ dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; 
 /* Room for two lines, so a longer answer does not move the cards. */
 .message { min-height: calc(2lh + 13px); padding-block-start: 12px; border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
 .message.error { color: var(--error); }
+header > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
 </style>

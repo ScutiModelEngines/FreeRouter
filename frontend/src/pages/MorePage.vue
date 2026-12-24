@@ -41,7 +41,7 @@ const session = inject(signOutKey, undefined)
 .list-group > li > :is(a, button):active:not(:disabled) { background: var(--pressed-bg); transform: none; }
 .list-group :focus-visible { outline-offset: -2px; }
 .list-group { background: var(--surface); }
-.list-group > li > :is(a, button) { min-height: 48px; padding-inline: 16px; font-size: 15px; }
+.list-group > li > :is(a, button) { min-height: 52px; padding-inline: var(--gutter); font-size: 15px; }
 .icon { color: var(--muted); }
 .spinner { width: 17px; height: 17px; flex: none; }
 </style>

@@ -123,10 +123,10 @@ function deleted(id: string) {
 /* The page itself never scrolls: the list and the conversation each scroll in their own panel. */
 .sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; }
 .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-.panel-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 8px 8px 8px 14px; }
-.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; padding: 0 14px 12px; border-bottom: 1px solid var(--line); }
-.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 0 8px 10px; }
-h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 4px 6px; background: var(--surface); font-weight: 600; }
+.panel-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 8px 8px 8px var(--gutter); }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; padding: 0 var(--gutter) 12px; border-bottom: 1px solid var(--line); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 calc(var(--gutter) - 10px - var(--sb)) 8px calc(var(--gutter) - 10px); }
+h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 10px 6px; background: var(--surface); font-weight: 600; }
 ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 ul a { display: grid; gap: 4px; padding: 10px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; transition: background-color .12s; }
 ul a:hover { background: var(--hover); }
@@ -138,8 +138,8 @@ ul a[aria-current=page] { background: var(--accent-soft); }
 .tag { padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
 .tag.good { color: var(--positive); }
 .tag.bad { color: var(--error); }
-.empty { padding: 14px 4px; }
-.more { width: calc(100% - 4px); margin-block-start: 8px; }
+.empty { padding: 14px 10px; }
+.more { width: 100%; margin-block-start: 8px; }
 .skeletons { display: grid; gap: 8px; padding-block-start: 12px; }
 .skeleton { height: 78px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .pick { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
@@ -152,10 +152,9 @@ ul a[aria-current=page] { background: var(--accent-soft); }
   .sessions-page { padding: 0; }
   .panel { border: 0; border-radius: 0; background: none; }
   .panel-head { display: none; }
-  .filters { padding: 8px 16px 12px; }
-  .scroll { padding-inline-start: 6px; }
-  h4 { padding-inline: 10px; background: var(--bg); }
-  ul a { min-height: 64px; }
+  .filters { padding: 8px var(--gutter) 16px; }
+  h4 { background: var(--bg); }
+  ul a { gap: 6px; min-height: 64px; padding-block: 14px; }
 }
 /* Too short for a fixed head: the whole panel scrolls. */
 @media (max-height: 480px) {

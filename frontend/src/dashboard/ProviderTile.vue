@@ -9,8 +9,8 @@ defineProps<{ id: string; provider?: OverviewProvider; loading: boolean }>()
 <template>
   <RouterLink class="tile" :to="`/dashboard/${id}`" :aria-busy="loading || undefined">
     <span class="row">
-      <Icon :name="`p-${id}`" />
-      <strong class="grow">{{ providerLabel(id) }}</strong>
+      <strong>{{ providerLabel(id) }}</strong>
+      <span class="grow"><Icon :name="`p-${id}`" /></span>
       <span v-if="loading" class="dash-value wide" />
       <span v-else class="row"><span class="dot" :class="health(provider?.healthy ?? null).dot" aria-hidden="true" />{{ health(provider?.healthy ?? null).text }}</span>
     </span>
@@ -24,7 +24,7 @@ defineProps<{ id: string; provider?: OverviewProvider; loading: boolean }>()
 </template>
 
 <style scoped>
-.tile { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; }
+.tile { display: grid; gap: 12px; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; }
 .tile:hover { background: var(--hover); }
 .tile:active { background: var(--pressed-bg); }
 </style>

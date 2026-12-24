@@ -120,7 +120,7 @@ async function run() {
 
 <style scoped>
 .bench { container-type: inline-size; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr); min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: clip; }
-header { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+header { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
 p { margin: 0; }
 h3 { font-size: 18px; line-height: 1.3; }
 .state { display: flex; align-items: center; gap: 8px; }
@@ -128,7 +128,7 @@ h3 { font-size: 18px; line-height: 1.3; }
 .model > div { min-width: 0; text-align: end; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
 form { display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--line); }
-.inputs { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 16px 6px 16px 16px; overflow-y: auto; scrollbar-gutter: stable; }
+.inputs { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: var(--gutter) calc(var(--gutter) - var(--sb)) var(--gutter) var(--gutter); overflow-y: auto; scrollbar-gutter: stable; }
 .inputs :is(input, textarea) { background: var(--panel); }
 .inputs :is(input, textarea):focus { background: var(--hover); }
 .drop { position: relative; flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 180px; padding: 16px; border: 1px dashed var(--edge); border-radius: var(--radius); background: var(--panel); text-align: center; overflow-wrap: anywhere; transition: background-color .12s; }
@@ -136,9 +136,9 @@ form { display: flex; flex-direction: column; min-height: 0; border-inline-end: 
 .drop:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .drop .icon { width: 28px; height: 28px; margin-block-end: 4px; color: var(--muted); }
 .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.run { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.run { display: flex; align-items: center; gap: 12px; padding: 12px var(--gutter); border-top: 1px solid var(--line); }
 .primary { min-width: 104px; }
-.answer { display: flex; flex-direction: column; align-items: start; gap: 12px; min-height: 0; padding: 16px 6px 16px 16px; overflow-y: auto; scrollbar-gutter: stable; overflow-wrap: anywhere; }
+.answer { display: flex; flex-direction: column; align-items: start; gap: 12px; min-height: 0; padding: var(--gutter) calc(var(--gutter) - var(--sb)) var(--gutter) var(--gutter); overflow-y: auto; scrollbar-gutter: stable; overflow-wrap: anywhere; }
 .answer pre { width: 100%; margin: 0; white-space: pre-wrap; }
 .answer :is(img, video) { max-width: 100%; max-height: 70vh; border-radius: var(--radius); }
 .answer audio { width: 100%; }

@@ -49,7 +49,7 @@ const open = ref(false)
 </template>
 
 <style scoped>
-.media-row { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) auto; align-items: center; gap: 4px 16px; min-height: 68px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.media-row { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) auto; align-items: center; gap: 4px 16px; min-height: 68px; padding: 10px var(--gutter); border-top: 1px solid var(--line); }
 .media-row:first-child { border-top: 0; }
 .badge { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius); background: var(--hover); color: var(--muted); }
 .badge.ok { background: color-mix(in srgb, var(--positive) 14%, transparent); color: var(--positive); }
@@ -61,8 +61,9 @@ code { font-size: 11px; overflow-wrap: anywhere; }
 .state { display: flex; align-items: center; gap: 8px; }
 .actions { position: relative; z-index: 1; display: flex; gap: 4px; }
 @container (max-width: 620px) {
-  .media-row { grid-template-columns: 40px minmax(0, 1fr) auto; }
-  .who, .how { grid-column: 2 / -1; }
-  .actions { grid-area: 1 / 3; }
+  .media-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 10px; padding-block: 16px; }
+  .badge { display: none; }
+  .who, .how { grid-column: 1 / -1; }
+  .actions { grid-area: 1 / 2; }
 }
 </style>

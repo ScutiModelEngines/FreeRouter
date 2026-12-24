@@ -74,8 +74,8 @@ function refresh(event: Event) {
         <button v-for="{ choice, routes, first, glyph } in cards" :key="choice.id" class="freemodels-tier freemodels-tier-button"
           type="button" :data-available="choice.available ? '' : undefined" aria-haspopup="dialog" @click="emit('open', choice)">
           <span class="tier-title">
-            <Icon :name="glyph" class="freemodels-tier-icon" />
             <span>{{ tierLabel(choice) }}</span>
+            <Icon :name="glyph" class="freemodels-tier-icon" />
           </span>
           <span class="tier-status">{{ choice.available ? 'Ready' : 'Unavailable' }}</span>
           <span class="tier-primary">

@@ -5,17 +5,18 @@
 .analysis-bar nav .icon { display: none; }
 .analysis-bar .dropdown-button { min-width: 148px; justify-content: space-between; white-space: nowrap; }
 /* The stats panel with two donuts beside it, the same height. */
-.analysis-top { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); gap: 16px; min-width: 0; }
-.analysis-side { display: grid; grid-auto-rows: 1fr; gap: 16px; min-width: 0; }
-.analysis-charts { display: flex; flex-wrap: wrap; gap: 16px; transition: opacity .15s; }
+.analysis-top { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); gap: var(--gap); min-width: 0; }
+.analysis-side { display: grid; grid-auto-rows: 1fr; gap: var(--gap); min-width: 0; }
+.analysis-charts { display: flex; flex-wrap: wrap; gap: var(--gap); transition: opacity .15s; }
 .analysis-charts[aria-busy="true"] { animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .analysis-skeleton { flex: 1 1 340px; min-height: 180px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 
-.chart-panel { display: flex; flex-direction: column; gap: 16px; flex: 1 1 min(100%, 440px); box-sizing: border-box; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.chart-panel { display: flex; flex-direction: column; gap: var(--gap); flex: 1 1 min(100%, 440px); box-sizing: border-box; min-width: 0; padding: var(--gutter); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .chart-panel.wide { flex-basis: 100%; }
 .chart-panel header { display: flex; align-items: center; gap: 12px; min-height: 40px; }
-.chart-panel header > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
-.chart-title { flex: 1; min-width: 0; }
+.chart-panel header > .icon { order: 1; flex: none; margin-inline-end: auto; width: 18px; height: 18px; color: var(--muted); }
+.chart-title { min-width: 0; }
+.chart-panel header > :not(.icon, .chart-title) { order: 2; }
 .chart-title :is(h3, p) { margin: 0; }
 .chart-panel h3 { font-size: 15px; }
 .chart-main { flex: 1; display: flex; gap: 16px; min-width: 0; }
@@ -28,7 +29,7 @@
 .stats .chart-body > * { position: absolute; inset: 0; height: auto; }
 .chart-panel.timed .time-chart { height: 260px; }
 .stat-tiles { flex: 0 0 248px; display: grid; grid-auto-rows: 1fr; margin: 0; }
-.stat-tiles > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 12px 16px 12px 4px; }
+.stat-tiles > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 12px 16px 12px 0; }
 .stat-tiles > div + div { border-block-start: 1px solid var(--line); }
 .stat-tiles dt { color: var(--muted); }
 .stat-tiles dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 52px; font-weight: 650; line-height: 60px; letter-spacing: -.02em; white-space: nowrap; }
@@ -57,6 +58,7 @@
 .chart-body { position: relative; flex: 1; min-width: 0; }
 .chart-empty { display: grid; place-items: center; min-height: 120px; margin: 0; }
 .chart-table { height: 220px; overflow-y: auto; scrollbar-gutter: stable; border: 0; background: none; }
+.chart-table :is(th, td):first-child { padding-inline-start: 0; }
 .chart-table th { position: sticky; top: 0; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
 
 .time-chart { border-radius: var(--radius); touch-action: pan-y; }
@@ -87,10 +89,12 @@
 .heat-scale i { width: 96px; height: 8px; border-radius: 2px; background: linear-gradient(to right, color-mix(in srgb, var(--chart-1) 8%, var(--surface)), var(--chart-1)); }
 
 /* Rows answer to the width of their panel, not of the window. */
-.bar-list { container-type: inline-size; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.bar-list li { display: grid; grid-template-columns: 32px minmax(0, 1.2fr) minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 0 12px; min-height: 52px; box-sizing: border-box; padding: 6px 14px 6px 10px; border-radius: var(--radius); background: var(--hover); }
+.bar-list { container-type: inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
+.bar-list li { display: grid; grid-template-columns: 32px minmax(0, 1.2fr) minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 0 12px; min-height: 52px; box-sizing: border-box; padding: 8px 0; }
+.bar-list li + li { border-block-start: 1px solid var(--line); }
+.bar-list li:has(.row-open):hover { background: var(--hover); box-shadow: 8px 0 var(--hover), -8px 0 var(--hover); }
 .bar-list strong { text-align: end; }
-.bar-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); }
+.bar-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--hover); }
 .bar-icon .icon { width: 16px; height: 16px; }
 .bar-text { display: grid; min-width: 0; }
 .bar-text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -98,8 +102,9 @@
 .bar-track { height: 6px; border-radius: 3px; background: var(--free); overflow: hidden; }
 .bar-track i { display: block; min-width: 2px; height: 100%; border-radius: 3px; background: var(--chart-1); transition: width .25s ease; }
 @container (max-width: 459px) {
-  .bar-list li { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 6px 12px; padding-block: 10px; }
-  .bar-list strong { grid-area: 1 / 3; }
+  .bar-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding-block: 14px; }
+  .bar-icon { display: none; }
+  .bar-list strong { grid-area: 1 / 2; }
   .bar-text > .bar-note { white-space: normal; }
   .bar-track { grid-area: 2 / 1 / auto / -1; }
 }
@@ -116,7 +121,8 @@
   .analysis-bar nav .icon { display: block; width: 20px; height: 20px; }
   .analysis-bar nav span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .stats header { flex-wrap: wrap; }
-  .stats header .segmented { order: 1; width: 100%; box-sizing: border-box; }
+  .chart-title { flex: 1; }
+  .chart-panel.stats header .segmented { order: 3; width: 100%; box-sizing: border-box; }
   .stats header .segmented button { min-height: 44px; padding-inline: 2px; font-size: 12px; }
   .stats .chart-main { flex-direction: column; }
   /* Room for the change label and the bar, which some numbers do not have. */

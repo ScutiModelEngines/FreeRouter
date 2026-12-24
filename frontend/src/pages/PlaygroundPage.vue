@@ -51,7 +51,7 @@ const choosing = ref(false)
 
 <style scoped>
 .playground { display: flex; flex-direction: column; }
-.split { flex: 1; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; min-height: 0; }
+.split { flex: 1; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--gap); min-height: 0; }
 .kinds { position: relative; display: grid; grid-auto-rows: 40px; align-content: start; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .kinds:not(.ghost)::before { content: ""; position: absolute; inset: 4px 4px auto; height: 40px; border-radius: var(--radius); background: var(--pressed-bg); transform: translateY(calc(var(--at) * 100%)); transition: transform .18s ease; }
 .kinds a { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px; color: var(--muted); font-weight: 600; text-decoration: none; }

@@ -70,13 +70,13 @@ async function remove() {
 </template>
 
 <style scoped>
-.head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 56px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
+.head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 56px; padding: 8px 8px 8px var(--gutter); border-bottom: 1px solid var(--line); }
 .title { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .title h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title .dash-value { margin-block: 4px; }
 .back { display: none; }
 .back .icon { rotate: 180deg; }
-.turns { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 6px 0 16px; background: var(--panel); }
+.turns { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 calc(var(--gutter) - var(--sb)) 0 var(--gutter); background: var(--panel); }
 .skeletons { display: grid; gap: 16px; padding-block: 20px; }
 .skeleton { width: 70%; height: 96px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .skeleton.mine { width: 45%; height: 48px; justify-self: end; }
@@ -84,6 +84,6 @@ async function remove() {
   .head { padding-inline-start: 8px; }
   .back { display: inline-grid; }
 }
-@media (max-width: 767px) { .back { display: none; } .head { padding-inline-start: 16px; } .turns { background: none; } }
+@media (max-width: 767px) { .back { display: none; } .head { padding-inline-start: var(--gutter); } .turns { background: none; } }
 @media (max-height: 480px) { .turns { flex: none; overflow: visible; } }
 </style>
