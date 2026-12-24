@@ -52,7 +52,7 @@ defineExpose({ open })
 </script>
 
 <template>
-  <AppDialog v-model:open="shown" class="freemodels-routing-dialog" :labelledby="titleId">
+  <AppDialog v-model:open="shown" class="freemodels-routing-dialog" data-size="large" :labelledby="titleId">
     <div class="routing-head">
       <div>
         <h2 :id="titleId">{{ choice ? tierLabel(choice) : '' }} routing</h2>

@@ -6,6 +6,7 @@ import { useApi, usePoll } from '../dashboard/util'
 import PageNav from '../ui/PageNav.vue'
 import { usePages } from '../ui/usePages'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const route = useRoute()
 const kind = computed(() => route.params.view === 'cooldowns' ? 'cooldowns' : 'recent')
@@ -31,7 +32,7 @@ watch(kind, () => { page.value = 0 })
     </p>
     <p v-if="error" class="dash-notice" role="alert">
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <button v-if="!data" class="secondary" type="button" @click="restart()">Retry</button>
+      <RetryButton v-if="!data" :retry="restart" />
     </p>
     <RouteTable v-if="data || !error" :key="`${kind} ${page}`" :kind="kind" :overview="data" :limit="PAGE_SIZE" :offset="offset" />
     <PageNav v-model:page="page" :total="total" :size="PAGE_SIZE" />

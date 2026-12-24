@@ -27,11 +27,11 @@ button:disabled, textarea:disabled { cursor: default; color: var(--muted); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A dialog always shows which button Enter presses, also when a mouse press opened it. */
 dialog button[autofocus]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
-select, input:not([type=checkbox]) { background: var(--surface); border: 1px solid var(--edge); padding: 6px 9px; }
-input::-ms-reveal, input::-ms-clear { display: none; }
+select, input:not([type=checkbox], [type=radio], [type=range]) { background: var(--surface); border: 1px solid var(--edge); padding: 6px 9px; }
+input::-ms-reveal, input::-ms-clear, input::-webkit-search-cancel-button { display: none; }
 /* The focused text field is lighter. */
 input, textarea { transition: background-color .12s; }
-input:not([type=checkbox]):focus, textarea:focus { background: var(--hover); }
+input:not([type=checkbox], [type=radio], [type=range]):focus, textarea:focus { background: var(--hover); }
 .password-field:focus-within > .icon-button:hover { background: var(--pressed-bg); } /* still shows on the lighter field */
 
 .icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
@@ -99,6 +99,8 @@ pre { padding: 8px 10px; background: var(--bg); border-radius: var(--radius); ma
 
 /* Press feedback (usePress.ts): the button keeps its size, ignores clicks, shows loading or the result. */
 [data-pressing] { pointer-events: none; }
+/* The other labels of a button, one per line, so it is wide enough for each of them. */
+[data-widest]::before { content: attr(data-widest); display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
 .icon-button[data-done] { color: var(--accent); }
 .icon-button[data-failed] { color: var(--error); }
 .icon-button[data-loading] .icon { visibility: hidden; }
@@ -118,11 +120,15 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
 .copy-tip:popover-open { animation: menu-in 120ms ease-out backwards; }
 .copy-tip:popover-open:not([data-placed]) { visibility: hidden; }
 
-/* Switch between the main views of a page. More than two: set --n and --at (100% per step) on it. */
-.segmented { position: relative; display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); justify-self: start; width: min(100%, 280px); padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.segmented::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / var(--n, 2)); border-radius: var(--radius); background: var(--pressed-bg); transition: transform .18s ease; }
-.segmented:has(> :last-child[aria-current]) { --at: 100%; }
-.segmented::before { transform: translateX(var(--at, 0%)); }
+.segmented { --n: 2; --at: 0; position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); justify-self: start; width: min(100%, var(--n) * 140px); padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.segmented:has(> :nth-child(3)) { --n: 3; }
+.segmented:has(> :nth-child(4)) { --n: 4; }
+.segmented:has(> :nth-child(5)) { --n: 5; }
+.segmented:has(> :nth-child(2)[aria-current]) { --at: 1; }
+.segmented:has(> :nth-child(3)[aria-current]) { --at: 2; }
+.segmented:has(> :nth-child(4)[aria-current]) { --at: 3; }
+.segmented:has(> :nth-child(5)[aria-current]) { --at: 4; }
+.segmented::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / var(--n)); border-radius: var(--radius); background: var(--pressed-bg); transform: translateX(calc(var(--at) * 100%)); transition: transform .18s ease; }
 .segmented :is(a, button) { position: relative; display: grid; place-items: center; min-height: 32px; padding: 4px 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
 .segmented :is(a, button):is(:hover, [aria-current]) { color: var(--text); }
 .segmented button { border: 0; }

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import OpenLlmDetails from '../dashboard/OpenLlmDetails.vue'
 import { health, isProviderId, providerLabel, useApi, usePoll } from '../dashboard/util'
+import PhoneHead from '../shell/PhoneHead.vue'
 import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import NotFoundPage from './NotFoundPage.vue'
@@ -36,6 +37,7 @@ const retry = () => press(retryButton.value!, async () => {
 <template>
   <NotFoundPage v-if="!known" />
   <div v-else class="page-fill">
+    <PhoneHead :title="providerLabel(id)" back="/dashboard" />
     <div class="dash-head bar">
       <h2 class="row">
         <span class="sr-only">{{ providerLabel(id) }}</span>

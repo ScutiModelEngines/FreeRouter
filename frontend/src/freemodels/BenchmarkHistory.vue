@@ -6,6 +6,7 @@ import { errorText, useApi, usePoll, when } from '../dashboard/util'
 import { press } from '../ui/usePress'
 import AutoProbe from './AutoProbe.vue'
 import RunResults from './RunResults.vue'
+import RetryButton from '../ui/RetryButton.vue'
 
 const STATES: Record<string, string> = { completed: 'Completed', cancelled: 'Cancelled', failed: 'Stopped by an error' }
 
@@ -75,7 +76,7 @@ function duration(run: BenchmarkSummary): string {
           <p class="small muted">The last 100 finished runs. Select one to see its results.</p>
         </div>
       </header>
-      <p v-if="error" class="small error" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
+      <p v-if="error" class="small error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
       <p v-else-if="!runs" class="row small muted" role="status"><span class="spinner" /> Loading…</p>
       <p v-if="runs && !runs.length" class="small muted">No finished benchmark yet.</p>
       <div v-else-if="runs" class="table-wrap bench-table small" role="region" aria-label="Past benchmarks" tabindex="0">

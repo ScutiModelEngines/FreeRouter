@@ -9,6 +9,7 @@ import LoginCard from '../dashboard/LoginCard.vue'
 import { errorText, PROVIDER_IDS, useApi, usePoll } from '../dashboard/util'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const api = useApi()
 const { data: connections, error, restart } = usePoll((signal) => api.listConnections(signal))
@@ -74,7 +75,7 @@ function saved() {
       <button ref="allButton" class="primary" type="button" :disabled="!testable.length" @click="runAll">Test all</button>
     </section>
 
-    <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
+    <p v-if="error" class="dash-notice" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
     <div class="links">
       <div class="cards">
         <ConnectionCard v-for="link in links" :key="link.connection.id" v-bind="link" :run="() => run(link.connection.id)" @edit="edit(link.connection)" />
@@ -103,5 +104,5 @@ function saved() {
 @container (min-width: 560px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1140px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-@media (max-width: 699px) { .ready { flex: 1; } }
+@media (max-width: 767px) { .ready { flex: 1; } }
 </style>

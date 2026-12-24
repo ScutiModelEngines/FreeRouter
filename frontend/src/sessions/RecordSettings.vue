@@ -5,6 +5,7 @@ import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import { size } from './format'
+import RetryButton from '../ui/RetryButton.vue'
 
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getSessionSettings(signal))
@@ -54,7 +55,7 @@ function started(event: Event) {
       <div class="used">
         <p class="row spread small number" role="status">
           <template v-if="data"><span>{{ size(data.used_bytes) }} used</span><span class="muted">of {{ data.limit_gb }} GB</span></template>
-          <span v-else-if="error" class="error">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></span>
+          <span v-else-if="error" class="error">{{ error }} <RetryButton :retry="restart" /></span>
           <template v-else><span class="dash-value wide" /><span class="sr-only">Loading size…</span></template>
         </p>
         <div class="bar"><span :style="{ width: `${share}%` }" /></div>

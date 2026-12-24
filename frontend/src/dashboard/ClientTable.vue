@@ -8,7 +8,7 @@ defineProps<{ clients: Client[] }>()
 <template>
   <p v-if="!clients.length" class="muted">No client keys yet.</p>
   <div v-else class="table-wrap" role="region" aria-label="Client keys" tabindex="0">
-    <table>
+    <table class="phone-rows">
       <thead>
         <tr><th scope="col">Name</th><th scope="col">Last used</th></tr>
       </thead>

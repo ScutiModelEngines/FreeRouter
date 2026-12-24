@@ -1,12 +1,19 @@
+import {narrow} from "./narrow"
+
 export interface MenuPositionOptions {
   anchor?: HTMLElement
   point?: {x: number; y: number}
   fit?: boolean
-  context?: boolean
 }
 
 export function positionMenu(menu: HTMLElement, options: MenuPositionOptions = {}) {
-  const {anchor, point, fit = false, context = false} = options
+  const {anchor, point, fit = false} = options
+  if (narrow.value) {
+    // A sheet at the bottom, placed by styles/phone.css.
+    menu.style.left = menu.style.top = menu.style.width = ""
+    menu.dataset.placed = ""
+    return
+  }
   if (!anchor && !point) return
   const bounds = anchor?.getBoundingClientRect() ?? {left: point!.x, top: point!.y, bottom: point!.y}
   if (fit && anchor) menu.style.width = anchor.offsetWidth + "px"
@@ -14,11 +21,11 @@ export function positionMenu(menu: HTMLElement, options: MenuPositionOptions = {
   const above = bounds.top - menu.offsetHeight - 6
   const below = bounds.bottom + 6
   const top = below + menu.offsetHeight <= height - 8 || (above < 8 && height - below > bounds.top) ? below : above
-  const left = context || point ? (point?.x ?? bounds.left) : bounds.left
-  const y = context || point ? (point?.y ?? bounds.bottom) : top
+  const left = point ? point.x : bounds.left
+  const y = point ? point.y : top
   menu.style.left = Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8)) + "px"
   menu.style.top = Math.max(8, Math.min(y, height - menu.offsetHeight - 8)) + "px"
-  const side = context || point || top === below ? "below" : "above"
+  const side = point || top === below ? "below" : "above"
   const items = [...menu.querySelectorAll("button")]
   const count = Math.min(items.length, 9)
   menu.dataset.side = side

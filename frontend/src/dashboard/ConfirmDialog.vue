@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue'
-import AppDialog from '../ui/AppDialog.vue'
 import { errorText } from './util'
+import AppDialog from '../ui/AppDialog.vue'
+import { press } from '../ui/usePress'
 
 const props = defineProps<{ open: boolean; title: string; action: string; work: () => Promise<void> }>()
 const emit = defineEmits<{ 'update:open': [open: boolean] }>()
 
 const titleId = useId()
+const button = ref<HTMLButtonElement>()
 const busy = ref(false)
 const error = ref('')
 watch(() => props.open, () => { error.value = '' })
@@ -15,14 +17,16 @@ async function confirm() {
   if (busy.value) return
   busy.value = true
   error.value = ''
-  try {
-    await props.work()
-    emit('update:open', false)
-  } catch (caught) {
-    error.value = errorText(caught)
-  } finally {
-    busy.value = false
-  }
+  await press(button.value!, async () => {
+    try {
+      await props.work()
+      emit('update:open', false)
+    } catch (caught) {
+      error.value = errorText(caught)
+      throw caught
+    }
+  }, { lazy: true })
+  busy.value = false
 }
 </script>
 
@@ -33,7 +37,7 @@ async function confirm() {
     <p class="field-error" role="alert">{{ error }}</p>
     <div class="dialog-actions">
       <button class="secondary" type="button" data-close :disabled="busy" @click="emit('update:open', false)">Cancel</button>
-      <button class="error" type="button" autofocus :aria-disabled="busy || undefined" :aria-busy="busy" @click="confirm">{{ action }}</button>
+      <button ref="button" class="error" type="button" autofocus :data-widest="`${action}...\nFailed`" @click="confirm">{{ action }}</button>
     </div>
   </AppDialog>
 </template>

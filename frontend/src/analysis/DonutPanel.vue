@@ -24,7 +24,7 @@ const shown = computed(() => at.value === null ? null : props.slices[at.value])
 
 <template>
   <ChartPanel class="donut-panel" :title="title" :icon="icon" :empty="!total">
-    <div class="donut" @pointerleave="at = null">
+    <div class="donut" @pointerleave="$event.pointerType === 'touch' || (at = null)">
       <ul>
         <li v-for="(slice, index) in slices" :key="slice.name" :class="{ dim: at !== null && at !== index }" @pointerenter="at = index">
           <i :style="{ background: slice.color }" /><span :title="slice.name">{{ slice.name }}</span><strong class="number">{{ part(slice.value, total) }}</strong>

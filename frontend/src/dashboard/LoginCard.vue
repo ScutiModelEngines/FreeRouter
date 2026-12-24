@@ -84,5 +84,5 @@ h3 { font-size: 15px; }
 .state { white-space: nowrap; }
 .field-error { min-height: 1lh; }
 .primary { min-width: 88px; }
-@media (max-width: 699px) { .mark { display: none; } }
+@media (max-width: 767px) { .mark { display: none; } }
 </style>

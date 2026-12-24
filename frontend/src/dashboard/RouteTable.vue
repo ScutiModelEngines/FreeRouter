@@ -19,7 +19,7 @@ function rows() {
 <template>
   <p v-if="overview && !rows().length" class="muted">{{ kind === 'recent' ? 'No route used yet.' : 'No active cooldowns.' }}</p>
   <div v-else class="table-wrap" role="region" :aria-label="LABELS[kind]" :aria-busy="!overview || undefined" tabindex="0">
-    <table>
+    <table :class="{ 'phone-rows': kind === 'cooldowns' }">
       <thead><tr><th v-for="head in HEADS[kind]" :key="head" scope="col">{{ head }}</th></tr></thead>
       <tbody v-if="overview">
         <tr v-for="route in rows()" :key="route.provider + ' ' + route.model">

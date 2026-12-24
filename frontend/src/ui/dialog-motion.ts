@@ -20,7 +20,7 @@ HTMLDialogElement.prototype.close = function close(value?: string) {
     delete dialog.dataset.closing
     nativeClose.call(dialog, value)
   }
-  const onEnd = (event: AnimationEvent) => { if (event.target === dialog && event.animationName === "modal-off") finish() }
+  const onEnd = (event: AnimationEvent) => { if (event.target === dialog && !event.pseudoElement && event.animationName.endsWith("-off")) finish() }
   timer = setTimeout(finish, 450)
   closing.set(this, finish)
   this.addEventListener("animationend", onEnd)

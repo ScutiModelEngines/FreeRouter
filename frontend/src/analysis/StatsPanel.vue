@@ -15,7 +15,7 @@ const several = computed(() => tab.value.series.length > 1)
   <ChartPanel class="stats" :title="title" :icon="icon" :note="note" :legend="several ? tab.series : undefined" :line="tab.kind === 'lines'" :empty="tab.empty"
     :table="tableOf(first ?? 'Time', names.labels, tab.series, tab.format)">
     <template #actions>
-      <div v-if="tabs.length > 1" class="segmented" role="group" :aria-label="`${title}: shown number`" :style="{ '--n': tabs.length, '--at': `${at * 100}%` }">
+      <div v-if="tabs.length > 1" class="segmented" role="group" :aria-label="`${title}: shown number`">
         <button v-for="(item, index) in tabs" :key="item.label" type="button" :aria-current="index === at ? 'true' : undefined" @click="at = index">{{ item.label }}</button>
       </div>
     </template>

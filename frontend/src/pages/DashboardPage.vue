@@ -10,6 +10,7 @@ import SmartTiers from '../freemodels/SmartTiers.vue'
 import { useStatus } from '../freemodels/useStatus'
 import Icon from '../ui/Icon.vue'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const api = useApi()
 const { data, error, restart } = usePoll(async (signal) => {
@@ -42,7 +43,7 @@ const LISTS = [
       <template v-if="error">{{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}</template>
       <span v-else-if="loading" class="sr-only">Loading the dashboard…</span>
     </p>
-    <div v-if="error && !data"><button class="secondary" type="button" @click="restart()">Retry</button></div>
+    <div v-if="error && !data"><RetryButton :retry="restart" /></div>
     <DownWarning v-if="down.length" :providers="down" />
     <div class="dash-tiles">
       <div class="dash-grid">

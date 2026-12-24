@@ -14,6 +14,7 @@ import Icon from '../ui/Icon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
 import '../dashboard/pages.css'
 import '../analysis/analysis.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const VIEWS = [
   ['traffic', 'Overview', '/analysis', 'pulse'], ['speed', 'Speed', '/analysis/speed', 'clock'],
@@ -23,7 +24,6 @@ const VIEWS = [
 
 const route = useRoute()
 const view = computed(() => String(route.params.view || 'traffic'))
-const viewAt = computed(() => Math.max(0, VIEWS.findIndex(([id]) => id === view.value)))
 
 const api = useApi()
 const { data, error, restart } = usePoll(async (signal) => {
@@ -43,14 +43,14 @@ function pick(next: string) {
   <div class="page dash analysis">
     <h2 class="sr-only">Analysis</h2>
     <div class="analysis-bar">
-      <nav class="segmented" aria-label="Analysis sections" :style="{ '--n': VIEWS.length, '--at': `${viewAt * 100}%` }">
+      <nav class="segmented" aria-label="Analysis sections">
         <RouterLink v-for="[id, label, to, icon] in VIEWS" :key="id" :to="to" :title="label" :aria-current="view === id ? 'page' : undefined"><Icon :name="icon" /><span>{{ label }}</span></RouterLink>
       </nav>
       <SelectMenu :value="range" label="Time" :options="RANGES" @update:value="pick" />
     </div>
     <p v-if="error" class="dash-notice" role="alert">
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <button class="secondary" type="button" @click="restart()">Retry</button>
+      <RetryButton :retry="restart" />
     </p>
     <p v-if="data && !data.analysis.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
     <div v-if="data" class="analysis-charts" :aria-busy="busy">

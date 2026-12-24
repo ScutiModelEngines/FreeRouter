@@ -7,6 +7,7 @@ import type { AuthState, Transport } from './api/api'
 import { isProviderId, providerLabel } from './dashboard/util'
 import DashboardPage from './pages/DashboardPage.vue'
 import LoginPage from './pages/LoginPage.vue'
+import { THEME_KEY } from './ui/theme'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -30,6 +31,7 @@ const routes = [
   { path: '/sessions/:id?', name: 'sessions', component: () => import('./pages/SessionsPage.vue'), meta: { title: 'Sessions' } },
   { path: '/connections', name: 'connections', component: () => import('./pages/ConnectionsPage.vue'), meta: { title: 'Connections' } },
   { path: '/keys', name: 'keys', component: () => import('./pages/KeysPage.vue'), meta: { title: 'Keys' } },
+  { path: '/more', name: 'more', component: () => import('./pages/MorePage.vue'), meta: { title: 'More' } },
   { path: '/login', name: 'login', component: LoginPage, meta: { title: 'Log in', bare: true } },
   { path: '/setup', name: 'setup', component: () => import('./pages/SetupPage.vue'), meta: { title: 'First run', bare: true } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue'), meta: { title: 'Page not found' } },
@@ -38,6 +40,8 @@ const routes = [
 /** A navigation that could not be completed; App shows it with a Retry button. */
 export const failed = shallowRef<{ to: string; message: string } | null>(null)
 
+/** Choices of this browser, not of the account, so signing out keeps them. */
+const KEPT = ['freerouter.sidebar', THEME_KEY]
 const SIGNED_OUT: AuthState = { setup: false, signed_in: false }
 let auth: AuthState | undefined
 let leaving = false
@@ -118,7 +122,7 @@ export async function signOut(api: Transport, router: Router) {
     await router.replace('/login')
     for (const storage of [localStorage, sessionStorage]) {
       for (const key of Object.keys(storage)) {
-        if (key.startsWith('freerouter.') && key !== 'freerouter.sidebar') storage.removeItem(key)
+        if (key.startsWith('freerouter.') && !KEPT.includes(key)) storage.removeItem(key)
       }
     }
   } finally {

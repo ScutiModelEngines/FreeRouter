@@ -84,5 +84,6 @@ async function remove() {
   .head { padding-inline-start: 8px; }
   .back { display: inline-grid; }
 }
+@media (max-width: 767px) { .back { display: none; } .head { padding-inline-start: 16px; } .turns { background: none; } }
 @media (max-height: 480px) { .turns { flex: none; overflow: visible; } }
 </style>

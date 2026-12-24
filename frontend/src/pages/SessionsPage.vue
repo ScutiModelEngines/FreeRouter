@@ -7,7 +7,10 @@ import { ROUTER_OPTIONS } from '../freemodels/constants'
 import { byDay, clock, LABELS, turnCount } from '../sessions/format'
 import RecordSettings from '../sessions/RecordSettings.vue'
 import SessionView from '../sessions/SessionView.vue'
+import { phoneHead } from '../shell/phone'
+import PhoneHead from '../shell/PhoneHead.vue'
 import Icon from '../ui/Icon.vue'
+import { narrow } from '../ui/narrow'
 import SelectMenu from '../ui/SelectMenu.vue'
 import '../dashboard/pages.css'
 
@@ -60,13 +63,16 @@ function deleted(id: string) {
 <template>
   <div class="page dash sessions-page" :class="{ open: selected }">
     <h2 class="sr-only">Sessions</h2>
+    <PhoneHead v-if="selected" title="Session" back="/sessions" />
     <section class="panel list" aria-label="Session list">
       <header class="panel-head">
         <h3 class="grow">Recorded sessions</h3>
-        <RecordSettings />
-        <button class="icon-button" type="button" aria-label="Refresh sessions" title="Refresh sessions" :aria-busy="loading" @click="load()">
-          <span v-if="loading" class="spinner" /><Icon v-else name="refresh" />
-        </button>
+        <Teleport :to="phoneHead.actions" :disabled="!narrow || !!selected || !phoneHead.actions">
+          <RecordSettings />
+          <button class="icon-button" type="button" aria-label="Refresh sessions" title="Refresh sessions" :aria-busy="loading" @click="load()">
+            <span v-if="loading" class="spinner" /><Icon v-else name="refresh" />
+          </button>
+        </Teleport>
       </header>
       <div class="filters">
         <SelectMenu v-model:value="label" label="Label" :options="labelOptions" />
@@ -141,6 +147,15 @@ ul a[aria-current=page] { background: var(--accent-soft); }
 @media (max-width: 899px) {
   .sessions-page { grid-template-columns: minmax(0, 1fr); }
   .sessions-page:not(.open) .detail, .sessions-page.open .list { display: none; }
+}
+@media (max-width: 767px) {
+  .sessions-page { padding: 0; }
+  .panel { border: 0; border-radius: 0; background: none; }
+  .panel-head { display: none; }
+  .filters { padding: 8px 16px 12px; }
+  .scroll { padding-inline-start: 6px; }
+  h4 { padding-inline: 10px; background: var(--bg); }
+  ul a { min-height: 64px; }
 }
 /* Too short for a fixed head: the whole panel scrolls. */
 @media (max-height: 480px) {

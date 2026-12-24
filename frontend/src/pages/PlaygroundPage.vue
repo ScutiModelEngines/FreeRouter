@@ -8,6 +8,7 @@ import ModelDialog from '../media/ModelDialog.vue'
 import { stateOf } from '../media/state'
 import Icon from '../ui/Icon.vue'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const route = useRoute()
 const api = useApi()
@@ -28,7 +29,7 @@ const choosing = ref(false)
     <h2 class="sr-only">Playground</h2>
     <p v-if="error" class="dash-notice" role="alert">
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <button v-if="!data" class="secondary" type="button" @click="restart()">Retry</button>
+      <RetryButton v-if="!data" :retry="restart" />
     </p>
     <div class="split">
       <nav v-if="data || error" class="kinds" aria-label="Kinds" :style="{ '--at': at, '--n': tabs.length }">

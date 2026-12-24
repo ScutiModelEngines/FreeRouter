@@ -1,0 +1,58 @@
+/* Loaded last. Parts with scoped styles keep their own phone rules. */
+@media (max-width: 767px) {
+  /* No focus outlines on phones. A focused field still changes its background. */
+  :root { --focus: transparent; font-size: 15px; }
+  dialog button[autofocus]:focus { outline: 0; }
+  h2 { font-size: 17px; }
+  h3 { font-size: 16px; }
+  .small, .field-error, .connections-label, .connections-hint, .fields label { font-size: 13px; }
+
+  .primary:not(.icon-button, .bench-continue), .secondary:not(.icon-button), button.error:not(.icon-button) { padding-inline: 16px; }
+  .fields input, .connections-field input:not([type=checkbox], [type=range]), .freemodels-filter input, .dropdown-button { min-height: 48px; }
+  .freemodels-filter .icon-button { width: 44px; height: 44px; }
+  .bench-check input { width: 48px; height: 28px; }
+  .bench-check input::before { width: 20px; height: 20px; }
+  .bench-check input:checked::before { transform: translateX(20px); }
+  .bench-option { min-height: 56px; }
+  summary { min-height: 52px; }
+  .pager button { min-width: 104px; justify-content: center; }
+
+  .table-wrap:has(> .phone-rows) { overflow-x: hidden; }
+  .phone-rows, .phone-rows tbody { display: block; }
+  .phone-rows thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .phone-rows tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 64px; padding: 10px 16px; border-block-end: 1px solid var(--line); }
+  .phone-rows tbody tr:last-child { border: 0; }
+  .phone-rows td { grid-column: 2; padding: 0; border: 0; text-align: end; }
+  .phone-rows td:first-child { grid-area: 1 / 1 / span 2; font-weight: 600; text-align: start; }
+  .phone-rows td:first-child .muted { font-weight: 400; }
+  .phone-rows td:nth-child(n + 3) { color: var(--muted); font-size: 13px; }
+  .phone-rows td:nth-child(2):last-child { grid-row: 1 / span 2; }
+  .connections-card > .table-wrap:has(> .phone-rows) { margin-inline: calc(-1 * var(--card)); border-width: 1px 0; border-radius: 0; background: none; }
+  .connections-card > .table-wrap:has(> .phone-rows):last-child { margin-block-end: calc(-1 * var(--card)); border-block-end: 0; }
+  .page > .table-wrap:has(> .phone-rows) { margin-inline: -16px calc(var(--sb) - 16px); border-width: 1px 0; border-radius: 0; background: none; }
+
+  dialog:not([data-side]) { --from: translateY(100%); inset: auto 0 var(--keyboard, 0px); width: 100vw; max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); margin: 0; padding-block: 20px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: var(--radius) var(--radius) 0 0; }
+  dialog[data-size] { height: min(var(--dialog-height), var(--view-height) - 56px - var(--keyboard, 0px)); }
+  dialog:not([data-side])[open] { animation: drawer-on 280ms cubic-bezier(.2, .8, .2, 1) backwards; }
+  dialog:not([data-side])[open][data-closing] { animation: drawer-off 200ms ease-in both; }
+  .dialog-actions button:not(.icon-button) { flex: 1; min-height: 48px; }
+  dialog:not([data-size]):has(.dialog-actions) { padding-block-end: 0; }
+  dialog:not([data-size]) .dialog-actions { position: sticky; bottom: 0; z-index: 1; margin-block-start: 8px; padding-block: 8px calc(16px + env(safe-area-inset-bottom)); background: var(--panel); }
+
+  /* Menus are sheets too. The menu itself is the shade around the sheet, so a press beside it reaches nothing below. */
+  .menu { inset: 0; width: 100vw; max-width: none; height: 100%; max-height: none; padding: 0 0 var(--keyboard, 0px); border: 0; border-radius: 0; background: var(--scrim); align-content: end; animation-duration: 200ms; }
+  .menu:popover-open { animation: menu-in 200ms ease-out backwards; }
+  .menu > .menu-body { --from: translateY(100%); max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); padding: 12px 8px calc(12px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--edge); border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); mask-image: none; animation: drawer-off 200ms ease-in both; }
+  .menu:popover-open > .menu-body { animation: drawer-on 280ms cubic-bezier(.2, .8, .2, 1) backwards; }
+  .menu-title { padding: 4px 12px 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .menu button, .menu:popover-open button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; font-size: 16px; animation: none; }
+  .menu button .icon { width: 20px; height: 20px; margin: 0; }
+  .menu button:active:not(:disabled) { background: var(--pressed-bg); }
+  .menu button[aria-pressed=true]::after { content: ""; width: 7px; height: 13px; margin-inline: auto 6px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
+  .menu hr { height: 1px; margin: 8px 12px; background: var(--line); }
+
+  .chart-panel > header > .icon { display: none; }
+  .donut li { padding-block: 8px; font-size: 13px; }
+  .donut-ring { width: 116px; }
+  .donut-ring p { font-size: 12px; }
+}

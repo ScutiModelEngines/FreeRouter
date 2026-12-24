@@ -100,7 +100,7 @@ async function choose(model: MediaModel | null) {
 </template>
 
 <style scoped>
-.picker { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding-inline-end: 10px; }
+.picker { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .picker input { width: 100%; padding: 6px 10px; }
 .list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); }
 .list li + li { border-top: 1px solid var(--line); }

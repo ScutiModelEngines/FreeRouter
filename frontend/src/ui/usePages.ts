@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 
-/** The page in view of a list. A refresh can shorten the list below that page. */
+/** A refresh can shorten the list below the page in view. */
 export function usePages(total: () => number, size: number) {
   const wanted = ref(0)
   const page = computed({

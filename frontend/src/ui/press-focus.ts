@@ -1,7 +1,7 @@
 const field = 'textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=range], [type=file])'
 const moves = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']
 
-/** As in ClaudeBridge: <html data-press> hides focus outlines from a press until the keyboard moves the focus. */
+/** <html data-press> hides focus outlines from a press until the keyboard moves the focus. */
 export function trackPressFocus() {
   const root = document.documentElement
   document.addEventListener('pointerdown', () => { root.dataset.press = '' }, true)

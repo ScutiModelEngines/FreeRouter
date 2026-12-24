@@ -6,13 +6,17 @@
 <meta name="color-scheme" content="light dark">
 <title>FreeRouter</title>
 <script>
+  // The saved theme (ui/theme.ts), before anything paints. The prefix is `key` in src/app.config.ts.
+  const theme = localStorage.getItem('freerouter.theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
   // Flicker guard: nothing paints until the app has mounted (main.ts drops the class).
   document.documentElement.classList.add('hydrating');
   setTimeout(() => document.documentElement.classList.remove('hydrating'), 5000);
 </script>
 <style>
-  html { background: #191a1b; }
-  @media (prefers-color-scheme: light) { html { background: #eceeef; } }
+  html { color-scheme: light dark; background: light-dark(#fafafa, #0f0f0f); }
+  html[data-theme=light] { color-scheme: light; }
+  html[data-theme=dark] { color-scheme: dark; }
   html.hydrating #app { opacity: 0; pointer-events: none; }
   #app { transition: opacity .18s ease-out; }
 </style>
@@ -41,6 +45,9 @@
   <symbol id="i-connections" viewBox="0 0 24 24"><path d="M8 4a4 4 0 0 0-4 4v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8a4 4 0 0 0-4-4zM8 13a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2z"/></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>

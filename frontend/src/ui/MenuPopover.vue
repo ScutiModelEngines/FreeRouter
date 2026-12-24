@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {onBeforeUnmount, ref} from "vue"
+import {narrow} from "./narrow"
 import {positionMenu} from "./useMenuPosition"
 
 const props = defineProps<{
@@ -83,7 +84,7 @@ function clearPlacement() {
 function hover(event: PointerEvent) {
   const bar = indicator.value
   const node = body.value
-  if (!bar || !node || props.managedKeyboard || menu.value?.id === "slash-menu") return
+  if (!bar || !node || props.managedKeyboard) return
   if (event.type === "pointerout") {
     if (!(event.relatedTarget instanceof Node) || !menu.value?.contains(event.relatedTarget)) bar.classList.remove("visible")
     return
@@ -106,7 +107,7 @@ function buttons() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.defaultPrevented || props.managedKeyboard || menu.value?.id === "slash-menu") return
+  if (event.defaultPrevented || props.managedKeyboard) return
   if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return
   const items = buttons()
   if (!items.length) return
@@ -117,6 +118,9 @@ function onKeydown(event: KeyboardEvent) {
     : event.key === "ArrowDown" ? (index + 1) % items.length : index <= 0 ? last : index - 1
   items[next].focus()
 }
+
+// On phones the menu fills the screen, and only its body is the sheet.
+function beside(event: MouseEvent) { if (narrow.value && event.target === menu.value) close() }
 
 function isOpen() { return menu.value?.matches(":popover-open") === true }
 function open(trigger?: HTMLElement) {
@@ -136,9 +140,10 @@ onBeforeUnmount(stopWatching)
 
 <template>
   <div ref="menu" class="menu" popover @beforetoggle="clearPlacement" @toggle="onToggle"
-    @keydown="onKeydown" @pointerover="hover" @pointerout="hover">
+    @keydown="onKeydown" @pointerover="hover" @pointerout="hover" @click="beside">
     <div ref="body" class="menu-body" @scroll.passive="updateFade">
       <span ref="indicator" class="menu-indicator" aria-hidden="true" />
+      <p v-if="narrow && $attrs['aria-label']" class="menu-title" aria-hidden="true">{{ $attrs['aria-label'] }}</p>
       <slot />
     </div>
   </div>

@@ -95,7 +95,7 @@ onBeforeUnmount(() => watcher?.disconnect())
 
 <template>
   <div ref="box" class="time-chart" tabindex="0" role="group" :aria-label="`${label}. Use the left and right arrow keys to read the values.`"
-    @pointermove="point" @pointerdown="point" @pointerleave="at = null" @blur="at = null" @focus="at ??= size - 1" @keydown="key">
+    @pointermove="point" @pointerdown="point" @pointerleave="$event.pointerType === 'touch' || (at = null)" @blur="at = null" @focus="at ??= size - 1" @keydown="key">
     <svg :width="width" :height="height" aria-hidden="true">
       <g v-for="value in values" :key="value">
         <line class="grid" :x1="LEFT" :x2="width - RIGHT" :y1="y(value)" :y2="y(value)" />

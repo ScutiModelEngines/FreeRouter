@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { errorText, millis, providerLabel, useApi, usePoll, when } from '../dashboard/util'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getAutoProbe(signal), 30_000)
@@ -49,7 +50,7 @@ async function save() {
         <template v-else-if="!error"><span class="spinner inline" /> Loading…</template>
       </p>
     </header>
-    <p v-if="error" class="small error" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
+    <p v-if="error" class="small error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
     <form class="bench-checks" novalidate @submit.prevent="save" @input="dirty = true">
       <label class="bench-check"><input v-model="enabled" type="checkbox" role="switch" :disabled="!data"> Run automatic probes</label>
       <label class="row">Daily request budget

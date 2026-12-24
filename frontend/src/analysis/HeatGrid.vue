@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { hideTip, showTip } from '../ui/usePress'
+import { onBeforeUnmount } from 'vue'
+import { hideTip, leaveTip, showTip } from '../ui/tip'
 
 export interface HeatRow { name: string; cells: (number | null)[]; tips: string[]; end?: string }
 /** `cells` go from 0 to 1. `columns` name some of them, by place. */
@@ -10,10 +11,12 @@ function hover(event: Event) {
   if (cell.dataset.tip) showTip(cell, cell.dataset.tip)
   else hideTip()
 }
+
+onBeforeUnmount(hideTip)
 </script>
 
 <template>
-  <div class="heat" aria-hidden="true" @pointerover="hover" @pointerleave="hideTip">
+  <div class="heat" aria-hidden="true" @pointerover="hover" @pointerleave="leaveTip">
     <div v-for="row in rows" :key="row.name" class="heat-row">
       <span class="small muted heat-name">{{ row.name }}</span>
       <div class="heat-cells" :style="{ '--cells': row.cells.length }">

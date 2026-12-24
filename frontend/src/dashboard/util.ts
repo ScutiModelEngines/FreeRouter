@@ -72,9 +72,10 @@ export function usePoll<T>(load: (signal: AbortSignal) => Promise<T>, every = 0)
     controller = undefined
   }
   /** Drops a request in flight, whose answer may be from before a change. */
-  function restart() {
+  async function restart(): Promise<boolean> {
     stop()
-    return refresh()
+    await refresh()
+    return !error.value
   }
   function visibility() {
     if (document.hidden) clearTimeout(timer)

@@ -9,6 +9,7 @@ import { useApi, usePoll } from '../dashboard/util'
 import CopyButton from '../ui/CopyButton.vue'
 import Icon from '../ui/Icon.vue'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const api = useApi()
 const { data: clients, error, restart } = usePoll((signal) => api.listClients(signal))
@@ -57,7 +58,7 @@ async function revoke() {
       </div>
     </section>
 
-    <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="restart()">Retry</button></p>
+    <p v-if="error" class="dash-notice" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
     <div class="cards">
       <button class="new" type="button" aria-haspopup="dialog" @click="creating = true">
         <span class="plus"><Icon name="plus" /></span>
@@ -96,6 +97,6 @@ async function revoke() {
 .plus { display: grid; place-items: center; width: 40px; height: 40px; margin-block-end: 6px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); transition: transform .2s cubic-bezier(.2, .8, .3, 1.4); }
 .new:hover .plus { transform: rotate(90deg); }
 .skeleton { border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-@media (max-width: 699px) { .connect { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 699px) { .cards { grid-auto-rows: auto; } .new { min-height: 150px; } .skeleton { min-height: 188px; } }
+@media (max-width: 767px) { .connect { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .cards { grid-auto-rows: auto; } .new { min-height: 150px; } .skeleton { min-height: 188px; } }
 </style>

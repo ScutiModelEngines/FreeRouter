@@ -5,6 +5,7 @@ import { useApi, usePoll } from '../dashboard/util'
 import MediaRow from '../media/MediaRow.vue'
 import ModelDialog from '../media/ModelDialog.vue'
 import '../dashboard/pages.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getMedia(signal), 15_000)
@@ -24,7 +25,7 @@ const choosing = ref(false)
     </section>
     <p v-if="error" class="dash-notice" role="alert">
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <button v-if="!data" class="secondary" type="button" @click="restart()">Retry</button>
+      <RetryButton v-if="!data" :retry="restart" />
     </p>
     <div class="kinds">
       <ul v-if="data" aria-label="Kinds">

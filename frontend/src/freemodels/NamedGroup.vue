@@ -117,7 +117,7 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
           :aria-busy="pinning === choice.id || undefined" @dragstart="start(choice, $event)" @dragend="emit('drag'); over = false">
           <button class="freemodels-tier freemodels-tier-button" type="button" :data-available="choice.available ? '' : undefined"
             aria-haspopup="dialog" @click="emit('open', choice)">
-            <Icon :name="glyph(choice)" extra="freemodels-tier-icon" />
+            <Icon :name="glyph(choice)" class="freemodels-tier-icon" />
             <span class="freemodels-tier-copy">
               <span class="freemodels-tier-name" :title="tierLabel(choice)">{{ tierLabel(choice) }}</span>
               <span class="named-meta">

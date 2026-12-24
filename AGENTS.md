@@ -13,7 +13,7 @@ The FreeModels router (moved out of `../ClaudeBridge`) and its free providers as
 
 ## Layout
 - `providers/<name>/` - one provider: `compose.yml`, `.env.example`, ignored `data/`. A new one is a folder, an `include` line in `docker-compose.yml` and an entry in `providers.py`.
-- `frontend/` - Vue 3 + TypeScript UI. `tests/` - Python tests.
+- `frontend/` - Vue 3 + TypeScript UI, with the frame, tokens, theme and phone look of `../../../Templates/ConsoleTemplate`. `src/app.config.ts` lists the pages; `src/shell/` is the frame (`PhoneHead` puts a title, a back arrow and buttons in the phone header); `src/styles/phone.css` is the phone look (767px and below). `tests/` - Python tests.
 
 Modules in `src/freerouter/`:
 - `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
@@ -40,6 +40,7 @@ Modules in `src/freerouter/`:
 - Settings and secrets that change at run time live in `settings.db`, edited in the UI. A missing or wrong `secret.key` never overwrites them.
 - `/v1/*` needs a client key; `/api/*` needs the admin session (changing calls also `X-FreeRouter-UI: 1`); `/health` needs nothing.
 - UI and redirects use relative URLs only (ServiceHub proxies below `/s/<id>/`).
+- A colour token has both themes in one line: `light-dark(light, dark)`. Never `@media (prefers-color-scheme)`: it ignores the theme the user chose.
 - Every password or key input is `frontend/src/ui/PasswordField.vue` (show/hide button), never a bare `type="password"`.
 - Keep the `fcc` network private to FreeRouter: port 8081 has no sign-in and is never published.
 - Providers are unmodified upstream installs. No `depends_on` from the router to a provider.

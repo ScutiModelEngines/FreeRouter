@@ -1,11 +1,11 @@
 import {computed, nextTick, ref, shallowRef} from "vue"
+import {APP} from "../app.config"
 
-const KEY = "freerouter.sidebar.order"
+const KEY = `${APP.key}.sidebar.order`
 // Item height plus gap, the same as in styles/shell.css.
 const PITCH = 33
 const THRESHOLD = 4
 
-/** The user's order of the sidebar pages, changed by dragging or with Alt + Up / Down. */
 export function useNavOrder<T extends {to: string}>(pages: readonly T[]) {
   const items = shallowRef<T[]>(saved())
   const drag = ref<{from: number; offset: number} | null>(null)
@@ -30,7 +30,6 @@ export function useNavOrder<T extends {to: string}>(pages: readonly T[]) {
     return true
   }
 
-  /** Where an item is drawn now, in item heights from the top. */
   function place(index: number) {
     if (!drag.value) return index
     const {from, offset} = drag.value
@@ -98,3 +97,5 @@ export function useNavOrder<T extends {to: string}>(pages: readonly T[]) {
 
   return {items, drag, place, shift, down, track, up, cancel, click, key}
 }
+
+export type NavOrder<T extends {to: string}> = ReturnType<typeof useNavOrder<T>>

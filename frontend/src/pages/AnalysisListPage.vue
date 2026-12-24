@@ -7,12 +7,14 @@ import { barsOf, loadNames } from '../analysis/lists'
 import { RANGES, range } from '../analysis/range'
 import type { AnalysisRange } from '../api/api'
 import { useApi, usePoll } from '../dashboard/util'
+import PhoneHead from '../shell/PhoneHead.vue'
 import Icon from '../ui/Icon.vue'
 import PageNav from '../ui/PageNav.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
 import { usePages } from '../ui/usePages'
 import '../dashboard/pages.css'
 import '../analysis/analysis.css'
+import RetryButton from '../ui/RetryButton.vue'
 
 const props = defineProps<{ kind: ListKind }>()
 const PAGE_SIZE = 50
@@ -40,6 +42,7 @@ watch(page, () => { if (list.value) list.value.scrollTop = 0 })
 
 <template>
   <div class="page dash analysis analysis-list">
+    <PhoneHead :title="info.title" :back="info.from" />
     <div class="analysis-bar">
       <RouterLink class="icon-button back" :to="info.from" aria-label="Back to Analysis" title="Back to Analysis"><Icon name="chevron" /></RouterLink>
       <div class="chart-title">
@@ -50,7 +53,7 @@ watch(page, () => { if (list.value) list.value.scrollTop = 0 })
     </div>
     <p v-if="error" class="dash-notice" role="alert">
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <button class="secondary" type="button" @click="restart()">Retry</button>
+      <RetryButton :retry="restart" />
     </p>
     <p v-if="data && !data.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
     <p v-if="data && !total" class="muted">Nothing recorded in this time</p>
@@ -71,6 +74,7 @@ watch(page, () => { if (list.value) list.value.scrollTop = 0 })
 .analysis-bar { flex: none; flex-wrap: nowrap; }
 .back .icon { transform: rotate(180deg); }
 .chart-title h2 { font-size: 17px; }
+@media (max-width: 767px) { .back, .chart-title h2 { display: none; } }
 .list-scroll { min-height: 120px; padding: 12px calc(12px - var(--sb)) 12px 12px; overflow-y: auto; scrollbar-gutter: stable; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .busy { animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .row-skeleton { height: 52px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }

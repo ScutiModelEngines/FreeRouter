@@ -1,46 +1,47 @@
-:root { --modal-gap: 28px; }
-@media (max-width: 699px) { :root { --modal-gap: 12px; } }
-dialog, [popover] { color: var(--text); background: var(--panel); border: 1px solid var(--edge); }
-dialog { border-radius: var(--radius); }
-[popover] { border-radius: var(--radius); }
-/* Every modal stays inside the window with a visible margin (--modal-gap on each side) and scrolls when it would be larger. */
-dialog { width: min(440px, 100%); max-width: calc(100vw - 2 * var(--modal-gap)); max-height: calc(var(--view-height) - 2 * var(--modal-gap)); padding: 16px; }
-/* Preset sizes: fixed, with a scrolling .dialog-body and room outside to press. */
-dialog[data-size=medium] { width: min(640px, 100vw - 96px); height: min(600px, var(--view-height) - 96px); max-width: none; max-height: none; overflow: hidden; }
-dialog[data-size=medium][open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding-inline-end: 6px; }
-dialog[data-size=medium] > .row { padding-inline-end: 10px; }
-.dialog-body { display: grid; align-content: start; gap: 18px; min-height: 0; padding-inline-end: 4px; overflow-y: auto; scrollbar-gutter: stable; }
-@media (max-width: 699px) { dialog[data-size=medium] { width: calc(100vw - 24px); height: min(600px, var(--view-height) - 112px); } }
-dialog::backdrop { background: #0e1112b8; }
+/* Room outside every dialog to press, so it can be closed there. */
+:root { --modal-gap-x: 48px; --modal-gap-y: 48px; }
+@media (max-width: 767px) { :root { --modal-gap-x: 12px; --modal-gap-y: 56px; } }
+@media (max-height: 480px) { :root { --modal-gap-x: 56px; --modal-gap-y: 12px; } }
+dialog, [popover] { color: var(--text); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); }
+
+dialog { width: min(480px, 100vw - 2 * var(--modal-gap-x)); max-width: none; max-height: calc(var(--view-height) - 2 * var(--modal-gap-y)); padding: 16px; padding-inline-end: calc(16px - var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
+dialog[data-size] { width: min(var(--dialog-width), 100vw - 2 * var(--modal-gap-x)); height: min(var(--dialog-height), var(--view-height) - 2 * var(--modal-gap-y)); padding-inline-end: 16px; overflow: hidden; scrollbar-gutter: auto; }
+dialog[data-size=medium] { --dialog-width: 640px; --dialog-height: 600px; }
+dialog[data-size=large] { --dialog-width: 900px; --dialog-height: 720px; }
+dialog[data-size=xlarge] { --dialog-width: 1280px; --dialog-height: 860px; }
+dialog[data-size][open], dialog[data-size] > form { display: flex; flex-direction: column; min-height: 0; }
+dialog[data-size] > form { flex: 1; }
+dialog[data-size] .dialog-body { flex: 1; display: grid; align-content: start; gap: 16px; min-height: 0; margin-inline-end: calc(-1 * var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
+
+
+dialog::backdrop { background: var(--scrim); }
+dialog h2 { margin-bottom: 8px; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dialog-actions button:not(.icon-button) { min-width: 88px; }
+
 /* dialog-motion.ts keeps a closing dialog open and sets data-closing while modal-off plays, then really closes it. */
-dialog { transform-origin: 50% 50%; }
-dialog[open] { animation: vt-crt-on 340ms cubic-bezier(.2, .6, .3, 1) backwards; }
-dialog[open]::backdrop { animation: vt-fade-in 300ms ease-out backwards; }
+dialog[open] { animation: modal-on 340ms cubic-bezier(.2, .6, .3, 1) backwards; }
+dialog[open]::backdrop { animation: backdrop-on 300ms ease-out backwards; }
 dialog[open][data-closing] { animation: modal-off 300ms cubic-bezier(.55, 0, .35, 1) both; pointer-events: none; }
-dialog[open][data-closing]::backdrop { animation: modal-backdrop-off 300ms ease-in both; }
+dialog[open][data-closing]::backdrop { animation: backdrop-off 300ms ease-in both; }
+@keyframes drawer-on { from { transform: var(--from); } }
+@keyframes drawer-off { to { transform: var(--from); } }
+@keyframes modal-on {
+  0% { transform: scale(0, .008); filter: brightness(40); opacity: 0; }
+  15% { transform: scale(.06, .008); filter: brightness(40); opacity: 1; }
+  50% { transform: scale(1, .008); filter: brightness(40); opacity: 1; }
+  100% { transform: scale(1, 1); filter: brightness(1); opacity: 1; }
+}
 @keyframes modal-off {
   0% { transform: scale(1, 1); filter: brightness(1); opacity: 1; }
   55% { transform: scale(1, .008); filter: brightness(40); opacity: 1; }
   85% { transform: scale(.06, .008); filter: brightness(40); opacity: 1; }
   100% { transform: scale(0, .008); filter: brightness(40); opacity: 0; }
 }
-@keyframes modal-backdrop-off {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes vt-fade-in { from { opacity: 0; } }
-@keyframes vt-crt-on {
-  0% { transform: scale(0, .008); filter: brightness(40); opacity: 0; }
-  15% { transform: scale(.06, .008); filter: brightness(40); opacity: 1; }
-  50% { transform: scale(1, .008); filter: brightness(40); opacity: 1; }
-  100% { transform: scale(1, 1); filter: brightness(1); opacity: 1; }
-}
-dialog h2 { margin-bottom: 8px; }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.dialog-actions button:not(.icon-button) { min-height: 32px; padding: 5px 12px; }
+@keyframes backdrop-on { from { opacity: 0; } }
+@keyframes backdrop-off { to { opacity: 0; } }
 .fields { display: grid; gap: 8px; }
 .fields label { display: grid; gap: 3px; }
-.fields input, .fields select { width: 100%; }
-.fields .row input, .fields .row select { flex: 1; min-width: 0; }
-.fields input, .fields select { padding: 6px 10px; }
+.fields input { width: 100%; padding: 6px 10px; }
+.fields .row input { flex: 1; min-width: 0; }
 .result-note { margin-top: 8px; color: var(--muted); }
