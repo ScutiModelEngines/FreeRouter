@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { BenchmarkSnapshot, BenchmarkSummary } from '../api/api'
 import { errorText, useApi, usePoll, when } from '../dashboard/util'
 import { press } from '../ui/usePress'
+import Icon from '../ui/Icon.vue'
 import AutoProbe from './AutoProbe.vue'
 import RunResults from './RunResults.vue'
 import RetryButton from '../ui/RetryButton.vue'
@@ -40,10 +41,9 @@ async function open(id: string) {
 watch(selected, open, { immediate: true })
 onUnmounted(() => controller?.abort())
 
-async function continueRun() {
+async function continueRun(id: string, button: HTMLButtonElement, label?: HTMLElement) {
   runError.value = ''
-  const result = await press(continueButton.value!, () => props.resume(selected.value),
-    { lazy: true, loading: 'Continuing', done: 'Continued', label: continueLabel.value })
+  const result = await press(button, () => props.resume(id), { lazy: true, loading: 'Continuing', done: label && 'Continued', tip: 'Continued', label })
   if (!result) return
   if (result.ok) await router.push('/benchmark/results')
   else runError.value = errorText(result.error)
@@ -62,7 +62,7 @@ function duration(run: BenchmarkSummary): string {
     <RunResults :title="snapshot ? `Benchmark of ${when(snapshot.started_at)}` : 'Past benchmark'" :snapshot="snapshot" :waiting="false" :error="runError">
       <div class="row wrap">
         <button v-if="snapshot?.can_continue" ref="continueButton" class="primary" type="button" :disabled="running"
-          :title="running ? 'A run is already active' : 'Test the remaining routes'" @click="continueRun"><span ref="continueLabel">Continue run</span></button>
+          :title="running ? 'A run is already active' : 'Test the remaining routes'" @click="continueRun(selected, continueButton!, continueLabel)"><span ref="continueLabel">Continue run</span></button>
         <RouterLink class="secondary" to="/benchmark/history">Back to history</RouterLink>
       </div>
       <template #empty><span class="row"><span class="spinner" /> Loading…</span></template>
@@ -76,6 +76,7 @@ function duration(run: BenchmarkSummary): string {
           <p class="small muted">The last 100 finished runs. Select one to see its results.</p>
         </div>
       </header>
+      <p v-if="runError" class="small error" role="alert">{{ runError }}</p>
       <p v-if="error" class="small error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
       <p v-else-if="!runs" class="row small muted" role="status"><span class="spinner" /> Loading…</p>
       <p v-if="runs && !runs.length" class="small muted">No finished benchmark yet.</p>
@@ -85,7 +86,12 @@ function duration(run: BenchmarkSummary): string {
           <tbody>
             <tr v-for="run in runs" :key="run.id" class="bench-link-row">
               <td><RouterLink :to="{ path: '/benchmark/history', query: { run: run.id } }">{{ when(run.started_at) }}</RouterLink></td>
-              <td>{{ STATES[run.state] ?? run.state }}</td>
+              <td>
+                <span class="row">{{ STATES[run.state] ?? run.state }}
+                  <button v-if="run.can_continue" class="icon-button bench-row-continue" type="button" aria-label="Continue run" :disabled="running"
+                    :title="running ? 'A run is already active' : 'Continue run'" @click="continueRun(run.id, $event.currentTarget as HTMLButtonElement)"><Icon name="play" /></button>
+                </span>
+              </td>
               <td>{{ run.tested }} of {{ run.planned_routes }}</td>
               <td class="positive">{{ run.passed }}</td>
               <td :class="{ error: run.failed }">{{ run.failed }}</td>

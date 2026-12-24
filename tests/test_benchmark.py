@@ -15,6 +15,8 @@ from freerouter.benchmark_log import BenchmarkLog
 from freerouter.errors import RouterError
 from freerouter.gateway import Gateway
 from freerouter.previews import Previews
+from freerouter.probe import BenchmarkRun
+from freerouter.registry import RouteEvidence, RouteKey
 
 BASE = "/api/freemodels/benchmark"
 
@@ -139,6 +141,7 @@ async def test_a_cancelled_run_continues_with_the_routes_it_still_misses(bench, 
         bench.benchmarks._runs.clear()
         stored = (await bench.api.get(f"{BASE}/{run_id}")).json()
         assert stored["can_continue"] and "plan" not in stored
+        assert [row["can_continue"] for row in (await bench.api.get(BASE)).json()["runs"]] == [True]
     bench.answers = {"omni.invalid": passes, "free.invalid": passes}
     asked = len(bench.asked)
     assert (await bench.api.post(f"{BASE}/{run_id}/continue")).json()["state"] == "running"
@@ -148,6 +151,24 @@ async def test_a_cancelled_run_continues_with_the_routes_it_still_misses(bench, 
     assert all(row["passed"] for row in state["results"]) and len(bench.asked) - asked == 2
     assert (await bench.api.post(f"{BASE}/{run_id}/continue")).status_code == 409
     assert (await bench.api.post(f"{BASE}/nope/continue")).status_code == 404
+
+
+def test_a_finished_run_continues_only_with_routes_that_stayed_untested():
+    routes = [RouteEvidence(RouteKey("omniroute", name, "up"), "light", "fp", 0) for name in ("a", "b")]
+    row = {"router": "omniroute", "model_id": "a", "upstream_id": "up", "rate_limited": False, "requeued": False}
+    run = BenchmarkRun("bench_1", routes, 8, 5, full_sweep=True, state="completed", results=[row])
+    assert run.can_continue() and "plan" in run.saved()
+    run.results.append({**row, "model_id": "b"})
+    assert not run.can_continue()
+
+
+def test_the_history_offers_continue_for_runs_saved_before_the_list_knew_it(tmp_path):
+    log = BenchmarkLog(tmp_path)
+    log.save({"id": "bench_1", "state": "cancelled", "started_at": 1, "finished_at": 1, "attempted": 0,
+              "planned_routes": 1, "results": [], "can_continue": True})
+    with log._connect() as db:
+        db.execute("UPDATE runs SET summary = json_remove(summary, '$.can_continue')")
+    assert [row["can_continue"] for row in log.list()] == [True]
 
 
 async def test_one_run_at_a_time_and_cancel_stops_the_call(bench):

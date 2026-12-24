@@ -274,6 +274,20 @@ test('a cancelled benchmark continues, from Results or from the history', async 
   page.unmount()
 })
 
+test('a stopped benchmark continues from its row in the history', async () => {
+  const api = fakeTransport()
+  const { preview_id } = await api.previewFreeModelsBenchmark([], null, 5)
+  const { id } = await api.startFreeModelsBenchmark(preview_id)
+  await api.cancelFreeModelsBenchmark(id)
+  const { page, router } = await open('/benchmark/history', api)
+  await vi.waitFor(() => expect(page.findAll('button[aria-label="Continue run"]')).toHaveLength(1))
+  await page.get('button[aria-label="Continue run"]').trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/benchmark/results'))
+  await vi.waitFor(() => expect(page.text()).toContain('Testing routes'))
+  sessionStorage.clear()
+  page.unmount()
+})
+
 test('a benchmark goes from the plan to its results, and a past run opens from the history', async () => {
   const { page, router } = await open('/benchmark/plan')
   const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text))!

@@ -16,7 +16,8 @@ def summary(snapshot: dict) -> dict:
     passed = sum(row["passed"] for row in settled)
     fields = ("id", "state", "started_at", "finished_at", "attempted", "planned_routes")
     return {**{name: snapshot[name] for name in fields},
-            "paused_s": snapshot.get("paused_s", 0.0), "tested": len(settled), "passed": passed, "failed": len(settled) - passed}
+            "paused_s": snapshot.get("paused_s", 0.0), "can_continue": snapshot.get("can_continue", False),
+            "tested": len(settled), "passed": passed, "failed": len(settled) - passed}
 
 
 class BenchmarkLog:
@@ -41,8 +42,11 @@ class BenchmarkLog:
 
     def list(self) -> list[dict]:
         """Newest first."""
+        # Summaries saved before `can_continue` was added have it only in the snapshot.
         with self._connect() as db:
-            return [json.loads(row[0]) for row in db.execute("SELECT summary FROM runs ORDER BY started_at DESC")]
+            rows = db.execute("SELECT summary, COALESCE(json_extract(summary, '$.can_continue'), "
+                              "json_extract(snapshot, '$.can_continue'), 0) FROM runs ORDER BY started_at DESC")
+            return [{**json.loads(row[0]), "can_continue": bool(row[1])} for row in rows]
 
     def get(self, run_id: str) -> dict | None:
         with self._connect() as db:

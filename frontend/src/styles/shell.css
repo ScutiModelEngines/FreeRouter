@@ -1,4 +1,4 @@
-.shell { display: grid; grid-template-rows: auto minmax(0, 1fr); height: var(--view-height); background: var(--bg); }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: var(--view-height); background: var(--bg); }
 .shell-head { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px; background: var(--bg); }
 .shell-toggle { width: 40px; height: 32px; display: grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
 .shell-toggle .icon { width: 16px; height: 16px; }

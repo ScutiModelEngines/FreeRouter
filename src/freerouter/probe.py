@@ -60,7 +60,7 @@ class BenchmarkRun:
                 if (item.key.router, item.key.model_id, item.key.upstream_id) not in settled]
 
     def can_continue(self) -> bool:
-        return (self.state in ("cancelled", "failed") and (self.full_sweep or self.max_requests - self.attempted >= 2)
+        return (self.state != "running" and (self.full_sweep or self.max_requests - self.attempted >= 2)
                 and bool(self.remaining()))
 
     def saved(self) -> dict:

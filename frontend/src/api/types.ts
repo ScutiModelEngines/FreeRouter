@@ -66,6 +66,7 @@ export interface BenchmarkSummary {
   /** Seconds between a cancel and its continue; runs saved before this have none. */
   paused_s?: number
   planned_routes: number; attempted: number; tested: number; passed: number; failed: number
+  can_continue: boolean
 }
 
 export interface ProbeResult {

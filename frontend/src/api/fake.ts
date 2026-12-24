@@ -169,6 +169,7 @@ export function fakeTransport(): Transport {
         return {
           id: snapshot.id!, state: snapshot.state!, started_at: snapshot.started_at!, finished_at: snapshot.finished_at ?? snapshot.started_at!,
           planned_routes: snapshot.planned_routes ?? 0, attempted: snapshot.attempted ?? 0, tested, passed, failed,
+          can_continue: snapshot.can_continue ?? false,
         }
       })
     },

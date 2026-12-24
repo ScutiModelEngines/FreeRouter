@@ -36,3 +36,9 @@ function rows() {
     </table>
   </div>
 </template>
+
+<style scoped>
+td:first-child { overflow-wrap: anywhere; }
+table:not(.phone-rows) td:first-child { min-width: 180px; }
+td:not(:first-child), th { white-space: nowrap; }
+</style>

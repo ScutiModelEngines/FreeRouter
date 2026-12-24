@@ -23,7 +23,7 @@
   .phone-rows tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 64px; padding: 10px 16px; border-block-end: 1px solid var(--line); }
   .phone-rows tbody tr:last-child { border: 0; }
   .phone-rows td { grid-column: 2; padding: 0; border: 0; text-align: end; }
-  .phone-rows td:first-child { grid-area: 1 / 1 / span 2; font-weight: 600; text-align: start; }
+  .phone-rows td:first-child { grid-area: 1 / 1 / span 2; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
   .phone-rows td:first-child .muted { font-weight: 400; }
   .phone-rows td:nth-child(n + 3) { color: var(--muted); font-size: 13px; }
   .phone-rows td:nth-child(2):last-child { grid-row: 1 / span 2; }

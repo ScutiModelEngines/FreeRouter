@@ -166,6 +166,8 @@
 .bench-link-row:hover { background: var(--hover); }
 .bench-link-row a { color: var(--text); font-weight: 600; text-decoration: none; }
 .bench-link-row a::after { content: ""; position: absolute; inset: 0; }
+/* Above the link that covers the row, and no taller than the text. */
+.bench-row-continue { position: relative; z-index: 1; margin-block: -10px; }
 .bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .bench-panel h3 { font-size: 16px; }
 .bench-panel > .bench-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

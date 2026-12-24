@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
+import shell from '../styles/shell.css?raw'
 import { h, nextTick } from 'vue'
 import MenuPopover from './MenuPopover.vue'
 import { narrow } from './narrow'
@@ -55,4 +56,8 @@ test('a tip stays a moment after a finger lifts, and a newer tip is not cut off'
   expect(hide).not.toHaveBeenCalled()
   leave('mouse')
   expect(hide).toHaveBeenCalledOnce()
+})
+
+test('a long name cannot make the frame wider than the window', () => {
+  expect(shell).toMatch(/^\.shell \{[^}]*grid-template-columns: minmax\(0, 1fr\)/m)
 })
