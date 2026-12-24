@@ -89,12 +89,10 @@
 .heat-scale i { width: 96px; height: 8px; border-radius: 2px; background: linear-gradient(to right, color-mix(in srgb, var(--chart-1) 8%, var(--surface)), var(--chart-1)); }
 
 /* Rows answer to the width of their panel, not of the window. */
-.bar-list { container-type: inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
-.bar-list li { display: grid; grid-template-columns: 32px minmax(0, 1.2fr) minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 0 12px; min-height: 52px; box-sizing: border-box; padding: 8px 0; }
-.bar-list li + li { border-block-start: 1px solid var(--line); }
-.bar-list li:has(.row-open):hover { background: var(--hover); box-shadow: 8px 0 var(--hover), -8px 0 var(--hover); }
+.bar-list { container-type: inline-size; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bar-list li { display: grid; grid-template-columns: 32px minmax(0, 1.2fr) minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 0 12px; min-height: 52px; box-sizing: border-box; padding: 8px 16px; border-radius: var(--radius); background: var(--hover); }
 .bar-list strong { text-align: end; }
-.bar-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--hover); }
+.bar-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); }
 .bar-icon .icon { width: 16px; height: 16px; }
 .bar-text { display: grid; min-width: 0; }
 .bar-text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

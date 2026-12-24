@@ -45,7 +45,7 @@
   .shell { grid-template-rows: minmax(0, 1fr) auto; padding-block-start: env(safe-area-inset-top); }
   .shell-head, .shell-rail { display: none; }
   .shell-main { margin: 0; border: 0; border-radius: 0; background: var(--bg); }
-  .shell-mhead { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 var(--gutter); flex: none; background: var(--bg); }
+  .shell-mhead { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 var(--page); flex: none; background: var(--bg); }
   .shell-page { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
   /* The icons line up with the page's edges; the touch area reaches past them. */
   .shell-back { margin-inline: -13px 0; rotate: 180deg; }

@@ -7,26 +7,12 @@
 /* The picture of the last icon button ends at the right edge; its press area reaches past it. */
 :is(.tiers-head > .row, .dash-head, .chart-panel > header, .page .tools, .media-row .actions) > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
 
-/* Smart tiers: columns with a line between them. */
-.freemodels-status .smart-tier-list { gap: 24px 32px; }
-.freemodels-status .smart-tier-list .freemodels-tier { position: relative; min-height: 156px; padding: 0; border: 0; background: none; }
-.freemodels-status .smart-tier-list .freemodels-tier:not(:first-child)::before { content: ""; position: absolute; inset: 0 auto 0 -16px; width: 1px; background: var(--line); }
-.freemodels-status .smart-tier-list .freemodels-tier-button:is(:hover, :active) { background: var(--hover); box-shadow: 0 0 0 8px var(--hover); }
-@container (max-width: 730px) {
-  .freemodels-status .smart-tier-list .freemodels-tier:nth-child(odd)::before { display: none; }
-}
-@container (max-width: 480px) {
-  .freemodels-status .smart-tier-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .freemodels-status .smart-tier-list .freemodels-tier { min-height: 0; padding: 20px 0; border-radius: 0; }
-  .freemodels-status .smart-tier-list .freemodels-tier + .freemodels-tier { border-block-start: 1px solid var(--line); }
-  .freemodels-status .smart-tier-list .freemodels-tier:first-child { padding-block-start: 0; }
-  .freemodels-status .smart-tier-list .freemodels-tier:last-child { padding-block-end: 0; }
-  .freemodels-status .smart-tier-list .freemodels-tier::before { display: none; }
-  .freemodels-status .smart-tier-list .freemodels-tier-button:is(:hover, :active) { box-shadow: 0 0 0 100vmax var(--hover); clip-path: inset(0 -100vmax); }
-}
+/* Cards inside a panel: one padding, one text edge. */
+.freemodels-status .smart-tier-list { gap: 12px; }
+.freemodels-status .smart-tier-list .freemodels-tier { min-height: 180px; padding: 16px; }
+@container (max-width: 480px) { .freemodels-status .smart-tier-list { grid-template-columns: minmax(0, 1fr); } .freemodels-status .smart-tier-list .freemodels-tier { min-height: 0; } }
 /* The icon follows the name, so the name starts at the edge. */
 .freemodels-status .freemodels-named-models .freemodels-tier { grid-template-columns: minmax(0, 1fr) 17px; }
 .freemodels-named-models .freemodels-tier-icon { order: 1; }
 
-/* Switches: rows with a line above, not boxes. */
-.bench-option { padding: 12px 0; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; background: none; }
+.bench-option { padding: 12px 16px; }

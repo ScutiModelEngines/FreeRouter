@@ -17,20 +17,15 @@
   summary { min-height: 52px; }
   .pager button { min-width: 104px; justify-content: center; }
 
-  /* Panels reach both screen edges, so their text starts under the page title. */
   .page { padding-block-start: 8px; }
-  .shell-main .page :is(.connections-card, .bench-panel, .status-block, .chart-panel, .analysis-skeleton, .summary, .connect, .tile, .link-card, .key-card, .login, .new, .list-group, .list-scroll, .kinds, .chat, .bench, .down > a, .skeleton):not(dialog *) { margin-inline: calc(-1 * var(--gutter)) calc(var(--sb) - var(--gutter)); border-inline-width: 0; border-radius: 0; }
-  .shell-main .page > .table-wrap { margin-inline: calc(-1 * var(--gutter)) calc(var(--sb) - var(--gutter)); border-width: 1px 0; border-radius: 0; background: none; }
-  .shell-main .sessions-page :is(.list, .detail) .skeleton { margin-inline: 0; border-radius: var(--radius); }
-  .freemodels-status .freemodels-named-models .freemodels-tile { padding: 0; border-width: 0 0 1px; border-radius: 0; background: none; }
-  .freemodels-status .freemodels-named-models .freemodels-tier { padding-inline: 0; border-inline: 0; }
+  .sessions-page, .page > .table-wrap { --gutter: var(--page); }
   .tiers-head > .row > .icon-button:first-child:not(:last-child) { margin-inline-start: var(--icon-edge); }
 
   .page .dash-facts, .facts { row-gap: 10px; }
   .connections-fields { gap: 20px; }
   .connections-field { gap: 8px; }
   .connections-titles, .bench-head > :first-child { gap: 6px; }
-  .bench-option + .bench-option { margin-block-start: -20px; }
+  .bench-option + .bench-option { margin-block-start: -8px; }
 
   dialog:not([data-side]) { --from: translateY(100%); inset: auto 0 var(--keyboard, 0px); width: 100vw; max-height: calc(var(--view-height) - 56px - var(--keyboard, 0px)); margin: 0; padding-block: 20px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: var(--radius) var(--radius) 0 0; }
   dialog[data-size] { height: min(var(--dialog-height), var(--view-height) - 56px - var(--keyboard, 0px)); }

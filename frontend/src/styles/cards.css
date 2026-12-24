@@ -1,5 +1,5 @@
 /* Cards, fields and toolbars from ClaudeBridge's Connections pages, plus page and table rules for FreeRouter's own pages. */
-.page { flex: 1 0 auto; min-width: 0; display: grid; gap: var(--gap); align-content: start; padding: var(--gutter); padding-inline-end: calc(var(--gutter) - var(--sb)); }
+.page { flex: 1 0 auto; min-width: 0; display: grid; gap: var(--gap); align-content: start; padding: var(--page); padding-inline-end: calc(var(--page) - var(--sb)); }
 .page-fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .connections-head { margin-block-end: 4px; }
 .connections-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: clamp(18px, 2.4vw, 30px); align-items: start; }

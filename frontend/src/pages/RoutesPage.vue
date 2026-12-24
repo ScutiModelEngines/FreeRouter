@@ -42,6 +42,7 @@ watch(kind, () => { page.value = 0 })
 
 <style scoped>
 .segmented { flex: none; width: min(100%, 340px); }
+@media (max-width: 767px) { .segmented { width: 100%; } }
 /* Only the table scrolls. It ends at its last row when everything fits. */
 .routes-page { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .table-wrap { min-height: 120px; overflow-y: auto; scrollbar-gutter: stable; }
