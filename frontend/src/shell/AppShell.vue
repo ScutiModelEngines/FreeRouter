@@ -3,6 +3,7 @@ import {computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, wat
 import {loadRouteLocation, useRoute, useRouter} from "vue-router"
 import {APP, HOME, NAV} from "../app.config"
 import Icon from "../ui/Icon.vue"
+import {narrow} from "../ui/narrow"
 import {portrait} from "../ui/portrait"
 import {BAR_PAGES, MORE, phoneHead, signOutKey} from "./phone"
 import ShellSidebar from "./ShellSidebar.vue"
@@ -65,6 +66,7 @@ async function toggle() {
       <ol class="crumbs shell-crumbs" aria-label="Breadcrumb">
         <li v-for="crumb in crumbs" :key="crumb">{{ crumb }}</li>
       </ol>
+      <div v-if="!narrow" class="shell-tools"><slot name="tools" /></div>
     </header>
 
     <div class="shell-body">
@@ -74,7 +76,10 @@ async function toggle() {
         <header class="shell-mhead">
           <RouterLink v-if="back" class="icon-button shell-back" :to="back" aria-label="Back" title="Back"><Icon name="chevron" /></RouterLink>
           <strong class="shell-page">{{ title }}</strong>
-          <div ref="actions" class="shell-actions" />
+          <div class="shell-tools">
+            <div ref="actions" class="shell-actions" />
+            <slot v-if="narrow" name="tools" />
+          </div>
         </header>
         <div ref="view" class="shell-view">
           <slot />

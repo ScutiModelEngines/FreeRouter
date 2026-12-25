@@ -447,6 +447,11 @@ test('a session opens beside the list, and a label on its turn shows in the list
   await page.find('.labels button').trigger('click')
   await vi.waitFor(() => expect(page.find('.list li a').text()).toContain('Good 1'))
   expect(page.find('.note input').attributes('disabled')).toBeUndefined()
+
+  await page.get('[aria-label="Hide the session list"]').trigger('click')
+  expect(page.get('.sessions-page').classes()).toContain('focused')
+  await page.get('[aria-label="Show the session list"]').trigger('click')
+  expect(page.get('.sessions-page').classes()).not.toContain('focused')
   page.unmount()
 })
 
@@ -641,35 +646,21 @@ test('chart axes end on clean numbers at or above the highest value', () => {
   expect([duration(640), duration(1500), duration(90_000), duration(null)]).toEqual(['640 ms', '1.5 s', '1.5 min', 'No data'])
 })
 
-test('media: a chosen model is saved and shown, and each kind links to its test', async () => {
-  const { page } = await open('/media')
-  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('6 of 9'))
-  await page.find('button[aria-label="Choose the Embeddings model"]').trigger('click')
+test('media: cards stand in groups, and one that needs a model asks for it at once', async () => {
+  const { page, router } = await open('/media')
+  const group = (name: string) => page.findAll(`.media-group[aria-label="${name}"] .media-card`)
+  await vi.waitFor(() => expect(page.findAll('.media-group h3').map((title) => title.text())).toEqual(['Needs setup', 'Available', 'Unavailable']))
+  expect(['Needs setup', 'Available', 'Unavailable'].map((name) => group(name).length)).toEqual([2, 6, 1])
+  await group('Needs setup')[0].trigger('click')
   await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3)) // no Automatic: vectors do not mix
   await page.findAll('.option')[0].trigger('click')
-  await vi.waitFor(() => expect(page.find('.lead').text()).toContain('7 of 9'))
-  expect(page.find('.media-row').text()).toContain('bge-m3')
-  expect(page.find('a[aria-label^="Test Rerank"]').attributes('href')).toBe('/playground/rerank')
+  await vi.waitFor(() => expect(group('Available')).toHaveLength(7))
+  expect(group('Available')[0].text()).toContain('bge-m3')
+  await group('Unavailable')[0].trigger('click')
+  await page.findAll('.dialog-actions button').find((button) => button.text() === 'Test')!.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/playground/video')
   page.unmount()
-})
-
-test('media on phones: cards stand in groups, and one that needs a model asks for it at once', async () => {
-  narrow.value = true
-  try {
-    const { page, router } = await open('/media')
-    const group = (name: string) => page.findAll(`.media-group[aria-label="${name}"] .media-card`)
-    await vi.waitFor(() => expect(page.findAll('.media-group h3').map((title) => title.text())).toEqual(['Needs setup', 'Available', 'Unavailable']))
-    expect(['Needs setup', 'Available', 'Unavailable'].map((name) => group(name).length)).toEqual([2, 6, 1])
-    await group('Needs setup')[0].trigger('click')
-    await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3))
-    await page.findAll('.option')[0].trigger('click')
-    await vi.waitFor(() => expect(group('Available')).toHaveLength(7))
-    await group('Unavailable')[0].trigger('click')
-    await page.findAll('.dialog-actions button').find((button) => button.text() === 'Test')!.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/playground/video')
-    page.unmount()
-  } finally { narrow.value = false }
 })
 
 test('playground: every kind has its own example, runs, and keeps its input and answer', async () => {

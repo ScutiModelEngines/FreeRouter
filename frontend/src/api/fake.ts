@@ -14,6 +14,7 @@ export function fakeTransport(): Transport {
   let adminLogin = false
   let count = 0
   let clients = copy(demo.clients)
+  let notifications = copy(demo.notifications)
   const connections = copy(demo.connections)
   const candidates = copy(demo.candidates)
   const tiers = copy(demo.tiers)
@@ -116,6 +117,11 @@ export function fakeTransport(): Transport {
     },
 
     async getOverview() { return copy(demo.overview) },
+
+    async getNotifications() { return { notifications: copy(notifications) } },
+    async putNotifications(at, clear) {
+      notifications = clear ? notifications.filter((item) => item.at > at) : notifications.map((item) => ({ ...item, unread: item.unread && item.at > at }))
+    },
 
     async getFreeModels() { return state() },
     async getFreeModelsChoices() { return choices() },

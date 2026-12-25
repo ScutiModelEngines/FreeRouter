@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 KEEP = 400 * 24 * 3600.0  # seconds
+DOWN_AFTER = 900.0  # seconds of failed checks before the UI warns
 MAX_GAP = 3600.0  # after a longer time without checks, what came before says nothing about now
 
 
@@ -39,6 +40,15 @@ class ProviderHistory:
                     break
                 first = later = at
         return first
+
+    def since(self, start: float) -> dict[str, list[tuple[float, bool]]]:
+        """Each provider's checks from `start` on, oldest first."""
+        found: dict[str, list[tuple[float, bool]]] = {}
+        with self._connect() as db:
+            for provider, at, healthy in db.execute(
+                    "SELECT provider, at, healthy FROM checks WHERE at >= ? ORDER BY at", (start,)):
+                found.setdefault(provider, []).append((at, bool(healthy)))
+        return found
 
     def series(self, start: float, size: float, buckets: int) -> dict:
         """For each provider and bucket: checks made, checks passed, and the average of its routes in cooldown."""

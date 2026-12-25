@@ -46,6 +46,7 @@ async function remove() {
 <template>
   <header class="head">
     <RouterLink to="/sessions" class="icon-button back" aria-label="Back to the list" title="Back to the list"><Icon name="chevron" /></RouterLink>
+    <slot name="lead" />
     <div class="title">
       <template v-if="session">
         <h3 :title="session.session_id">{{ session.session_id || 'Session without an ID' }}</h3>

@@ -19,6 +19,7 @@ from . import fcc_admin
 from .api import account, analysis, connections, freemodels, move, overview
 from .api import autoprobe as autoprobe_api
 from .api import media as media_api
+from .api import notifications as notifications_api
 from .api import playground
 from .api import sessions as sessions_api
 from .accounts import Accounts
@@ -30,6 +31,7 @@ from .errors import RouterError
 from .gateway import Gateway
 from .live import LiveRoutes
 from .media import Media
+from .notifications import Notifications
 from .pages import Pages
 from .pinned import PinnedModels
 from .pins import PinStore
@@ -128,7 +130,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     pins = PinStore(data_dir)
     pinned = PinnedModels(data_dir)
     previews = Previews()
-    benchmarks = Benchmarks(registry, gateway, previews, BenchmarkLog(data_dir))
+    runs = BenchmarkLog(data_dir)
+    benchmarks = Benchmarks(registry, gateway, previews, runs)
     records = SessionStore(data_dir)
     session_log = SessionLog(records, settings)
     autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)
@@ -191,6 +194,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *autoprobe_api.routes(auth, autoprobe),
             *sessions_api.routes(auth, records, session_log, settings),
             *analysis.routes(auth, records, history),
+            *notifications_api.routes(auth, Notifications(history, runs, settings)),
         ],
         middleware=[Middleware(SlowRequests, stalls=stalls), Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,

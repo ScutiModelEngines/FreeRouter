@@ -14,7 +14,7 @@ from ..auth import Auth
 from ..choices import LABELS
 from ..errors import RouterError
 from ..provider_health import check_all, tile
-from ..provider_history import ProviderHistory
+from ..provider_history import DOWN_AFTER, ProviderHistory
 from ..providers import PROVIDERS
 from ..registry import TIERS, Registry, RouteKey, public_model_id
 from ..registry.model import _key_id
@@ -23,7 +23,6 @@ from ..sources import SourceStore
 
 HEALTH_TTL = 10.0
 RECENT_ROUTES = 100
-DOWN_AFTER = 900.0  # seconds of failed checks before the dashboard warns
 
 
 async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dict]]]:

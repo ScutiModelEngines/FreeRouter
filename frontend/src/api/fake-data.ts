@@ -1,5 +1,5 @@
 // Demo data for ?fake=1. Nothing here is real.
-import type { BenchmarkCoverage, Client, Connection, FreeModel, Overview, RouteCandidate } from './types'
+import type { AppNotification, BenchmarkCoverage, Client, Connection, FreeModel, Overview, RouteCandidate } from './types'
 
 const now = Math.floor(Date.now() / 1000)
 
@@ -100,3 +100,9 @@ export const overview: Overview = {
     ...Array.from({ length: 8 }, (_, n) => ({ provider: 'omniroute', model: `demo/cooled-${n + 1}`, until: now + 1800 + 60 * n })),
   ],
 }
+
+export const notifications: AppNotification[] = [
+  { kind: 'provider_down', provider: 'omniroute', since: now - 7800, at: now - 6900, unread: true },
+  { kind: 'benchmark_completed', run: 'bench_demo0', passed: 2, tested: 3, at: now - 86305, unread: true },
+  { kind: 'provider_up', provider: 'openllm', since: now - 175000, at: now - 172000, unread: false },
+]

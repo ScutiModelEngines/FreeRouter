@@ -166,6 +166,11 @@ export interface ChatProgress {
   failed: (MediaPlace & { outcome: string; ms: number })[]
 }
 
+/** Newest first in the list. Times are in seconds. */
+export type AppNotification = { at: number; unread: boolean } & (
+  | { kind: 'provider_down' | 'provider_up'; provider: string; since: number }
+  | { kind: 'benchmark_completed' | 'benchmark_failed'; run: string; passed: number; tested: number })
+
 export interface Transport {
   /** Streams the answer to `onText`; `onProgress` also runs while no route has answered yet. */
   chat(model: string, messages: ChatMessage[], onText: (text: string) => void, onProgress: (progress: ChatProgress) => void, signal?: AbortSignal): Promise<void>
@@ -205,6 +210,10 @@ export interface Transport {
   testConnection(id: string, signal?: AbortSignal): Promise<ConnectionTest>
 
   getOverview(signal?: AbortSignal): Promise<Overview>
+
+  getNotifications(signal?: AbortSignal): Promise<{ notifications: AppNotification[] }>
+  /** Marks everything up to `at` as read; `clear` also removes it from the list. */
+  putNotifications(at: number, clear: boolean): Promise<void>
 
   /** `cached`: the last list the server fetched, at once; it may be old. */
   getFreeModels(includeDisabled?: boolean, signal?: AbortSignal, cached?: boolean): Promise<FreeModels>

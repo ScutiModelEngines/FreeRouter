@@ -5,7 +5,7 @@
 .data-table :is(th, td):first-child { padding-inline-start: var(--gutter); }
 .bench-table th { border-block-end: 0; }
 /* The picture of the last icon button ends at the right edge; its press area reaches past it. */
-:is(.tiers-head > .row, .dash-head, .chart-panel > header, .page .tools, .media-row .actions) > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
+:is(.tiers-head > .row, .dash-head, .chart-panel > header, .page .tools) > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
 
 /* Cards inside a panel: one padding, one text edge. */
 /* The icon follows the name, so the name starts at the edge. */

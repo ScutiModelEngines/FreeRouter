@@ -42,6 +42,6 @@ function show(id: string) {
 </template>
 
 <style scoped>
-.route-list { min-height: 72px; border-radius: var(--radius); background: var(--surface); overflow-y: auto; }
+.route-list { min-height: 56px; border-radius: var(--radius); background: var(--surface); overflow-y: auto; }
 .route-list > p { margin: 0; padding: var(--gutter); }
 </style>

@@ -39,7 +39,7 @@ const cards = computed(() => tab.value === 'tier'
 <style scoped>
 .home-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bar > .icon-button { margin-inline-end: var(--icon-edge); }
+.bar > .icon-button { margin-inline-end: max(var(--icon-edge), var(--sb) - var(--page)); }
 .pills { display: flex; gap: 8px; min-width: 0; }
 .pills button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 600; white-space: nowrap; }
 .pills button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }

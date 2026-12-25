@@ -38,8 +38,7 @@ li:last-child { padding-block-end: 0; }
 .badge { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius); background: var(--hover); }
 .badge .icon { width: 20px; height: 20px; }
 .copy { display: grid; min-width: 0; }
-.openable { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-block-start: -1px; }
-.openable li { position: relative; padding: 10px var(--gutter); border-top: 1px solid var(--line); }
+.openable li { position: relative; padding: 10px var(--gutter); }
 .openable li:has(.row-open):hover { background: var(--hover); }
 .openable li:has(.row-open:active) { background: var(--pressed-bg); }
 .copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

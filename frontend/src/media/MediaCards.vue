@@ -8,7 +8,7 @@ import Icon from '../ui/Icon.vue'
 import MediaDetails from './MediaDetails.vue'
 import { groupsOf, stateOf } from './state'
 
-/** The kinds on phones. Without `kinds` it shows skeletons. */
+/** Without `kinds` it shows skeletons. */
 const props = defineProps<{ kinds?: MediaKind[] }>()
 const emit = defineEmits<{ choose: [id: MediaKindId] }>()
 const router = useRouter()
@@ -57,10 +57,8 @@ const actions = computed<RowAction[]>(() => chosen.value ? [
 .media-group { display: grid; gap: 12px; }
 header { display: flex; align-items: baseline; justify-content: space-between; }
 h3 { margin: 0; font-size: 15px; }
-ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 li { display: grid; min-width: 0; }
-/* A card without a neighbour takes the whole row, so no group leaves a hole. */
-li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .media-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; row-gap: 2px; min-width: 0; padding: 14px; border: 0; border-radius: 12px; background: var(--surface); color: var(--text); text-align: start; }
 .media-card > :not(.badge, .dot) { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { display: grid; place-items: center; width: 36px; height: 36px; margin-block-end: 10px; border-radius: var(--radius); background: var(--hover); }
@@ -68,5 +66,11 @@ li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .dot { margin: 4px; }
 .error-text { color: var(--error); }
 .todo { color: var(--accent); font-weight: 600; }
+.media-card:hover .badge { background: var(--pressed-bg); }
 .blank { height: 118px; border-radius: 12px; }
+@media (max-width: 767px) {
+  ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* A card without a neighbour takes the whole row, so no group leaves a hole. */
+  li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 </style>

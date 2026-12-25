@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { SessionRow, TurnLabel } from '../api/api'
 import { errorText, useApi } from '../dashboard/util'
@@ -31,6 +31,18 @@ const days = computed(() => byDay(rows.value ?? []))
 const labelOptions = [{ label: 'Any label', value: '' }, ...LABELS.map(([value, text]) => ({ value, label: text }))]
 const providerOptions = [{ label: 'Any provider', value: '' }, ...ROUTER_OPTIONS.map(([value, text]) => ({ value, label: text }))]
 
+/** Hides the list on PC while a session is open. */
+const focused = ref(false)
+const detail = ref<HTMLElement>()
+watch(selected, (id) => { if (!id) focused.value = false })
+async function toggleList() {
+  const from = detail.value!.getBoundingClientRect()
+  focused.value = !focused.value
+  await nextTick()
+  const to = detail.value!.getBoundingClientRect()
+  detail.value!.animate?.([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)' })
+}
+
 async function load(cursor?: string) {
   controller?.abort()
   const own = controller = new AbortController()
@@ -61,7 +73,7 @@ function deleted(id: string) {
 </script>
 
 <template>
-  <div class="page dash sessions-page" :class="{ open: selected }">
+  <div class="page dash sessions-page" :class="{ open: selected, focused }">
     <h2 class="sr-only">Sessions</h2>
     <PhoneHead v-if="selected" title="Session" back="/sessions" />
     <section class="panel list" aria-label="Session list">
@@ -109,8 +121,12 @@ function deleted(id: string) {
         </button>
       </div>
     </section>
-    <section class="panel detail" aria-label="Session">
-      <SessionView v-if="selected" :key="selected" :id="selected" @labels="relabel" @deleted="deleted" />
+    <section ref="detail" class="panel detail" aria-label="Session">
+      <SessionView v-if="selected" :key="selected" :id="selected" @labels="relabel" @deleted="deleted">
+        <template #lead>
+          <button class="icon-button list-toggle" type="button" :aria-label="focused ? 'Show the session list' : 'Hide the session list'" :title="focused ? 'Show the list' : 'Hide the list'" @click="toggleList"><Icon name="sidebar" /></button>
+        </template>
+      </SessionView>
       <div v-else class="pick muted">
         <Icon name="clock" />
         <p>Select a session to read its conversation.</p>
@@ -121,7 +137,10 @@ function deleted(id: string) {
 
 <style scoped>
 /* The page itself never scrolls: the list and the conversation each scroll in their own panel. */
-.sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+.sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: clip; }
+.sessions-page.focused { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.sessions-page.focused .list { display: none; }
+.list-toggle { margin-inline-start: var(--icon-edge); }
 .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .panel-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 8px 8px 8px var(--gutter); }
 .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; padding: 0 var(--gutter) 12px; border-bottom: 1px solid var(--line); }
@@ -146,10 +165,10 @@ ul a[aria-current=page] { background: var(--accent-soft); }
 .pick .icon { width: 28px; height: 28px; }
 @media (max-width: 899px) and (orientation: landscape), (max-width: 767px) {
   .sessions-page { grid-template-columns: minmax(0, 1fr); }
-  .sessions-page:not(.open) .detail, .sessions-page.open .list { display: none; }
+  .sessions-page:not(.open) .detail, .sessions-page.open .list, .list-toggle { display: none; }
 }
 @media (min-width: 768px) and (orientation: portrait) {
-  .sessions-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
+  .sessions-page:not(.focused) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
 }
 @media (max-width: 767px) {
   .sessions-page { padding: 0; }

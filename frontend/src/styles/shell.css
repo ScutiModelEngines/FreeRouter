@@ -1,3 +1,5 @@
+/* Moves the bell's panel (notifications/NotificationBell.vue); a scoped style cannot register it. */
+@property --pull { syntax: "<number>"; inherits: false; initial-value: 0; }
 .shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); position: relative; top: var(--view-top, 0px); height: var(--view-height); background: var(--bg); }
 .shell-head { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px; background: var(--bg); }
 .shell-toggle { width: 40px; height: 32px; display: grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
@@ -12,6 +14,8 @@
 .crumbs li + li::before { content: "\203A"; color: var(--muted); }
 .crumbs li:last-child { color: var(--text); font-weight: 600; }
 .shell-crumbs { height: 24px; padding-inline-start: 16px; border-inline-start: 1px solid var(--line); line-height: 24px; }
+
+.shell-tools { display: flex; align-items: center; flex: none; margin-inline-start: auto; }
 
 .shell-body { display: flex; min-height: 0; overflow: clip; }
 .shell-rail { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 216px; flex: none; padding: 8px; background: var(--bg); overflow: hidden; }
@@ -57,7 +61,8 @@
   .shell-page { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
   /* The icons line up with the page's edges; the touch area reaches past them. */
   .shell-back { margin-inline: -13px 0; rotate: 180deg; }
-  .shell-actions { display: flex; flex: none; margin-inline-end: -13px; }
+  .shell-tools { margin-inline-end: -13px; }
+  .shell-actions { display: flex; flex: none; }
   .shell-tabs { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 64px; padding-block-end: env(safe-area-inset-bottom); background: var(--bg); }
   [data-keyboard] .shell-tabs { display: none; }
   .shell-tabs::before { content: ""; position: absolute; top: 4px; left: 4px; width: calc(100% / var(--tabs) - 8px); height: 56px; border-radius: var(--radius); background: var(--nav); opacity: 0; transform: translateX(calc(var(--tab) * (100% + 8px))); transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .12s; will-change: transform; }

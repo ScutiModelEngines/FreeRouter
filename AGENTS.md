@@ -25,6 +25,7 @@ Modules in `src/freerouter/`:
 - `serving_record.py` builds the one record of each request; `sessionlog/` masks, queues and stores it in `sessions.db`.
 - `sessionlog/stats.py` - numbers of each turn in their own small table; `analysis.py` turns them into the charts of `/api/analysis`.
 - `provider_watch.py` checks each connected provider every 5 minutes (`provider_health.py`) and keeps health and cooldown counts in `provider_health.db` (`provider_history.py`) for the Reliability charts.
+- `notifications.py` builds the bell's list from the saved provider checks and benchmark runs; only the times of the last read and clear are stored (`settings.db`).
 - `autoprobe.py` probes failed or long-untested verified-free routes.
 - `pins.py` tool-call pins, `pinned.py` pinned named models, `live.py` current route per session.
 - `protocol*.py` Anthropic/chat translation; `tool_arguments.py` removes `<value#hex>` tags from tool inputs; `streaming.py`, `limits.py`, `errors.py`, `choices.py`, `views.py`.

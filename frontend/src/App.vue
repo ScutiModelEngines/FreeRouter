@@ -3,6 +3,7 @@ import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { transportKey } from './api/api'
 import { isProviderId, providerLabel } from './dashboard/util'
+import NotificationBell from './notifications/NotificationBell.vue'
 import { failed, signOut } from './router'
 import AppShell from './shell/AppShell.vue'
 import AppDialog from './ui/AppDialog.vue'
@@ -46,6 +47,7 @@ async function retry() {
   <template v-else-if="route.matched.length">
     <RouterView v-if="route.meta.bare" />
     <AppShell v-else :crumb="crumb" :leaving="leaving" @sign-out="leave">
+      <template #tools><NotificationBell /></template>
       <RouterView />
     </AppShell>
   </template>
