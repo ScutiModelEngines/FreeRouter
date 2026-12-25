@@ -7,24 +7,35 @@ const choices = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, label: `Mod
 
 test('named models fill in batches, one page at a time', async () => {
   const group = mount(NamedGroup, { props: { title: 'Other', description: '', empty: '', choices, size: 20, loaded: true, loading: false, pinning: '', full: true } })
-  const tiles = () => group.findAll('.freemodels-tile').length
-  expect(tiles()).toBe(6)
-  await vi.waitFor(async () => { await flushPromises(); expect(tiles()).toBe(20) })
-  expect(group.find('.freemodels-pin').attributes('disabled')).toBeDefined()
+  const rows = () => group.findAll('tbody:not([aria-hidden]) tr')
+  expect(rows()).toHaveLength(6)
+  await vi.waitFor(async () => { await flushPromises(); expect(rows()).toHaveLength(20) })
+  expect(group.get('button[aria-label="Pin: Model 0"]').attributes('disabled')).toBeDefined()
   const [previous, next] = group.findAll('.pager button')
   expect(previous.attributes('disabled')).toBeDefined()
+  const table = group.get('.named-table').element
+  table.scrollTop = 150
   await next.trigger('click')
-  await vi.waitFor(async () => { await flushPromises(); expect(tiles()).toBe(10) })
+  expect(table.scrollTop).toBe(0)
+  await vi.waitFor(async () => { await flushPromises(); expect(rows()).toHaveLength(10) })
   expect(group.text()).toContain('Page 2 of 2')
   await group.setProps({ choices: choices.slice(0, 10) })
-  await vi.waitFor(async () => { await flushPromises(); expect(tiles() + group.findAll('.blank').length).toBe(20) })
+  await vi.waitFor(async () => { await flushPromises(); expect(rows()).toHaveLength(10) })
+  expect(rows()[0].text()).toContain('Model 0')
   group.unmount()
 })
 
 test('search and filters narrow the list, and closing the search shows every model again', async () => {
   const routed = choices.map((item, i) => ({ ...item, tier: i < 3 ? 'heavy' : null, routes: [{ router: i % 2 ? 'openllm' : 'omniroute', model_id: `vendor/route-${i}` }] }) as unknown as FreeModel)
   const group = mount(NamedGroup, { attachTo: document.body, props: { title: 'Other', description: '', empty: '', choices: routed, size: 20, loaded: true, loading: false, pinning: '', full: false } })
-  const names = () => group.findAll('.freemodels-tier-name').map((item) => item.text())
+  const names = () => group.findAll('.row-open').map((item) => item.text())
+  expect(group.findAll('th').slice(0, 4).map((head) => head.text())).toEqual(['Model', 'Tier', 'Catalog routes', 'Providers'])
+  expect(group.findAll('tbody tr')[0].findAll('td').slice(0, 4).map((cell) => cell.text())).toEqual(['Model 0Ready', 'Heavy', '1', 'OmniRoute'])
+  await group.get('.row-open').trigger('click')
+  expect(group.emitted('open')).toEqual([[routed[0]]])
+  await group.get('button[aria-label="Pin: Model 0"]').trigger('click')
+  expect(group.emitted('pin')?.[0]?.[0]).toEqual(routed[0])
+  expect(group.emitted('open')).toHaveLength(1)
   const option = (label: string) => group.findAll('.menu button').find((item) => item.text() === label)!
   const search = group.find('.group-head .icon-button')
   await group.findAll('.pager button')[1].trigger('click')

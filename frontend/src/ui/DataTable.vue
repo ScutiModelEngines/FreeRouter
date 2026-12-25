@@ -19,7 +19,11 @@ const props = defineProps<{
   actions?: (row: T) => RowAction[]
   /** Takes the place of the details dialog. */
   open?: (row: T) => void
+  rowDraggable?: boolean
+  pendingRows?: number
+  empty?: string
 }>()
+const emit = defineEmits<{ rowDragStart: [row: T, event: DragEvent]; rowDragEnd: [] }>()
 /** A slot named after a column draws its value, in the table and in the details. `details` adds to the details. */
 defineSlots<Record<string, (scope: { row: T }) => unknown>>()
 
@@ -68,19 +72,22 @@ defineExpose({ toTop: () => { if (root.value) root.value.scrollTop = 0 } })
         </tr>
       </thead>
       <tbody v-if="rows">
-        <tr v-for="(row, index) in rows" :key="rowKey(row, index)">
+        <tr v-for="(row, index) in rows" :key="rowKey(row, index)" :draggable="rowDraggable || undefined"
+          @dragstart="rowDraggable && emit('rowDragStart', row, $event)" @dragend="emit('rowDragEnd')">
           <td><button class="row-open" type="button" aria-haspopup="dialog" @click="show(row)">{{ name(row) }}</button><div v-if="note" class="muted small">{{ note(row) }}</div></td>
           <td v-for="column in rest" :key="column.id"><slot :name="column.id" :row="row">{{ column.text(row) }}</slot></td>
           <td v-if="actionRoom" class="data-actions"><RowActions :actions="actions!(row)" :name="name(row)" /></td>
         </tr>
       </tbody>
-      <tbody v-else aria-hidden="true">
-        <tr v-for="n in 5" :key="n">
+      <tbody v-if="!rows || pendingRows" aria-hidden="true">
+        <tr v-for="n in rows ? pendingRows : 5" :key="n">
           <td><span class="skeleton-value wide" /><div v-if="note" class="small"><span class="skeleton-value" /></div></td>
           <td v-for="column in rest" :key="column.id"><span class="skeleton-value" /></td>
+          <td v-if="actionRoom" />
         </tr>
       </tbody>
     </table>
+    <p v-if="rows && !rows.length && empty" class="table-empty muted">{{ empty }}</p>
     <DetailDialog v-if="chosen" v-model:open="detail" :title="name(chosen)" :note="note?.(chosen)" :actions="actions?.(chosen)">
       <template v-for="column in columns.slice(1)" :key="column.id"><dt>{{ column.label }}</dt><dd><slot :name="column.id" :row="chosen">{{ column.text(chosen) }}</slot></dd></template>
       <slot name="details" :row="chosen" />

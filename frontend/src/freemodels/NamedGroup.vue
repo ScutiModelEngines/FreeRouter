@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, useId, watch } from 'vue'
 import type { FreeModel } from '../api/api'
+import type { Column, RowAction } from '../ui/columns'
+import DataTable from '../ui/DataTable.vue'
 import Icon from '../ui/Icon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
-import { ROUTER_OPTIONS, TIER_LABELS, TIER_OPTIONS, tierLabel } from './constants'
+import { ROUTER_OPTIONS, TIER_LABELS, TIER_OPTIONS, routerLabel, tierLabel } from './constants'
 import { isFiltering, namedMatches, NO_TIER } from './named-filter'
 
 const BATCH = 6
@@ -12,12 +14,29 @@ const PROVIDERS = options('All providers', ROUTER_OPTIONS)
 const TIERS = options('All tiers', [...TIER_OPTIONS, [NO_TIER, 'Unassigned']])
 
 const props = defineProps<{
-  title: string; description: string; empty: string
+  title: string; description: string; empty: string; pinned?: boolean
   choices: FreeModel[]; size: number; loaded: boolean; loading: boolean; pinning: string; full: boolean; droppable?: boolean
 }>()
 const emit = defineEmits<{
-  open: [choice: FreeModel]; pin: [choice: FreeModel, event: Event]; drag: [choice?: FreeModel]; dropModel: []
+  open: [choice: FreeModel]; pin: [choice: FreeModel, button: HTMLElement]; drag: [choice?: FreeModel]; dropModel: []
 }>()
+
+const columns: Column<FreeModel>[] = [
+  { id: 'model', label: 'Model', width: 136, text: tierLabel },
+  { id: 'tier', label: 'Tier', width: 92, text: (row) => row.tier ? TIER_LABELS[row.tier] ?? row.tier : 'Unassigned' },
+  { id: 'routes', label: 'Catalog routes', width: 104, text: (row) => row.routes?.length ?? 0 },
+  { id: 'providers', label: 'Providers', width: 156, grow: true,
+    text: (row) => [...new Set(row.routes?.map((route) => routerLabel(route.router)))].join(', ') || '—' },
+]
+const modelId = (row: FreeModel) => row.id
+const availability = (row: FreeModel) => row.available ? 'Ready' : 'Unavailable'
+const open = (row: FreeModel) => emit('open', row)
+const actions = (row: FreeModel): RowAction[] => [{
+  id: 'pin', icon: 'pin', label: row.pinned ? 'Unpin' : 'Pin',
+  hint: !row.pinned && props.full ? 'Pin limit reached. Unpin one first.' : undefined,
+  disabled: !!props.pinning || (props.full && !row.pinned),
+  run: (button) => emit('pin', row, button),
+}]
 
 const over = ref(false)
 function start(choice: FreeModel, event: DragEvent) {
@@ -55,10 +74,11 @@ async function toggleSearch() {
   ;(searching.value ? searchField.value : searchButton.value)?.focus()
 }
 
+const table = ref<{ toTop: () => void }>()
 const page = ref(0)
 const pages = computed(() => Math.max(1, Math.ceil(found.value.length / props.size)))
 const onPage = computed(() => found.value.slice(page.value * props.size, (page.value + 1) * props.size))
-watch(pages, (count) => { page.value = Math.min(page.value, count - 1) })
+watch(pages, (count) => { if (page.value >= count) show(count - 1) })
 
 // A page fills one batch per frame, so no single frame builds all of it.
 const shown = ref(BATCH)
@@ -77,17 +97,16 @@ onUnmounted(() => cancelAnimationFrame(frame))
 function show(next: number) {
   page.value = next
   shown.value = BATCH
+  table.value?.toTop()
   fill()
 }
 
 watch(filter, () => show(0))
-
-const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS ? 't-' + choice.tier : 'plug')
 </script>
 
 <template>
-  <section class="connections-section status-block" :data-drop="droppable ? (over ? 'over' : 'ready') : undefined"
-    @dragenter="hover" @dragover="hover" @dragleave="leave" @drop="release">
+  <section class="connections-section status-block named-group" :data-pinned="pinned || undefined"
+    :data-drop="droppable ? (over ? 'over' : 'ready') : undefined" @dragenter="hover" @dragover="hover" @dragleave="leave" @drop="release">
     <div class="tiers-head group-head">
       <div>
         <h3>{{ title }}</h3>
@@ -106,39 +125,10 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
       <SelectMenu v-model:value="filter.router" label="Provider" :options="PROVIDERS" />
       <SelectMenu v-model:value="filter.tier" label="Tier" :options="TIERS" />
     </div>
-    <div class="freemodels-tiers freemodels-named-models" :aria-busy="loading ? 'true' : undefined">
-      <template v-if="!loaded && loading">
-        <div v-for="n in size" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
-          <span class="freemodels-skeleton-icon" /><span class="freemodels-skeleton-name" />
-        </div>
-      </template>
-      <template v-else>
-        <div v-for="choice in onPage.slice(0, shown)" :key="choice.id" class="freemodels-tile" :draggable="!pinning"
-          :aria-busy="pinning === choice.id || undefined" @dragstart="start(choice, $event)" @dragend="emit('drag'); over = false">
-          <button class="freemodels-tier freemodels-tier-button" type="button" :data-available="choice.available ? '' : undefined"
-            aria-haspopup="dialog" @click="emit('open', choice)">
-            <Icon :name="glyph(choice)" class="freemodels-tier-icon" />
-            <span class="freemodels-tier-copy">
-              <span class="freemodels-tier-name" :title="tierLabel(choice)">{{ tierLabel(choice) }}</span>
-              <span class="named-meta">
-                <span class="tier-status">{{ choice.available ? 'Ready' : 'Unavailable' }}</span>
-                <span>{{ choice.tier ? TIER_LABELS[choice.tier] ?? choice.tier : 'Unassigned' }}</span>
-              </span>
-            </span>
-          </button>
-          <button class="icon-button freemodels-pin" type="button" :disabled="!!pinning || (full && !choice.pinned)"
-            :aria-pressed="choice.pinned ? 'true' : 'false'" :aria-label="`${choice.pinned ? 'Unpin' : 'Pin'} ${tierLabel(choice)}`"
-            :title="choice.pinned ? 'Unpin' : full ? 'Pin limit reached. Unpin one first.' : 'Pin'" @click="emit('pin', choice, $event)">
-            <Icon name="pin" />
-          </button>
-        </div>
-        <div v-for="n in Math.max(0, onPage.length - shown)" :key="'pending' + n" class="freemodels-tier freemodels-skeleton" aria-hidden="true" />
-        <!-- Blank slots keep the panel one size on every page. -->
-        <div v-for="n in size - onPage.length" :key="'blank' + n" class="blank small muted" :aria-hidden="!(n === 1 && loaded && !found.length)">
-          <template v-if="n === 1 && loaded && !found.length">{{ choices.length ? 'No model matches.' : empty }}</template>
-        </div>
-      </template>
-    </div>
+    <DataTable ref="table" class="named-table" tabindex="0" :label="title" :columns="columns" :row-key="modelId" :note="availability"
+      :rows="!loaded && loading ? undefined : onPage.slice(0, shown)" :aria-busy="loading || undefined"
+      :pending-rows="Math.max(0, onPage.length - shown)" :empty="loaded ? (choices.length ? 'No model matches.' : empty) : undefined"
+      :open="open" :actions="actions" :row-draggable="!pinning" @row-drag-start="start" @row-drag-end="emit('drag'); over = false" />
     <nav class="pager" :aria-label="`${title} pages`">
       <button class="secondary" type="button" :disabled="page === 0" @click="show(page - 1)">Previous</button>
       <span class="small muted" role="status">Page {{ page + 1 }} of {{ pages }} · {{ filtering ? `${found.length} of ${choices.length}` : choices.length }} model{{ choices.length === 1 ? '' : 's' }}</span>
@@ -148,15 +138,32 @@ const glyph = (choice: FreeModel) => (choice.tier && choice.tier in TIER_LABELS 
 </template>
 
 <style scoped>
-.group-head { flex-wrap: nowrap; }
+.named-grid > .named-group { display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
+@media (max-width: 767px), (orientation: portrait) {
+  .named-group { height: clamp(20rem, 54dvh, 36rem); }
+}
+.named-group[data-drop] { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.named-group[data-drop=over] { background: var(--accent-soft); }
 .group-head > .row { flex: none; }
 .group-filter { flex-wrap: wrap; }
 .group-filter input { min-height: 36px; }
 .group-filter .select-menu { flex: 0 1 180px; min-width: 0; }
+.named-table { flex: 1; min-height: 96px; overflow-y: auto; scrollbar-gutter: stable; scroll-padding-block-start: 40px;
+  margin-inline: calc(-1 * var(--gutter)); border-radius: 0; background: var(--panel); }
+.named-table :deep(th) { position: sticky; inset-block-start: 0; background: var(--panel); box-shadow: inset 0 -1px var(--line); }
+.named-table :deep(.table-empty) { margin: 0; padding: var(--gutter); }
+.named-group[data-pinned] :deep(.row-actions .icon-button:not(:disabled)) { color: var(--accent); }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
+.pager > span { text-align: center; }
 @container (max-width: 559px) {
   .group-filter input { flex-basis: 100%; }
   .group-filter .select-menu { flex: 1 1 0; }
 }
-.blank { display: grid; place-items: center; min-width: 0; padding: 0 8px; overflow: hidden; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
+@container (max-width: 270px) {
+  .pager { display: grid; grid-template-columns: 1fr 1fr; }
+  .pager > span { grid-row: 1; grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .pager button, .group-filter input { min-height: 44px; }
+}
 </style>

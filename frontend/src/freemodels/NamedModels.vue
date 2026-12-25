@@ -58,14 +58,14 @@ function add() {
   adding.value = true
 }
 
-function togglePin(choice: FreeModel, event: Event) {
-  pressOnly(event.currentTarget as HTMLElement)
+function togglePin(choice: FreeModel, button: HTMLElement) {
+  pressOnly(button)
   void setPinned(choice, !choice.pinned)
 }
 
 function drop(pinned: boolean) {
   const choice = dragged.value
-  dragged.value = undefined // the dragged tile moves away, so it may never report dragend
+  dragged.value = undefined // the dragged row moves away, so it may never report dragend
   if (choice) void setPinned(choice, pinned)
 }
 </script>
@@ -90,9 +90,11 @@ function drop(pinned: boolean) {
 <style scoped>
 .evidence-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
 .evidence-head h2 { margin: 0; }
-@media (min-width: 768px) {
-  .named-grid { display: flex; flex-direction: column; align-items: stretch; }
-  .named-grid > :last-child { display: flex; flex-direction: column; flex: 1 1 320px; min-height: 320px; contain: size; }
-  .named-grid > :last-child :deep(.freemodels-named-models) { flex: 1; min-height: 0; align-content: start; overflow-y: auto; scrollbar-gutter: stable; }
+.named-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+@media (orientation: landscape) {
+  .named-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) and (orientation: landscape) {
+  .named-grid { flex: 1 0 370px; contain: size; }
 }
 </style>

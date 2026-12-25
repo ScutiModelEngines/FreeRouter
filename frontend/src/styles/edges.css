@@ -7,9 +7,4 @@
 /* The picture of the last icon button ends at the right edge; its press area reaches past it. */
 :is(.tiers-head > .row, .dash-head, .chart-panel > header, .page .tools) > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
 
-/* Cards inside a panel: one padding, one text edge. */
-/* The icon follows the name, so the name starts at the edge. */
-.freemodels-status .freemodels-named-models .freemodels-tier { grid-template-columns: minmax(0, 1fr) 17px; }
-.freemodels-named-models .freemodels-tier-icon { order: 1; }
-
 .bench-option { padding: 12px 16px; }

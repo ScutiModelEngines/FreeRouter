@@ -28,9 +28,3 @@ const named = computed(() => data.value?.named_models ?? [])
     <RoutingDialog ref="dialog" :tiers="tiers" :named="named" :strategy="data?.strategy ?? []" :named-strategy="data?.named_strategy ?? []" />
   </div>
 </template>
-
-<style scoped>
-/* .page is a grid with its own gap, so the panel's block margins would double it. */
-.page > :deep(.named-grid) { margin: 0; }
-@media (min-width: 768px) { .page > :deep(.named-grid) { flex: 1 0 auto; } }
-</style>
