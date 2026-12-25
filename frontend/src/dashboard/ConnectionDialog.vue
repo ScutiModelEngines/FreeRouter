@@ -4,7 +4,7 @@ import type { Connection } from '../api/api'
 import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
 import PasswordField from '../ui/PasswordField.vue'
-import ConfirmDialog from './ConfirmDialog.vue'
+import AccountList from './AccountList.vue'
 import { press } from '../ui/usePress'
 import { errorText, useApi } from './util'
 
@@ -13,25 +13,27 @@ const emit = defineEmits<{ 'update:open': [open: boolean]; saved: [] }>()
 
 const api = useApi()
 const id = useId()
-const form = reactive({ url: '', key: '' })
+const form = reactive({ url: '', key: '', name: '' })
 const error = ref('')
 const busy = ref(false)
 const submit = ref<HTMLButtonElement>()
-const removing = ref(false)
+const adder = ref<HTMLButtonElement>()
+const keyField = ref<InstanceType<typeof PasswordField>>()
 watch(() => props.open, () => {
-  Object.assign(form, { url: props.connection?.url ?? '', key: '' })
+  Object.assign(form, { url: props.connection?.url ?? '', key: '', name: '' })
   error.value = ''
 })
 
 async function save() {
   if (busy.value) return
-  const url = form.url.trim(), key = form.key.trim()
+  const url = form.url.trim()
   error.value = url ? '' : 'Enter the address.'
   if (error.value) return
   busy.value = true
   await press(submit.value!, async () => {
     try {
-      await api.saveConnection(props.connection!.id, { url, ...(key ? { key } : {}) })
+      await api.saveConnection(props.connection!.id, { url })
+      if (form.key.trim()) await addKey()
       emit('saved')
       emit('update:open', false)
     } catch (caught) {
@@ -42,10 +44,28 @@ async function save() {
   busy.value = false
 }
 
-async function removeKey() {
-  // Sends the saved address, so an unsaved edit of the field is not stored along the way.
-  await api.saveConnection(props.connection!.id, { url: props.connection!.url, key: '' })
-  emit('saved')
+async function addKey() {
+  const name = form.name.trim()
+  await api.addAccount(props.connection!.id, { key: form.key.trim(), ...(name ? { name } : {}) })
+  Object.assign(form, { key: '', name: '' })
+}
+
+async function add() {
+  if (busy.value) return
+  error.value = form.key.trim() ? '' : 'Paste the key.'
+  if (error.value) return keyField.value?.focus()
+  busy.value = true
+  await press(adder.value!, async () => {
+    try {
+      await addKey()
+      emit('saved')
+      keyField.value?.focus()
+    } catch (caught) {
+      error.value = errorText(caught)
+      throw caught
+    }
+  }, { lazy: true, tip: 'Added' })
+  busy.value = false
 }
 </script>
 
@@ -55,13 +75,16 @@ async function removeKey() {
       <h2 :id="`${id}-title`">{{ connection?.label }} connection</h2>
       <label :for="`${id}-url`">Address</label>
       <input :id="`${id}-url`" v-model="form.url" type="url" autocomplete="off" spellcheck="false" :placeholder="connection?.default_url"
-        :aria-invalid="!!error" :aria-describedby="`${id}-error`">
-      <label :for="`${id}-key`">Key</label>
+        :aria-invalid="!!error && !form.url.trim()" :aria-describedby="`${id}-error`">
+      <h3>Accounts</h3>
+      <AccountList :connection="connection" @changed="emit('saved')" />
+      <label :for="`${id}-name`">Name of a new account</label>
+      <input :id="`${id}-name`" v-model="form.name" maxlength="40" autocomplete="off" placeholder="Optional">
+      <label :for="`${id}-key`">Its API key</label>
       <span class="row">
-        <PasswordField :id="`${id}-key`" v-model="form.key" secret="key" autofocus autocomplete="new-password"
-          :placeholder="connection?.has_key ? 'Saved. Type to replace it.' : 'Paste the key'" />
-        <button v-if="connection?.has_key" class="icon-button error" type="button" :aria-label="`Remove the ${connection.label} key`"
-          title="Remove key" @click="removing = true"><Icon name="trash" /></button>
+        <PasswordField :id="`${id}-key`" ref="keyField" v-model="form.key" secret="key" autofocus autocomplete="new-password"
+          placeholder="Paste the key" :aria-describedby="`${id}-error`" @keydown.enter.prevent="add" />
+        <button ref="adder" class="icon-button" type="button" aria-label="Add account" title="Add account" @click="add"><Icon name="plus" /></button>
       </span>
       <p :id="`${id}-error`" class="field-error" role="alert">{{ error }}</p>
       <div class="dialog-actions">
@@ -70,12 +93,10 @@ async function removeKey() {
       </div>
     </form>
   </AppDialog>
-  <ConfirmDialog v-model:open="removing" title="Remove this key?" action="Remove key" :work="removeKey">
-    FreeRouter forgets the saved {{ connection?.label }} key.
-  </ConfirmDialog>
 </template>
 
 <style scoped>
+h3 { margin-block-start: 8px; font-size: 15px; }
 .field-error { min-height: 1lh; }
 .primary { min-width: 88px; }
 </style>

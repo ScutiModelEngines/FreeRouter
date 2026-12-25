@@ -14,6 +14,11 @@ const internal = computed(() => /^https?:\/\/[^./]+(\/|$)/.test(props.connection
 const portText = computed(() => props.port === null ? 'None' : count(props.port))
 
 const button = ref<HTMLButtonElement>()
+const keyText = computed(() => {
+  const { accounts, has_key, needs_key } = props.connection
+  if (accounts.length > 1) return `${accounts.length} accounts`
+  return has_key ? 'Saved' : needs_key ? 'Not saved' : 'Not needed'
+})
 const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connected' })
 </script>
 
@@ -35,7 +40,7 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
     <dl>
       <div class="wide"><dt>{{ internal ? 'Internal address' : 'Address' }}</dt><dd class="mono" :title="connection.url">{{ connection.url || 'Not set' }}</dd></div>
       <div><dt>Server port</dt><dd>{{ portText }}</dd></div>
-      <div><dt>Key</dt><dd>{{ connection.has_key ? 'Saved' : connection.needs_key ? 'Not saved' : 'Not needed' }}</dd></div>
+      <div><dt>{{ connection.accounts.length > 1 ? 'Keys' : 'Key' }}</dt><dd>{{ keyText }}</dd></div>
       <div><dt>Usable routes</dt><dd>{{ count(routes) }}</dd></div>
     </dl>
     <p class="small message" :class="{ error: test && !test.busy && !test.ok }">{{ test && !test.busy ? test.message : test ? 'Asking for the model list.' : state.text === 'Needs a key' ? 'Save a key before you test.' : 'Not tested since this page opened.' }}</p>

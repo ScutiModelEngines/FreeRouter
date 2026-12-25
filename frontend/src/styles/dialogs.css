@@ -16,6 +16,7 @@ dialog[data-size] .dialog-body { flex: 1; display: grid; align-content: start; g
 
 dialog::backdrop { background: var(--scrim); }
 dialog h2 { margin-bottom: 8px; }
+.sheet-grab { display: none; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .dialog-actions button:not(.icon-button) { min-width: 88px; }
 

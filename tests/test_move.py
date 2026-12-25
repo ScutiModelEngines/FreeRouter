@@ -14,6 +14,7 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 
+from freerouter.accounts import Accounts
 from freerouter.api import account, connections, move
 from freerouter.auth import COOKIE, Auth
 from freerouter.errors import RouterError
@@ -39,7 +40,8 @@ class Site:
         self.pins, self.pinned = PinStore(folder), PinnedModels(folder)
         self.client_id = self.auth.clients.create("bridge")["id"]
         self.app = Starlette(routes=[
-            *account.routes(self.auth), *connections.routes(self.auth, self.sources, self.registry, httpx.AsyncClient()),
+            *account.routes(self.auth), *connections.routes(self.auth, self.sources, self.registry, httpx.AsyncClient(),
+                                                           Accounts(), lambda provider: None),
             *move.routes(self.auth, self.sources, self.registry, self.pins, self.pinned),
         ], exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
 

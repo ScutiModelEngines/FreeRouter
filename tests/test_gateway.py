@@ -7,6 +7,7 @@ import pytest
 
 from freerouter.errors import RouterError
 from freerouter.gateway import ATTEMPT_TIMEOUT, MIN_ATTEMPT_TIMEOUT, Gateway
+from freerouter.limits import rate_error
 from freerouter.live import MAX_ROUTE_SESSIONS, LiveRoutes
 from freerouter.pins import PinStore
 from freerouter.registry import RouteEvidence, RouteKey, connection_fingerprint
@@ -140,3 +141,52 @@ def test_live_routes_are_per_scope_and_bounded():
     for number in range(MAX_ROUTE_SESSIONS):
         live.note(f"b:{number}", KEY)
     assert live.view("a:s")["route"] is None
+
+
+def by_key(answers, seen):
+    def answer(request):
+        key = request.headers["authorization"].removeprefix("Bearer ")
+        seen.append(key)
+        return answers[key]()
+    return answer
+
+
+async def test_a_limited_or_refused_account_hands_over_to_the_next():
+    seen, registry = [], FakeRegistry()
+    source = Source("omniroute", OMNI.url, OMNI.key, ("second", "third"))
+    answers = {"mock-key": lambda: httpx.Response(429, headers={"retry-after": "600"}, json={}),
+               "second": lambda: httpx.Response(401, json={}),
+               "third": lambda: httpx.Response(200, text='data: {"choices": [{"delta": {"content": "hi"}}]}\n\n')}
+    async with httpx.AsyncClient(transport=httpx.MockTransport(by_key(answers, seen))) as http:
+        gateway = Gateway(registry, lambda: [source], http)
+        for _ in range(2):
+            response, chunks = await gateway.open_answer(evidence(), {"model": "m"})
+            assert (await anext(chunks))["choices"]
+            await chunks.aclose()
+            await response.aclose()
+        assert seen == ["mock-key", "second", "third", "third"] and not registry.cooled
+
+        # A limit in the middle of an answer rests its account; with none left the route rests too.
+        broken = rate_error("omniroute", time.time() + 900)
+        broken.answered = response
+        await gateway.record_failure(KEY, broken, None)
+        assert registry.cooled == [pytest.approx(600, abs=5)]
+
+        # The limit says when the first account is free again.
+        answers["mock-key"] = lambda: httpx.Response(429, headers={"retry-after": "1200"}, json={})
+        with pytest.raises(RouterError) as caught:
+            await gateway.open_answer(evidence(), {"model": "m"})
+    assert seen[4:] == ["mock-key"] and caught.value.cooldown_until - time.time() == pytest.approx(900, abs=5)
+
+
+async def test_a_limit_inside_a_200_answer_moves_to_the_next_account():
+    seen = []
+    source = Source("omniroute", OMNI.url, OMNI.key, ("second",))
+    answers = {"mock-key": lambda: httpx.Response(
+                   200, text='data: {"error": {"code": "rate_limit_exceeded", "message": "x"}}\n\n'),
+               "second": lambda: httpx.Response(200, text='data: {"choices": [{"delta": {"content": "hi"}}]}\n\n')}
+    async with httpx.AsyncClient(transport=httpx.MockTransport(by_key(answers, seen))) as http:
+        response, chunks = await Gateway(FakeRegistry(), lambda: [source], http).open_answer(evidence(), {"model": "m"})
+        await chunks.aclose()
+        await response.aclose()
+    assert seen == ["mock-key", "second"]

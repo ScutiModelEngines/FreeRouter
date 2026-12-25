@@ -12,9 +12,11 @@ export interface ClientFields { name: string; rate?: number; expires_days?: numb
 /** `token` is the key itself, only in the answer that creates it. */
 export interface NewClient extends Client { token: string }
 
-export interface Connection { id: string; label: string; url: string; default_url: string; needs_key: boolean; has_key: boolean }
-/** No `key` keeps the saved one, "" removes it. */
-export interface ConnectionFields { url: string; key?: string }
+export interface Connection { id: string; label: string; url: string; default_url: string; needs_key: boolean; has_key: boolean; accounts: ConnectionAccount[] }
+/** One saved key. `resting`: for how many models it is at its limit now. */
+export interface ConnectionAccount { id: string; name: string; resting: number }
+export interface ConnectionFields { url: string }
+export interface AccountFields { key: string; name?: string }
 export interface ConnectionTest { ok: boolean; message: string }
 
 export type DashboardKind = 'frame' | 'proxy' | 'link'
@@ -198,6 +200,8 @@ export interface Transport {
 
   listConnections(signal?: AbortSignal): Promise<Connection[]>
   saveConnection(id: string, fields: ConnectionFields): Promise<void>
+  addAccount(id: string, fields: AccountFields): Promise<void>
+  removeAccount(id: string, accountId: string): Promise<void>
   testConnection(id: string, signal?: AbortSignal): Promise<ConnectionTest>
 
   getOverview(signal?: AbortSignal): Promise<Overview>

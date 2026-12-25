@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import type { MediaKindId } from '../api/api'
 import { useApi, usePoll } from '../dashboard/util'
+import MediaCards from '../media/MediaCards.vue'
 import MediaRow from '../media/MediaRow.vue'
 import ModelDialog from '../media/ModelDialog.vue'
+import { narrow } from '../ui/narrow'
 import '../dashboard/pages.css'
 import RetryButton from '../ui/RetryButton.vue'
 
@@ -14,12 +16,16 @@ const ready = computed(() => data.value?.kinds.filter((kind) => kind.state === '
 const target = ref<MediaKindId>()
 const kind = computed(() => data.value?.kinds.find((item) => item.id === target.value))
 const choosing = ref(false)
+function choose(id: MediaKindId) {
+  target.value = id
+  choosing.value = true
+}
 </script>
 
 <template>
   <div class="page dash">
     <h2 class="sr-only">Media</h2>
-    <section class="summary" aria-label="Summary">
+    <section v-if="!narrow" class="summary" aria-label="Summary">
       <p class="lead" role="status"><strong>{{ data ? `${ready} of ${data.kinds.length}` : '–' }}</strong> <span class="muted">kinds ready</span></p>
       <p class="small muted grow">Everything that is not chat, on the same address and client keys. These requests are counted in Analysis; their content is not saved.</p>
     </section>
@@ -27,9 +33,10 @@ const choosing = ref(false)
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
       <RetryButton v-if="!data" :retry="restart" />
     </p>
-    <div class="kinds">
+    <MediaCards v-if="narrow && (data || !error)" :kinds="data?.kinds" @choose="choose" />
+    <div v-else-if="!narrow" class="kinds">
       <ul v-if="data" aria-label="Kinds">
-        <MediaRow v-for="item in data.kinds" :key="item.id" :kind="item" @choose="target = item.id; choosing = true" />
+        <MediaRow v-for="item in data.kinds" :key="item.id" :kind="item" @choose="choose(item.id)" />
       </ul>
       <template v-else-if="!error">
         <div v-for="n in 8" :key="n" class="ghost" />

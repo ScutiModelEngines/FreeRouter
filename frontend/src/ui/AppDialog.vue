@@ -58,6 +58,7 @@ function onClose() {
 
 <template>
   <dialog ref="dialog" :aria-labelledby="labelledby" :aria-label="label" :closedby="dismissible ? undefined : 'none'" @pointerdown="onPointerDown" @click="onClick" @cancel="onCancel" @close="onClose">
+    <span class="sheet-grab" aria-hidden="true" />
     <h2 v-if="title">{{ title }}</h2>
     <slot />
   </dialog>

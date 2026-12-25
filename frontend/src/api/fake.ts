@@ -52,6 +52,7 @@ export function fakeTransport(): Transport {
     if (value === undefined) throw new ApiError(message, 404)
     return value
   }
+  const connection = (id: string) => find(connections.find((item) => item.id === id), 'Unknown provider.')
   const run = (id: string) => find(runs.get(id), 'Unknown benchmark.')
 
   return {
@@ -96,13 +97,21 @@ export function fakeTransport(): Transport {
 
     async listConnections() { return copy(connections) },
     async saveConnection(id, fields) {
-      const row = find(connections.find((item) => item.id === id), 'Unknown provider.')
-      row.url = fields.url
-      if (fields.key !== undefined) row.has_key = fields.key !== ''
+      connection(id).url = fields.url
+    },
+    async addAccount(id, { name }) {
+      const row = connection(id)
+      row.accounts.push({ id: `a${Date.now()}`, name: name || `Account ${row.accounts.length + 1}`, resting: 0 })
+      row.has_key = true
+    },
+    async removeAccount(id, accountId) {
+      const row = connection(id)
+      row.accounts = row.accounts.filter((item) => item.id !== accountId)
+      row.has_key = row.accounts.length > 0
     },
     async testConnection(id) {
       if (id === 'omniroute') return { ok: false, message: 'Demo: the provider did not answer.' }
-      const ok = find(connections.find((item) => item.id === id), 'Unknown provider.').has_key
+      const ok = connection(id).has_key
       return { ok, message: ok ? 'Demo: connected.' : 'Demo: no key is saved.' }
     },
 

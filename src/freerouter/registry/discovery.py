@@ -15,6 +15,7 @@ from .model import (OPENROUTER_PRICING_URL, PRICING_TTL, _base_url, _CatalogRout
 
 
 _CATALOG_TIMEOUT = 20.0
+_REFUSAL_TIME = 5.0  # seconds
 _WARM_UP_RETRIES = (5, 10, 20, 40, 80)  # seconds between the tries
 _DISCOVERY_TTL = 10.0
 
@@ -160,7 +161,16 @@ class DiscoveryMixin:
                             parsed.setdefault(model_id, replace(route, available=False))
                 return parsed
 
-            loaded = await asyncio.gather(*(load(router) for router in routers))
+            async def load_any(router: Source) -> dict[str, _CatalogRoute] | None:
+                """With the next account when one is refused. A slow provider is down, not refusing."""
+                started = time.monotonic()
+                for key in router.keys:
+                    parsed = await load(replace(router, key=key, others=()))
+                    if parsed is not None or time.monotonic() - started > _REFUSAL_TIME:
+                        return parsed
+                return None
+
+            loaded = await asyncio.gather(*(load_any(router) for router in routers))
         for router, parsed in zip(routers, loaded):
             if not parsed:
                 continue

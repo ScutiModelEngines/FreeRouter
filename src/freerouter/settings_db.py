@@ -47,6 +47,13 @@ class SettingsDb:
         with self._connect() as db:
             return db.execute("SELECT 1 FROM settings WHERE name = ?", (name,)).fetchone() is not None
 
+    def names(self, prefix: str) -> list[str]:
+        """The saved names that start with `prefix`, secrets too, in order."""
+        with self._connect() as db:
+            rows = db.execute("SELECT name FROM settings WHERE substr(name, 1, ?) = ? ORDER BY name",
+                              (len(prefix), prefix)).fetchall()
+        return [row[0] for row in rows]
+
     def set(self, name: str, value: str) -> None:
         self.update({name: value})
 

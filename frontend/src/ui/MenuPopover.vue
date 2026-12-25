@@ -142,6 +142,7 @@ onBeforeUnmount(stopWatching)
   <div ref="menu" class="menu" popover @beforetoggle="clearPlacement" @toggle="onToggle"
     @keydown="onKeydown" @pointerover="hover" @pointerout="hover" @click="beside">
     <div ref="body" class="menu-body" @scroll.passive="updateFade">
+      <span class="sheet-grab" aria-hidden="true" />
       <span ref="indicator" class="menu-indicator" aria-hidden="true" />
       <p v-if="narrow && $attrs['aria-label']" class="menu-title" aria-hidden="true">{{ $attrs['aria-label'] }}</p>
       <slot />

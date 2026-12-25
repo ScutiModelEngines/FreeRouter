@@ -2,6 +2,7 @@
 import { computed, inject, ref } from 'vue'
 import { transportKey, type FreeModel, type FreeModels } from '../api/api'
 import { routeTotals } from '../lib/freemodels-ui'
+import CardCarousel from '../ui/CardCarousel.vue'
 import Icon from '../ui/Icon.vue'
 import MenuPopover from '../ui/MenuPopover.vue'
 import { narrow } from '../ui/narrow'
@@ -16,6 +17,8 @@ const api = inject(transportKey)!
 
 const tiers = computed(() => props.data?.tiers ?? [])
 const cards = computed(() => tierCards(tiers.value))
+const ids = computed(() => cards.value.map(({ choice }) => choice.id))
+const card = (id: string) => cards.value.find(({ choice }) => choice.id === id)!
 
 const warning = ref<HTMLButtonElement>()
 const totals = computed(() => routeTotals(tiers.value))
@@ -38,7 +41,7 @@ function refresh(event: Event) {
 </script>
 
 <template>
-  <section class="connections-section status-block">
+  <section class="connections-section status-block smart-tiers">
     <div class="tiers-head">
       <div>
         <h3>Smart tiers</h3>
@@ -60,10 +63,10 @@ function refresh(event: Event) {
         <button type="button" class="icon-button" aria-label="Refresh status" title="Refresh status" @click="refresh"><Icon name="retry" /></button>
       </div>
     </div>
-    <div v-if="narrow && data" class="card-grid">
-      <ModelCard v-for="{ choice, routes } in cards" :key="choice.id" :choice="choice" :routes="routes" @click="emit('open', choice)" />
-      <p v-if="!cards.length" class="small muted">No FreeModels tier status was reported.</p>
-    </div>
+    <CardCarousel v-if="narrow && cards.length" class="tier-carousel" label="Smart tiers" :items="ids">
+      <template #default="{ item }"><ModelCard :choice="card(item).choice" :routes="card(item).routes" @click="emit('open', card(item).choice)" /></template>
+    </CardCarousel>
+    <span v-else-if="narrow && !data && loading" class="tier-blank freemodels-skeleton" aria-hidden="true" />
     <div v-else class="freemodels-tiers smart-tier-list" :aria-busy="loading ? 'true' : undefined">
       <template v-if="!data && loading">
         <div v-for="n in 4" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
@@ -93,6 +96,17 @@ function refresh(event: Event) {
 
 <style scoped>
 .tiers-badge { width: auto; }
+/* The neighbours of the middle card run off both screen edges. */
+.tier-carousel { margin-inline: calc(-1 * var(--page)) calc(var(--sb) - var(--page)); }
+/* No panel on phones, and the count and the buttons stand below the dots of the cards. */
+@media (max-width: 767px) {
+  .freemodels-status .smart-tiers.status-block { padding: 0; border-radius: 0; background: none; }
+  .smart-tiers .tiers-head { display: contents; }
+  .smart-tiers .tiers-head > .row { order: 1; justify-content: flex-end; margin-block-start: -12px; }
+  .smart-tiers .tiers-badge { order: -1; margin-inline-end: auto; }
+  .smart-tiers .tiers-head > .row > .icon-button:first-child { margin-inline-start: 0; }
+}
+.tier-blank { height: 226px; border-radius: 12px; }
 .expired-note { max-width: 280px; margin: 0; padding: 6px 8px; line-height: 1.5; }
 .expired-action { display: flex; justify-content: flex-end; padding: 2px 8px 6px; }
 </style>

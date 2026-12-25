@@ -69,7 +69,7 @@ function saved() {
     <section class="summary" aria-label="Providers">
       <div class="grow">
         <h3>Providers</h3>
-        <p class="small muted">The gateways FreeRouter sends requests to. Save a key for each one, then test the link.</p>
+        <p class="small muted">The gateways FreeRouter sends requests to. Each key counts as its own account: when one reaches its limit, the next one answers.</p>
       </div>
       <p class="ready" role="status"><template v-if="links"><strong>{{ ready }}</strong> <span class="muted">of {{ links.length }} ready</span></template></p>
       <button ref="allButton" class="primary" type="button" :disabled="!testable.length" @click="runAll">Test all</button>

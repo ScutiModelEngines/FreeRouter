@@ -1,6 +1,10 @@
-"""The saved provider connections: URL and key per provider, and the FreeLLMAPI dashboard login."""
+"""The saved provider connections: URL and keys per provider, and the FreeLLMAPI dashboard login.
+
+The first key is `source.<provider>.key`. Each further one is `source.<provider>.account.<id>`, with its name beside it.
+"""
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
@@ -9,6 +13,9 @@ from .settings_db import SettingsDb
 
 _LOGIN_EMAIL = "freellmapi.login.email"
 _LOGIN_PASSWORD = "freellmapi.login.password"
+FIRST = "first"  # the ID of the account whose key the connection fingerprint uses
+MAX_ACCOUNTS = 20
+MAX_NAME = 40
 
 
 @dataclass(frozen=True)
@@ -16,6 +23,28 @@ class Source:
     name: str
     url: str
     key: str = field(repr=False)
+    others: tuple[str, ...] = field(default=(), repr=False)  # keys of the further accounts
+
+    @property
+    def keys(self) -> tuple[str, ...]:
+        return self.key, *self.others
+
+
+@dataclass(frozen=True)
+class Account:
+    id: str
+    name: str
+    key: str = field(repr=False)
+
+
+def _clean_key(key: object) -> str:
+    if not isinstance(key, str):
+        raise ValueError("The key must be text.")
+    key = key.strip()
+    # A key goes into an HTTP header.
+    if not (key.isascii() and key.isprintable()):
+        raise ValueError("The key has characters that cannot be sent. Paste it again.")
+    return key
 
 
 def normalise_url(value: str) -> str | None:
@@ -53,8 +82,57 @@ class SourceStore:
             url = normalise_url(self._url(provider_id))
             key = self._db.get_secret(f"source.{provider_id}.key") or ""
             if url and (key or not PROVIDERS[provider_id].needs_key):
-                sources.append(Source(provider_id, url, key))
+                others = tuple(self._db.get_secret(name) or "" for name in self._further(provider_id)) if key else ()
+                sources.append(Source(provider_id, url, key, tuple(filter(None, others))))
         return sources
+
+    def _further(self, provider_id: str) -> list[str]:
+        """The setting names of the keys after the first, oldest first."""
+        return [name for name in self._db.names(f"source.{provider_id}.account.") if not name.endswith(".name")]
+
+    def accounts(self, provider_id: str) -> list[Account]:
+        first = self._db.get_secret(f"source.{provider_id}.key")
+        if not first:
+            return []
+        found = [Account(FIRST, self._db.get(f"source.{provider_id}.key.name") or "Account 1", first)]
+        for name in self._further(provider_id):
+            if key := self._db.get_secret(name):
+                found.append(Account(name.rsplit(".", 1)[1], self._db.get(f"{name}.name") or "Account", key))
+        return found
+
+    def add_account(self, provider_id: str, key: str, name: str = "") -> None:
+        key = _clean_key(key)
+        if not key:
+            raise ValueError("Paste the key.")
+        if not isinstance(name, str) or len(name.strip()) > MAX_NAME or not name.strip().isprintable():
+            raise ValueError(f"The name can have {MAX_NAME} characters at most.")
+        saved = self.accounts(provider_id)
+        if any(account.key == key for account in saved):
+            raise ValueError("This key is already saved.")
+        if len(saved) >= MAX_ACCOUNTS:
+            raise ValueError(f"A provider can have {MAX_ACCOUNTS} accounts at most.")
+        used = {account.name for account in saved}
+        name = name.strip() or next(label for number in range(len(saved) + 1, 99)
+                                    if (label := f"Account {number}") not in used)
+        # Zero-padded time, so the names sort in the order they were added.
+        place = f"source.{provider_id}.account.{time.time_ns():020d}" if saved else f"source.{provider_id}.key"
+        self._db.update({f"{place}.name": name}, {place: key})
+
+    def remove_account(self, provider_id: str, account_id: str) -> bool:
+        """The next account takes the place of a removed first one. False for an unknown ID."""
+        saved = self.accounts(provider_id)
+        account = next((item for item in saved if item.id == account_id), None)
+        if account is None:
+            return False
+        first = f"source.{provider_id}.key"
+        gone = first if account_id == FIRST else f"source.{provider_id}.account.{account_id}"
+        if account_id == FIRST and len(saved) > 1:
+            heir = saved[1]
+            gone = f"source.{provider_id}.account.{heir.id}"
+            self._db.update({f"{first}.name": heir.name}, {first: heir.key}, remove=(gone, f"{gone}.name"))
+        else:
+            self._db.update(remove=(gone, f"{gone}.name"))
+        return True
 
     def view(self) -> list[dict]:
         """Every provider's connection for the UI. Never a key."""
@@ -64,7 +142,7 @@ class SourceStore:
                 for provider in PROVIDERS.values()]
 
     def save(self, provider_id: str, url: str, key: str | None = None) -> None:
-        """`key` None keeps the saved key, "" removes it."""
+        """`key` None keeps the saved keys, "" removes the first one."""
         if provider_id not in PROVIDERS:
             raise ValueError("Unknown provider.")
         clean = normalise_url(url) if isinstance(url, str) else None
@@ -75,16 +153,12 @@ class SourceStore:
         if key is None:
             self._db.update(values)
             return
-        if not isinstance(key, str):
-            raise ValueError("The key must be text.")
-        key = key.strip()
-        # A key goes into an HTTP header.
-        if not (key.isascii() and key.isprintable()):
-            raise ValueError("The key has characters that cannot be sent. Paste it again.")
+        key = _clean_key(key)
         if key:
             self._db.update(values, {name: key})
         else:
-            self._db.update(values, remove=(name,))
+            self._db.update(values)
+            self.remove_account(provider_id, FIRST)
 
     def login(self) -> tuple[str, str] | None:
         email = self._db.get_secret(_LOGIN_EMAIL)

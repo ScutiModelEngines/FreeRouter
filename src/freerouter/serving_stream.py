@@ -13,7 +13,6 @@ import anyio
 import httpx
 from starlette.responses import JSONResponse, Response
 
-from .answer_start import started_answer
 from .errors import RouterError
 from .gateway import Gateway, timed_out
 from .limits import cooldown_until, is_exhaustion, rate_error
@@ -108,7 +107,7 @@ class Relay:
             self._live.note(turn.scope, evidence.key)
             try:
                 payload = turn.first_payload if first else turn.build(evidence, images=images)
-                work = self._begin(evidence, payload)
+                work = self._gateway.open_answer(evidence, payload)
                 if not remaining:  # the last route gets all the time it needs
                     response, turn.chunks = await work
                 else:
@@ -145,10 +144,6 @@ class Relay:
                 first = False
         raise RouterError(503, "No FreeModels route answered.")
 
-    async def _begin(self, evidence: RouteEvidence, payload: dict) -> tuple[httpx.Response, AsyncIterator[dict]]:
-        response = await self._gateway.open_chat(evidence, payload)
-        return response, await started_answer(evidence.key.router, response)
-
     async def frames(self, turn: Turn, translator: ChatStream, opening: Opening) -> AsyncIterator[bytes]:
         message = {**translator.message, "content": []}
         translator._started = True  # ChatStream has no public start; avoids a duplicate message_start
@@ -178,7 +173,7 @@ class Relay:
                     try:
                         out = translator.feed(chunk)
                     except RouterError as error:
-                        raise self._stream_error(route, error, chunk, upstream.headers) from None
+                        raise self._stream_error(route, error, chunk, upstream) from None
                     if turn.pending:
                         await self._save_pins(turn, evidence)
                     for event in out:
@@ -211,7 +206,7 @@ class Relay:
                         try:
                             translator.feed(chunk)
                         except RouterError as error:
-                            raise self._stream_error(route, error, chunk, response.headers) from None
+                            raise self._stream_error(route, error, chunk, response) from None
                 translator.finish()
                 result = translator.result()
             finally:
@@ -231,9 +226,11 @@ class Relay:
         turn.pending.clear()
 
     @staticmethod
-    def _stream_error(route: RouteKey, error: RouterError, chunk: dict, headers: httpx.Headers) -> RouterError:
+    def _stream_error(route: RouteKey, error: RouterError, chunk: dict, response: httpx.Response) -> RouterError:
         if is_exhaustion(error.status, chunk):
-            return rate_error(route.router, cooldown_until(headers, chunk, time.time()))
+            limit = rate_error(route.router, cooldown_until(response.headers, chunk, time.time()))
+            limit.answered = response  # type: ignore[attr-defined]
+            return limit
         return error
 
     async def _record_broken(self, turn: Turn, route: RouteKey, error: Exception,

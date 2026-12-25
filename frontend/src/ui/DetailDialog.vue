@@ -25,7 +25,7 @@ function run(action: RowAction, button: HTMLElement) {
     <p v-if="note" class="muted small">{{ note }}</p>
     <dl class="facts"><slot /></dl>
     <div v-if="main.length" class="dialog-actions">
-      <button v-for="(action, index) in main" :key="action.id" class="primary" type="button" :autofocus="!index" :disabled="action.disabled" @click="run(action, $event.currentTarget as HTMLElement)">{{ action.label }}</button>
+      <button v-for="(action, index) in main" :key="action.id" :class="index === main.length - 1 ? 'primary' : 'secondary'" type="button" :autofocus="index === main.length - 1" :disabled="action.disabled" @click="run(action, $event.currentTarget as HTMLElement)">{{ action.label }}</button>
     </div>
   </AppDialog>
 </template>

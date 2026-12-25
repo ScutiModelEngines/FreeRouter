@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { MediaKind } from '../api/api'
-import { providerLabel, relative, when } from '../dashboard/util'
-import DetailDialog from '../ui/DetailDialog.vue'
+import { providerLabel } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
-import { modelName, stateOf } from './state'
+import MediaDetails from './MediaDetails.vue'
+import { lastUse, modelName, stateOf } from './state'
 
 const props = defineProps<{ kind: MediaKind }>()
 const emit = defineEmits<{ choose: [] }>()
 
 const state = computed(() => stateOf(props.kind))
-const last = computed(() => {
-  const item = props.kind.last
-  if (!item) return 'Not used since the last restart'
-  return item.ok ? `${(item.ms / 1000).toFixed(1)} s, ${relative(item.at)}` : `Failed ${relative(item.at)}`
-})
+const last = computed(() => lastUse(props.kind))
 const open = ref(false)
 </script>
 
@@ -37,14 +33,7 @@ const open = ref(false)
       <RouterLink class="icon-button" :to="`/playground/${kind.id}`" :aria-label="`Test ${kind.label} in the Playground`" title="Test in the Playground"><Icon name="playground" /></RouterLink>
       <button class="icon-button" type="button" aria-haspopup="dialog" :disabled="!kind.options" :aria-label="`Choose the ${kind.label} model`" title="Choose model" @click="emit('choose')"><Icon name="edit" /></button>
     </div>
-    <DetailDialog v-model:open="open" :title="kind.label" :note="kind.path">
-      <dt>Status</dt><dd>{{ state.text }}</dd>
-      <dt>Model</dt><dd>{{ kind.current ? modelName(kind.current) : 'No model' }}</dd>
-      <template v-if="kind.current"><dt>Provider</dt><dd>{{ providerLabel(kind.current.router) }}</dd><dt>Picked</dt><dd>{{ kind.chosen ? 'By you' : 'Automatically' }}</dd></template>
-      <dt>To choose from</dt><dd>{{ kind.options }}</dd>
-      <dt>Last use</dt><dd :title="when(kind.last?.at)">{{ last }}</dd>
-      <template v-if="kind.last?.message"><dt>Message</dt><dd>{{ kind.last.message }}</dd></template>
-    </DetailDialog>
+    <MediaDetails v-model:open="open" :kind="kind" />
   </li>
 </template>
 

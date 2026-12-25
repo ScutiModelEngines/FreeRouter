@@ -12,6 +12,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from ..accounts import Accounts
 from ..auth import Auth
 from ..errors import RouterError
 from ..limits import cooldown_until, is_exhaustion, rate_error
@@ -55,9 +56,10 @@ def _with_text(content: bytes, data: dict) -> bytes:
 
 class Media:
     def __init__(self, load_sources: Callable[[], list[Source]], http: httpx.AsyncClient, settings: SettingsDb,
-                 auth: Auth, log: SessionLog | None = None) -> None:
+                 auth: Auth, log: SessionLog | None = None, accounts: Accounts | None = None) -> None:
         self._load_sources = load_sources
         self._http = http
+        self._accounts = accounts or Accounts()
         self._settings = settings
         self._auth = auth
         self._log = log
@@ -196,7 +198,9 @@ class Media:
             started = time.monotonic()
             trace.attempt(RouteKey(route.router, route.model_id, route.router))
             try:
-                response = await self._ask(kind, by_name[route.router], route, body)
+                source = by_name[route.router]
+                response = await self._accounts.call(
+                    source, f"{kind.id}/{route.model_id}", lambda key: self._ask(kind, source, key, route, body))
             except RouterError as error:
                 late = getattr(error, "late", False)
                 trace.attempt_ended(outcome_of(error, late))
@@ -209,6 +213,10 @@ class Media:
             self._success(kind, route, started)
             return response
         raise failure
+
+    def wake(self, provider: str) -> None:
+        """A new account of the provider may answer where the others are limited."""
+        self._resting = {place: until for place, until in self._resting.items() if place[1].router != provider}
 
     def _note(self, kind: Kind, route: MediaRoute, started: float, message: str | None) -> None:
         self._last[kind.id] = {"at": time.time(), "ok": message is None, "router": route.router,
@@ -226,7 +234,7 @@ class Media:
             self._resting[kind.id, route] = getattr(error, "cooldown_until", time.time() + REST)
         self._note(kind, route, started, error.message)
 
-    async def _ask(self, kind: Kind, source: Source, route: MediaRoute, body: Body) -> Response:
+    async def _ask(self, kind: Kind, source: Source, key: str, route: MediaRoute, body: Body) -> Response:
         if kind.id == "search":
             body = Body(search.request(body.fields, route.router))
         model = None if route.model_id == AUTO and not kind.names_auto else route.model_id
@@ -234,7 +242,7 @@ class Media:
             async with asyncio.timeout(kind.timeout):
                 async with self._http.stream(
                         "POST", f"{_base_url(source.url)}{kind.path}", **body.request(model),
-                        headers={"authorization": f"Bearer {source.key}"}, timeout=kind.timeout) as response:
+                        headers={"authorization": f"Bearer {key}"}, timeout=kind.timeout) as response:
                     if response.status_code != 200:
                         raise self._refusal(route, response, parse_json(await read_limited(response)))
                     return self._reply(kind, route, response, await _read_answer(response))
@@ -255,7 +263,9 @@ class Media:
         # The provider's own words can quote the request, and this message is logged.
         said = (f"could not serve the request (HTTP {status}). Check its keys and its request log."
                 if status >= 500 else f"refused the request (HTTP {status}).")
-        return RouterError(status if status in REQUEST_FAULT else 502, f"The {route.router} route {said}")
+        refusal = RouterError(status if status in REQUEST_FAULT else 502, f"The {route.router} route {said}")
+        refusal.key_refused = status in (401, 403)  # type: ignore[attr-defined]
+        return refusal
 
     @staticmethod
     def _reply(kind: Kind, route: MediaRoute, response: httpx.Response, content: bytes) -> Response:

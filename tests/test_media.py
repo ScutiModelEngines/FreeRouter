@@ -39,7 +39,7 @@ class Providers:
         answer = self.answers.get(host, httpx.Response(500))
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return answer(request) if callable(answer) else answer
 
 
 @pytest.fixture
@@ -242,3 +242,15 @@ def test_pages_answer_from_an_old_list_while_a_request_waits_for_the_new_one(mon
             assert not catalog._loading
 
     asyncio.run(run())
+
+
+def test_a_limited_account_hands_over_before_another_provider_is_asked(site):
+    SourceStore(SettingsDb(site.folder)).add_account("freellmapi", "k3")
+    site.providers.answers = {"free": lambda request: httpx.Response(
+        200, json={"data": [{"b64_json": "x"}]}) if request.headers["authorization"] == "Bearer k3"
+        else httpx.Response(429, headers={"retry-after": "600"})}
+    for _ in range(2):
+        answer = site.post("/v1/images/generations", json={"prompt": "a cat"})
+        assert answer.headers["x-freerouter-provider"] == "freellmapi"
+    keys = [request.headers["authorization"] for _, request in site.providers.asked]
+    assert keys == ["Bearer k1", "Bearer k3", "Bearer k3"]

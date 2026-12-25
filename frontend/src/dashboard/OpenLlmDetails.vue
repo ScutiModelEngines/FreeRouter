@@ -17,7 +17,7 @@ const connection = computed(() => data.value?.find((item) => item.id === props.p
       <dl class="dash-facts">
         <dt>Connection</dt><dd>{{ provider.connected ? 'Connected' : 'Not connected' }}</dd>
         <dt>Address</dt><dd>{{ connection?.url ?? 'No data' }}</dd>
-        <dt>Key</dt><dd>{{ connection ? (connection.has_key ? 'Saved' : 'Not saved') : 'No data' }}</dd>
+        <dt>Key</dt><dd>{{ connection ? (connection.accounts.length > 1 ? `${connection.accounts.length} accounts` : connection.has_key ? 'Saved' : 'Not saved') : 'No data' }}</dd>
         <dt>Usable routes</dt><dd>{{ count(provider.available) }}</dd>
         <dt>Disabled routes</dt><dd>{{ count(provider.disabled) }}</dd>
         <dt>Cooled routes</dt><dd>{{ count(provider.cooled) }}</dd>

@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { ApiError, transportKey } from '../api/api'
 import type { Overview, SessionRow, Transport } from '../api/api'
 import { fakeTransport } from '../api/fake'
+import { narrow } from '../ui/narrow'
 import { keyState, when } from '../dashboard/util'
 import { byDay } from '../sessions/format'
 import AppDialog from '../ui/AppDialog.vue'
@@ -87,12 +88,14 @@ test('every signed-in page renders the demo data without an error', async () => 
   }
 })
 
-test('connections: test all skips a provider without a key, and saving sends a key only when one was typed', async () => {
+test('connections: test all skips a provider without a key, and each key is added as its own account', async () => {
   const testConnection = vi.fn(async (id: string) => ({ ok: id !== 'omniroute', message: id === 'omniroute' ? 'refused' : 'Connected.' }))
   const saveConnection = vi.fn(async () => {})
+  const addAccount = vi.fn(async () => {})
+  const removeAccount = vi.fn(async () => {})
   const rows = await fakeTransport().listConnections()
-  rows.find((row) => row.id === 'freeclaudecode')!.has_key = false
-  const { page } = await open('/connections', { testConnection, saveConnection, listConnections: async () => rows })
+  Object.assign(rows.find((row) => row.id === 'freeclaudecode')!, { has_key: false, accounts: [] })
+  const { page } = await open('/connections', { testConnection, saveConnection, addAccount, removeAccount, listConnections: async () => rows })
   const card = (name: string) => page.findAll('.link-card').find((item) => item.find('h3').text() === name)!
   expect(card('FreeClaudeCode').text()).toContain('Needs a key')
   expect(card('OmniRoute').text()).toContain('Down')
@@ -118,7 +121,22 @@ test('connections: test all skips a provider without a key, and saving sends a k
   await form.find('input[autocomplete="new-password"]').setValue(' new ')
   await form.trigger('submit')
   await flushPromises()
-  expect(saveConnection).toHaveBeenLastCalledWith('omniroute', { url: 'http://omniroute:20128', key: 'new' })
+  expect(addAccount).toHaveBeenLastCalledWith('omniroute', { key: 'new' })
+  await vi.waitFor(() => expect(form.find('[data-pressing]').exists()).toBe(false), 3000)
+
+  expect(card('OpenLLM').text()).toContain('Keys3 accounts')
+  await page.find('[aria-label="Edit OpenLLM"]').trigger('click')
+  const dialog = page.findAll('dialog form').find((item) => item.text().includes('OpenLLM connection'))!
+  expect(dialog.text()).toContain('WorkAt its limit')
+  await dialog.find('input[maxlength="40"]').setValue('Fourth')
+  await dialog.find('input[autocomplete="new-password"]').setValue('k4')
+  await dialog.find('[aria-label="Add account"]').trigger('click')
+  await flushPromises()
+  expect(addAccount).toHaveBeenLastCalledWith('openllm', { key: 'k4', name: 'Fourth' })
+  await dialog.find('[aria-label="Remove Work"]').trigger('click')
+  await page.findAll('button').find((button) => button.text() === 'Remove account')!.trigger('click')
+  await flushPromises()
+  expect(removeAccount).toHaveBeenLastCalledWith('openllm', 'a1')
 })
 
 test('dashboard tiles link to their provider, unknown numbers are words, a failed refresh keeps the data', async () => {
@@ -483,11 +501,13 @@ test('the dashboard shows every provider and its labels while loading, then five
 test('the routes page switches lists with the segmented button', async () => {
   const overview = await fakeTransport().getOverview()
   const { page, router } = await open('/routes')
-  expect(page.findAll('tbody tr')).toHaveLength(50)
+  expect(page.findAll('.route-list li')).toHaveLength(50)
+  await page.get('.route-list .row-open').trigger('click')
+  expect(page.get('dialog').text()).toContain('First token')
   await router.push(page.findAll('.segmented a')[1].attributes('href')!)
   await flushPromises()
   expect(page.find('.segmented [aria-current]').text()).toBe('Active cooldowns')
-  expect(page.findAll('tbody tr')).toHaveLength(overview.cooldowns.length)
+  expect(page.findAll('.route-list li')).toHaveLength(overview.cooldowns.length)
 })
 
 test('the routes page shows 50 routes at a time and starts each list at its first page', async () => {
@@ -496,10 +516,10 @@ test('the routes page shows 50 routes at a time and starts each list at its firs
   let cooldowns = many(120)
   const { page, router } = await open('/routes/cooldowns', { getOverview: async () => ({ ...overview, recent_routes: [], cooldowns }) })
   const next = () => page.findAll('.pager button')[1]
-  expect(page.findAll('tbody tr')).toHaveLength(50)
+  expect(page.findAll('.route-list li')).toHaveLength(50)
   await next().trigger('click')
   await next().trigger('click')
-  expect(page.findAll('tbody tr')).toHaveLength(20)
+  expect(page.findAll('.route-list li')).toHaveLength(20)
   expect(page.find('.pager').text()).toContain('101–120 of 120')
   expect(next().attributes('disabled')).toBeDefined()
   cooldowns = many(60)
@@ -602,6 +622,25 @@ test('media: a chosen model is saved and shown, and each kind links to its test'
   expect(page.find('.media-row').text()).toContain('bge-m3')
   expect(page.find('a[aria-label^="Test Rerank"]').attributes('href')).toBe('/playground/rerank')
   page.unmount()
+})
+
+test('media on phones: cards stand in groups, and one that needs a model asks for it at once', async () => {
+  narrow.value = true
+  try {
+    const { page, router } = await open('/media')
+    const group = (name: string) => page.findAll(`.media-group[aria-label="${name}"] .media-card`)
+    await vi.waitFor(() => expect(page.findAll('.media-group h3').map((title) => title.text())).toEqual(['Needs setup', 'Available', 'Unavailable']))
+    expect(['Needs setup', 'Available', 'Unavailable'].map((name) => group(name).length)).toEqual([2, 6, 1])
+    await group('Needs setup')[0].trigger('click')
+    await vi.waitFor(() => expect(page.findAll('.option')).toHaveLength(3))
+    await page.findAll('.option')[0].trigger('click')
+    await vi.waitFor(() => expect(group('Available')).toHaveLength(7))
+    await group('Unavailable')[0].trigger('click')
+    await page.findAll('.dialog-actions button').find((button) => button.text() === 'Test')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/playground/video')
+    page.unmount()
+  } finally { narrow.value = false }
 })
 
 test('playground: every kind has its own example, runs, and keeps its input and answer', async () => {

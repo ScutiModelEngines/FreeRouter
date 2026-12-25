@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import RouteTable from '../dashboard/RouteTable.vue'
+import RouteList from '../dashboard/RouteList.vue'
 import { useApi, usePoll } from '../dashboard/util'
 import PageNav from '../ui/PageNav.vue'
 import { usePages } from '../ui/usePages'
@@ -34,7 +34,7 @@ watch(kind, () => { page.value = 0 })
       {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
       <RetryButton v-if="!data" :retry="restart" />
     </p>
-    <RouteTable v-if="data || !error" :key="`${kind} ${page}`" :kind="kind" :overview="data" :limit="PAGE_SIZE" :offset="offset" />
+    <RouteList v-if="data || !error" :key="`${kind} ${page}`" :kind="kind" :overview="data" :limit="PAGE_SIZE" :offset="offset" />
     <PageNav v-model:page="page" :total="total" :size="PAGE_SIZE" />
     <p v-if="!data && !error" class="sr-only" role="status">Loading routes…</p>
   </div>
@@ -43,8 +43,6 @@ watch(kind, () => { page.value = 0 })
 <style scoped>
 .segmented { flex: none; width: min(100%, 340px); }
 @media (max-width: 767px) { .segmented { width: 100%; } }
-/* Only the table scrolls. It ends at its last row when everything fits. */
+/* Only the list scrolls. It ends at its last row when everything fits. */
 .routes-page { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
-.table-wrap { min-height: 120px; overflow-y: auto; scrollbar-gutter: stable; }
-.table-wrap :deep(th) { position: sticky; top: 0; z-index: 2; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
 </style>

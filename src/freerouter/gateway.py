@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from importlib.metadata import version
-from typing import Any
+from typing import Any, TypeVar
 
 import anyio
 import httpx
 
+from .accounts import Accounts
+from .answer_start import started_answer
 from .errors import RouterError
 from .limits import cooldown_until, error_code_strings, is_exhaustion, rate_error
 from .registry import Registry, RouteEvidence, RouteKey, connection_fingerprint
@@ -22,6 +24,8 @@ ATTEMPT_TIMEOUT = 30.0  # seconds a route may take to start its answer while oth
 MIN_ATTEMPT_TIMEOUT = 10.0  # floor of the timeout learned from a route's own first-token time
 _USER_AGENT = f"freerouter/{version('freerouter')}"
 
+T = TypeVar("T")
+
 
 def timed_out(error: BaseException) -> bool:
     """True when a timeout raised the error; Python keeps the cause in __context__, also after `from None`."""
@@ -30,10 +34,11 @@ def timed_out(error: BaseException) -> bool:
 
 class Gateway:
     def __init__(self, registry: Registry, load_sources: Callable[[], list[Source]],
-                 http: httpx.AsyncClient) -> None:
+                 http: httpx.AsyncClient, accounts: Accounts | None = None) -> None:
         self._registry = registry
         self._load_sources = load_sources  # blocking: always called through asyncio.to_thread
         self._http = http
+        self._accounts = accounts or Accounts()
 
     def _find_source(self, name: str) -> Source | None:
         try:
@@ -44,6 +49,21 @@ class Gateway:
 
     async def open_chat(self, evidence: RouteEvidence, payload: dict[str, Any],
                         timeout: float | None = None) -> httpx.Response:
+        async def opened(response: httpx.Response) -> httpx.Response:
+            return response
+
+        return await self._open(evidence, payload, timeout, opened)
+
+    async def open_answer(self, evidence: RouteEvidence,
+                          payload: dict[str, Any]) -> tuple[httpx.Response, AsyncIterator[dict]]:
+        """Like open_chat, but a limit inside a 200 answer also moves on to the next account."""
+        async def started(response: httpx.Response) -> tuple[httpx.Response, AsyncIterator[dict]]:
+            return response, await started_answer(evidence.key.router, response)
+
+        return await self._open(evidence, payload, None, started)
+
+    async def _open(self, evidence: RouteEvidence, payload: dict[str, Any], timeout: float | None,
+                    check: Callable[[httpx.Response], Awaitable[T]]) -> T:
         route = evidence.key
         label = route.router
         source = await asyncio.to_thread(self._find_source, route.router)
@@ -54,8 +74,19 @@ class Gateway:
             self._registry.invalidate_discovery()  # the cached catalog saw an older connection
             raise RouterError(409, f"The {label} connection no longer has current free-route verification.",
                               final=True)
+
+        async def send(key: str) -> T:
+            response = await self._post(source, key, payload, timeout)
+            response.extensions["account"] = (source, key, route.model_id)  # for a limit in the middle of the answer
+            return await check(response)
+
+        return await self._accounts.call(source, route.model_id, send)
+
+    async def _post(self, source: Source, key: str, payload: dict[str, Any],
+                    timeout: float | None) -> httpx.Response:
+        label = source.name
         url = f"{_base_url(source.url)}/v1/chat/completions"
-        headers = {"authorization": f"Bearer {source.key}", "accept": "text/event-stream",
+        headers = {"authorization": f"Bearer {key}", "accept": "text/event-stream",
                    "user-agent": _USER_AGENT}
         kwargs: dict[str, Any] = {"json": payload, "headers": headers}
         if timeout is not None:
@@ -75,9 +106,11 @@ class Gateway:
                 raise RouterError(502, f"The {label} connection redirects. Set the final URL.", final=True)
             data = parse_json(await read_limited(response))
             if is_exhaustion(response.status_code, data):
-                raise rate_error(route.router, cooldown_until(response.headers, data, time.time()))
+                raise rate_error(label, cooldown_until(response.headers, data, time.time()))
             if response.status_code in (401, 403):
-                raise RouterError(response.status_code, f"The {label} connection refused the request.", final=True)
+                refused = RouterError(response.status_code, f"The {label} connection refused the request.", final=True)
+                refused.key_refused = True  # type: ignore[attr-defined]
+                raise refused
             if 400 <= response.status_code < 500:
                 if "context_length_exceeded" in error_code_strings(data):
                     too_long = RouterError(400, "prompt is too long: The selected FreeModels route rejected the context.",
@@ -112,6 +145,11 @@ class Gateway:
         if elapsed is not None and timed_out(error):
             await self.record_timeout(route, elapsed)
         until = getattr(error, "cooldown_until", None)
+        answered = getattr(error, "answered", None)
+        if until is not None and answered is not None:  # it broke off, so only its account is known to be limited
+            until = self._accounts.rest(*answered.extensions["account"], until)
+            if until is None:
+                return
         if until is not None:
             await self._apply_cooldown(route, until)
         elif error.status == 502 or (rest_rejected and getattr(error, "route_rejected", False)

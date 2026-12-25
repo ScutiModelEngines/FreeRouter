@@ -194,6 +194,23 @@ class StoreMixin:
 
         await self._mutate(change)
 
+    async def wake(self, router: str) -> None:
+        """A new account may answer where the others are limited, so the provider's cooldowns end."""
+        def change(state: dict) -> None:
+            state["cooldowns"] = {name: until for name, until in state["cooldowns"].items()
+                                  if name.split(":")[1] != router}
+
+        await self._mutate(change)
+
+    async def rebind(self, before: str, after: str) -> None:
+        """The first account of a connection was removed and the next took its place: its evidence stays."""
+        def change(state: dict) -> None:
+            state["evidence"] = {
+                key_id: {**item, "connection_fingerprint": after} if item["connection_fingerprint"] == before else item
+                for key_id, item in state["evidence"].items()}
+
+        await self._mutate(change)
+
     # ----- learned context windows ------------------------------------
 
     @staticmethod

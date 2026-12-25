@@ -266,8 +266,10 @@ async def _turn(gateway: Gateway, evidence: RouteEvidence, payload: dict[str, An
                         translator.feed(chunk)
                     except RouterError as error:
                         if is_exhaustion(error.status, chunk):
-                            raise rate_error(evidence.key.router,
-                                             cooldown_until(response.headers, chunk, time.time())) from None
+                            limit = rate_error(evidence.key.router,
+                                               cooldown_until(response.headers, chunk, time.time()))
+                            limit.answered = response  # type: ignore[attr-defined]
+                            raise limit from None
                         raise error from None
             translator.finish()
             return translator.result()

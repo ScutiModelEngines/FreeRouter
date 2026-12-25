@@ -8,6 +8,7 @@ from seed import give_tier
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 
+from freerouter.accounts import Accounts
 from freerouter.api import account, connections, freemodels, overview
 from freerouter.auth import Auth
 from freerouter.errors import RouterError
@@ -15,7 +16,7 @@ from freerouter.pinned import PinnedModels
 from freerouter.provider_history import ProviderHistory
 from freerouter.provider_watch import ProviderWatch
 from freerouter.providers import PROVIDER_IDS
-from freerouter.registry import Registry
+from freerouter.registry import Registry, RouteEvidence, RouteKey
 from freerouter.settings_db import SettingsDb
 from freerouter.sources import SourceStore
 
@@ -35,9 +36,11 @@ class Site:
         transport = httpx.MockTransport(self.upstream)
         registry = self.registry = Registry(folder, self.sources.load, transport)
         self.http = httpx.AsyncClient(transport=transport)
+        self.accounts = Accounts()
         self.checks = ProviderHistory(folder)
         app = Starlette(routes=[
-            *account.routes(self.auth), *connections.routes(self.auth, self.sources, registry, self.http),
+            *account.routes(self.auth), *connections.routes(self.auth, self.sources, registry, self.http,
+                                                           self.accounts, lambda provider: None),
             *overview.routes(self.auth, registry, self.sources, self.http, self.checks),
             *freemodels.routes(self.auth, registry, PinnedModels(folder), self.sources),
         ], exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
@@ -151,7 +154,7 @@ async def test_every_other_route_needs_a_session_and_the_ui_header(site):
                 site.client.cookies.update(cookies)
                 answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
                 assert answer.status_code == 403, (method, path)
-    assert checked == 16
+    assert checked == 18
 
 
 async def test_first_password_then_sign_in_and_out(site):
@@ -197,6 +200,35 @@ async def test_connection_is_saved_tested_and_never_shows_its_key(site):
     for url in ("ftp://a", "http://u:p@a", "http://a:99999999", "", None, 5):
         assert (await put("/api/connections/omniroute", json={"url": url})).status_code == 400, url
     assert (await put("/api/connections/nobody", json={"url": "http://a"})).status_code == 404
+
+
+async def test_accounts_are_added_tested_apart_and_removed_without_losing_tiers(site):
+    await site.sign_in()
+    await site.connect_omniroute()
+    path = "/api/connections/omniroute"
+    key = RouteKey("omniroute", GEMINI, "provider")
+    await site.registry.put_evidence(RouteEvidence(
+        key=key, tier="light", connection_fingerprint=await site.registry.connection_fingerprint("omniroute"),
+        free_verified_until=time.time() + 3600))
+    await site.registry.cooldown(key, until=time.time() + 600)
+    assert (await site.client.post(f"{path}/accounts", json={"key": "mock-two", "name": "Work"})).status_code == 204
+    assert not (await site.registry._snapshot())["cooldowns"]
+    for body in ({"key": "mock-two"}, {"key": " "}, {"key": "a\nb"}, {"key": "x", "name": "n" * 41}, {"key": 5}):
+        assert (await site.client.post(f"{path}/accounts", json=body)).status_code == 400, body
+
+    listed = await site.client.get("/api/connections")
+    assert "mock-" not in listed.text
+    accounts = {row["id"]: row for row in listed.json()}["omniroute"]["accounts"]
+    assert [(item["name"], item["resting"]) for item in accounts] == [("Account 1", 0), ("Work", 0)]
+    tested = (await site.client.post(f"{path}/test")).json()
+    assert tested == {"ok": False, "message": "Work: The provider refused the key (HTTP 401)."}
+
+    assert (await site.client.delete(f"{path}/accounts/nobody")).status_code == 404
+    assert (await site.client.delete(f"{path}/accounts/first")).status_code == 204
+    assert [source.keys for source in site.sources.load()] == [("mock-two",)]
+    evidence = (await site.registry._snapshot())["evidence"].values()
+    assert [item["connection_fingerprint"] for item in evidence] == [
+        await site.registry.connection_fingerprint("omniroute")]
 
 
 async def test_overview_shows_unknown_as_null_and_survives_a_dead_provider(site):

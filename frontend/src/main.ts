@@ -7,6 +7,7 @@ import './styles/index.css'
 import { trackKeyboard } from './ui/keyboard'
 import { trackPlaceholders } from './ui/placeholders'
 import { trackPressFocus } from './ui/press-focus'
+import { trackSheetDrag } from './ui/sheet-drag'
 import { trackTheme } from './ui/theme'
 
 // The server sends a relative <base>, which would move with the address, so it is made absolute once.
@@ -32,4 +33,5 @@ trackTheme()
 trackPressFocus()
 trackPlaceholders()
 trackKeyboard()
+trackSheetDrag()
 void start()

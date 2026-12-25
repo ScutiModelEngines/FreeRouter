@@ -7,6 +7,7 @@ const SLIDE_MS = 520
 const SETTLE_MS = 120
 
 const track = ref<HTMLElement>()
+const row = ref<HTMLElement>()
 const count = computed(() => props.items.length)
 // Three sets, so a card has a neighbour on both sides; the row always comes to rest in the middle set.
 const cards = computed(() => count.value > 1 ? [...props.items, ...props.items, ...props.items] : props.items)
@@ -16,23 +17,23 @@ const paused = ref(false)
 const held = ref(false)
 const focused = ref(false)
 const resting = computed(() => paused.value || held.value || focused.value || props.waiting)
-let frame = 0
+let slide: Animation | undefined
 let settle: ReturnType<typeof setTimeout> | undefined
-let target: number | undefined
 
-const step = () => (track.value!.firstElementChild as HTMLElement).offsetWidth
+const step = () => (row.value!.firstElementChild as HTMLElement).offsetWidth
 function place(index: number) {
   at.value = index
   track.value!.scrollLeft = index * step()
 }
 function stop() {
-  cancelAnimationFrame(frame)
-  target = undefined
+  if (slide) slide.onfinish = null
+  slide?.cancel()
+  slide = undefined
   if (track.value) track.value.style.scrollSnapType = ''
 }
 /** Same card, middle set. All copies of a card look the same, so nobody sees this jump. */
 function centre() {
-  if (held.value || target !== undefined || count.value < 2) return
+  if (held.value || slide || count.value < 2) return
   const index = Math.round(track.value!.scrollLeft / step())
   if (index < count.value || index >= 2 * count.value) place(count.value + index % count.value)
 }
@@ -41,28 +42,26 @@ function onScroll() {
   clearTimeout(settle)
   settle = setTimeout(centre, SETTLE_MS)
 }
-// Not scrollTo({ behavior: 'smooth' }): browsers jump there when the system's animations are off.
+/** The row scrolls to its new place at once, and the browser slides it there from the old one.
+ * Setting scrollLeft on every frame stutters: it waits for the page's other work, and Safari rounds it to whole pixels. */
 function slideTo(index: number) {
   stop()
   const box = track.value!
-  const from = box.scrollLeft, way = index * step() - from, begin = performance.now()
-  target = index
+  const from = box.scrollLeft
   box.style.scrollSnapType = 'none'
-  const move = (now: number) => {
-    const part = Math.min(1, Math.max(0, now - begin) / SLIDE_MS)
-    box.scrollLeft = from + way * (1 - (1 - part) ** 3)
-    if (part < 1) frame = requestAnimationFrame(move)
-    else stop()
-  }
-  frame = requestAnimationFrame(move)
+  place(index)
+  const done = () => { stop(); centre() }
+  slide = row.value!.animate?.([{ transform: `translateX(${box.scrollLeft - from}px)` }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'cubic-bezier(.3, .7, .2, 1)' })
+  if (slide) slide.onfinish = done
+  else done()
 }
-const go = (by: number) => { if (count.value > 1 && target === undefined) slideTo(at.value + by) }
+const go = (by: number) => { if (count.value > 1 && !slide) slideTo(at.value + by) }
 
-function onHold() { held.value = true; stop() }
+function onHold() { held.value = true }
 function onRelease() { held.value = false; clearTimeout(settle); settle = setTimeout(centre, SETTLE_MS) }
 // Only the card in the middle takes presses, so one on a neighbour lands on the row.
 function onPress(event: MouseEvent) {
-  if (event.target !== track.value) return
+  if (event.target !== track.value && event.target !== row.value) return
   const { left, width } = track.value!.getBoundingClientRect()
   go(event.clientX < left + width / 2 ? -1 : 1)
 }
@@ -77,8 +76,10 @@ onBeforeUnmount(() => { stop(); clearTimeout(settle); removeEventListener('resiz
 <template>
   <section class="card-carousel" :class="{ resting }" aria-roledescription="carousel" :aria-label="label" :style="{ '--seconds': `${seconds}s` }" @focusin="onFocus" @focusout="focused = false">
     <div ref="track" class="track" @scroll.passive="onScroll" @click="onPress" @touchstart.passive="onHold" @touchend.passive="onRelease" @touchcancel.passive="onRelease">
-      <div v-for="(item, index) in cards" :key="index" class="slide" :class="{ current: index % count === current }" role="group" aria-roledescription="slide"
-        :aria-label="`${index % count + 1} of ${count}`" :inert="index !== at || undefined"><slot :item="item" /></div>
+      <div ref="row" class="row-of-cards">
+        <div v-for="(item, index) in cards" :key="index" class="slide" :class="{ current: index % count === current }" role="group" aria-roledescription="slide"
+          :aria-label="`${index % count + 1} of ${count}`" :inert="index !== at || undefined"><slot :item="item" /></div>
+      </div>
     </div>
     <div v-if="count > 1" class="controls">
       <div class="dots">
@@ -96,9 +97,10 @@ onBeforeUnmount(() => { stop(); clearTimeout(settle); removeEventListener('resiz
 
 <style scoped>
 .card-carousel { --side: 10%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
-.track { display: flex; padding-inline: var(--side); scroll-padding-inline: var(--side); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.track { padding-inline: var(--side); scroll-padding-inline: var(--side); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
-.slide { display: grid; flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; transform: scale(.9); opacity: .55; transition: transform .4s cubic-bezier(.2, .8, .2, 1), opacity .4s; will-change: transform; }
+.row-of-cards { display: flex; }
+.slide { display: grid; flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; transform: scale(.9); opacity: .55; transition: transform .52s cubic-bezier(.3, .7, .2, 1), opacity .52s; will-change: transform; }
 .slide.current { transform: none; opacity: 1; }
 .controls { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; }
 .controls > .icon-button { position: absolute; inset-inline-end: calc(var(--page) + var(--icon-edge)); }
@@ -109,6 +111,6 @@ onBeforeUnmount(() => { stop(); clearTimeout(settle); removeEventListener('resiz
 .dots i { display: block; width: 8px; height: 8px; border-radius: 999px; background: var(--edge); overflow: hidden; }
 .dots [aria-current] i { width: 32px; }
 .dots b { display: block; height: 100%; border-radius: inherit; background: var(--text); transform-origin: left; animation: card-timer var(--seconds) linear both; }
-.resting .dots b { animation-play-state: paused; }
+:root:has(dialog[open]) .dots b, .resting .dots b { animation-play-state: paused; }
 @keyframes card-timer { from { transform: translateX(-100%); } }
 </style>

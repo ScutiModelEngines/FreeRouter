@@ -10,14 +10,14 @@ export const clients: Client[] = [
   { id: 'demo0004', name: 'Demo old server', created: now - 40 * 86400, last_used: now - 12 * 86400, rate: 10, expires: now - 10 * 86400 },
 ]
 
-const connection = (id: string, label: string, url: string, has_key = true): Connection =>
-  ({ id, label, url, default_url: url, needs_key: true, has_key })
+const connection = (id: string, label: string, url: string, names = ['Account 1']): Connection =>
+  ({ id, label, url, default_url: url, needs_key: true, has_key: true, accounts: names.map((name, index) => ({ id: `a${index}`, name, resting: index === 1 ? 3 : 0 })) })
 
 export const connections: Connection[] = [
   connection('freellmapi', 'FreeLLMAPI', 'http://freellmapi:3001'),
   connection('omniroute', 'OmniRoute', 'http://omniroute:20128'),
   connection('freeclaudecode', 'FreeClaudeCode', 'http://fcc:80'),
-  connection('openllm', 'OpenLLM', 'https://www.openllm.sh'),
+  connection('openllm', 'OpenLLM', 'https://www.openllm.sh', ['Personal', 'Work', 'Spare']),
 ]
 
 export const strategy = [

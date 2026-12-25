@@ -21,6 +21,7 @@ from .api import autoprobe as autoprobe_api
 from .api import media as media_api
 from .api import playground
 from .api import sessions as sessions_api
+from .accounts import Accounts
 from .auth import Auth
 from .autoprobe import AutoProbe
 from .benchmark import Benchmarks
@@ -122,7 +123,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     http = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(30, read=600, write=60),
                              follow_redirects=False, trust_env=False)
     registry = Registry(data_dir, sources.load, transport)
-    gateway = Gateway(registry, sources.load, http)
+    accounts = Accounts()
+    gateway = Gateway(registry, sources.load, http, accounts)
     pins = PinStore(data_dir)
     pinned = PinnedModels(data_dir)
     previews = Previews()
@@ -134,7 +136,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     watch = ProviderWatch(registry, sources.load, http, history)
     stalls = Stalls()
     freezes = FreezeWatch(stalls)
-    media = Media(sources.load, http, settings, auth, session_log)
+    media = Media(sources.load, http, settings, auth, session_log, accounts)
     serving = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval, log=session_log, media=media)
     trial = Serving(registry, gateway, pins, LiveRoutes(), pinned, auth, ping_interval=1)  # its pings show the progress
 
@@ -180,7 +182,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *media_api.routes(auth, media),
             *playground.routes(auth, trial),
             *account.routes(auth),
-            *connections.routes(auth, sources, registry, http),
+            *connections.routes(auth, sources, registry, http, accounts, media.wake),
             *overview.routes(auth, registry, sources, http, history),
             *freemodels.routes(auth, registry, pinned, sources),
             *benchmarks.routes(auth),

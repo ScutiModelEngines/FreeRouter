@@ -75,6 +75,8 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
 
     listConnections: (signal) => get('connections', signal),
     saveConnection: (id, fields) => put('connections/' + part(id), fields),
+    addAccount: (id, fields) => post(`connections/${part(id)}/accounts`, fields),
+    removeAccount: (id, accountId) => remove(`connections/${part(id)}/accounts/${part(accountId)}`),
     testConnection: (id, signal) => post(`connections/${part(id)}/test`, undefined, signal),
 
     getOverview: (signal) => get('overview', signal),
