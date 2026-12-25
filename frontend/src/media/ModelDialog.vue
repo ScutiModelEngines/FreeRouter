@@ -76,23 +76,25 @@ async function choose(model: MediaModel | null) {
     <div class="picker">
       <input v-model="query" type="search" autofocus placeholder="Search model or provider" aria-label="Search models" autocomplete="off" spellcheck="false">
       <p class="small muted">{{ kind?.one_model ? 'Vectors of different models do not mix, so only the model you choose answers. Changing it later means embedding your texts again.' : 'Your choice goes first. If it fails, a free model takes over.' }}</p>
-      <ul class="list" tabindex="0" :aria-label="`${kind?.label} models`" :aria-busy="!models && !error">
-        <li v-if="models && !kind?.one_model && !query && !page">
-          <button type="button" class="option" :aria-pressed="!chosen" @click="choose(null)">
-            <span class="grow"><strong>Automatic</strong><span class="small muted">Free models only</span></span>
-            <span v-if="saving === ''" class="spinner" /><Icon v-else-if="!chosen" name="check" />
-          </button>
-        </li>
-        <li v-for="model in found.slice(offset, offset + PAGE_SIZE)" :key="keyOf(model)">
-          <button type="button" class="option" :aria-pressed="keyOf(model) === chosen" @click="choose(model)">
-            <span class="grow"><strong>{{ modelName(model) }}</strong><span class="small muted">{{ providerLabel(model.router) }}</span></span>
-            <span v-if="!model.free" class="small unknown">Price not known, may cost</span>
-            <span v-if="saving === keyOf(model)" class="spinner" /><Icon v-else-if="keyOf(model) === chosen" name="check" />
-          </button>
-        </li>
-        <template v-if="!models && !error"><li v-for="n in 6" :key="n" class="ghost" /></template>
-        <li v-if="models && !found.length" class="empty muted small">{{ query ? 'No model matches.' : 'No provider offers one.' }}</li>
-      </ul>
+      <div class="scroll" tabindex="0">
+        <ul class="list" :aria-label="`${kind?.label} models`" :aria-busy="!models && !error">
+          <li v-if="models && !kind?.one_model && !query && !page">
+            <button type="button" class="option" :aria-pressed="!chosen" @click="choose(null)">
+              <span class="grow"><strong>Automatic</strong><span class="small muted">Free models only</span></span>
+              <span v-if="saving === ''" class="spinner" /><Icon v-else-if="!chosen" name="check" />
+            </button>
+          </li>
+          <li v-for="model in found.slice(offset, offset + PAGE_SIZE)" :key="keyOf(model)">
+            <button type="button" class="option" :aria-pressed="keyOf(model) === chosen" @click="choose(model)">
+              <span class="grow"><strong>{{ modelName(model) }}</strong><span class="small muted">{{ providerLabel(model.router) }}</span></span>
+              <span v-if="!model.free" class="small unknown">Price not known, may cost</span>
+              <span v-if="saving === keyOf(model)" class="spinner" /><Icon v-else-if="keyOf(model) === chosen" name="check" />
+            </button>
+          </li>
+          <template v-if="!models && !error"><li v-for="n in 6" :key="n" class="ghost" /></template>
+          <li v-if="models && !found.length" class="empty muted small">{{ query ? 'No model matches.' : 'No provider offers one.' }}</li>
+        </ul>
+      </div>
       <PageNav v-model:page="page" :total="found.length" :size="PAGE_SIZE" />
       <p class="field-error" role="alert">{{ error }} <button v-if="error && !models" class="secondary" type="button" @click="load">Retry</button></p>
     </div>
@@ -102,7 +104,8 @@ async function choose(model: MediaModel | null) {
 <style scoped>
 .picker { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .picker input { width: 100%; padding: 6px 10px; }
-.list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; border-radius: var(--radius); background: var(--surface); }
+.scroll { flex: 1; display: grid; min-height: 0; margin-inline-end: calc(-1 * var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
+.list { min-width: 0; margin: 0; padding: 0; overflow: clip; list-style: none; border-radius: var(--radius); background: var(--surface); }
 .list li + li { border-top: 1px solid var(--line); }
 .option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 0; background: none; text-align: start; }
 .option:hover { background: var(--hover); }
