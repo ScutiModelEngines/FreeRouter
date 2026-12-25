@@ -55,7 +55,7 @@
   font: 13px/1.55 "Inter Variable", system-ui, "Segoe UI", sans-serif;
 }
 
-@media (max-width: 767px) { :root { --bg: light-dark(#ffffff, #0f0f0f); --gutter: 20px; --gap: 20px; --icon-edge: -13px; } }
+@media (max-width: 767px) { :root { --bg: light-dark(#ffffff, #0f0f0f); --gutter: 20px; --gap: 20px; --icon-edge: max(-13px, var(--sb) - var(--page)); } }
 /* Touch screens draw scrollbars over the content, so they take no room. */
 @media (hover: none) and (pointer: coarse) { :root { --sb: 0px; } }
 
