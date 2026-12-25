@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
 import type { BenchmarkSnapshot, BenchmarkSummary } from '../api/api'
 import { errorText, useApi, usePoll, when } from '../dashboard/util'
 import { press } from '../ui/usePress'
@@ -28,6 +29,7 @@ const runError = ref('')
 let controller: AbortController | undefined
 
 async function open(id: string) {
+  if (id && snapshot.value?.id === id) return
   controller?.abort()
   snapshot.value = null
   runError.value = ''
@@ -45,10 +47,34 @@ onUnmounted(() => controller?.abort())
 
 async function continueRun(id: string, button: HTMLElement, label?: HTMLElement) {
   runError.value = ''
-  const result = await press(button, () => props.resume(id), { lazy: true, loading: 'Continuing', done: label && 'Continued', tip: 'Continued', label })
-  if (!result) return
-  if (result.ok) await router.push('/benchmark/results')
-  else runError.value = errorText(result.error)
+  const result = await press(button, async () => { await props.resume(id); await go('/benchmark/results') }, { lazy: true, loading: 'Continuing', done: label && 'Continued', tip: 'Continued', label })
+  if (result && !result.ok) runError.value = errorText(result.error)
+}
+
+/** Ends when the next page is on screen, so the pressed button shows loading until then. */
+async function go(to: RouteLocationRaw) {
+  await router.push(to)
+  await nextTick()
+}
+
+/** Another row was pressed, or the page was left. */
+class Stopped extends Error {}
+
+async function showResults(id: string, button: HTMLElement) {
+  const result = await press(button, async () => {
+    controller?.abort()
+    const own = controller = new AbortController()
+    runError.value = ''
+    try {
+      const found = await api.getFreeModelsBenchmark(id, own.signal)
+      own.signal.throwIfAborted()
+      snapshot.value = found
+    } catch (error) {
+      throw own.signal.aborted ? new Stopped('Stopped') : new Error(errorText(error))
+    }
+    await go({ path: '/benchmark/history', query: { run: id } })
+  }, { lazy: true, loading: 'Loading' })
+  if (result && !result.ok && !(result.error instanceof Stopped)) runError.value = errorText(result.error)
 }
 
 const COLUMNS: Column<BenchmarkSummary>[] = [
@@ -61,7 +87,7 @@ const COLUMNS: Column<BenchmarkSummary>[] = [
   { id: 'requests', label: 'Requests', width: 90, text: (run) => run.attempted },
 ]
 function actions(run: BenchmarkSummary): RowAction[] {
-  const results: RowAction = { id: 'results', label: 'See results', icon: 'table', primary: true, run: () => router.push({ path: '/benchmark/history', query: { run: run.id } }) }
+  const results: RowAction = { id: 'results', label: 'See results', icon: 'table', primary: true, run: (button) => showResults(run.id, button) }
   // Results stay last: every row has them, so their icons line up.
   return run.can_continue ? [{ id: 'continue', label: 'Continue run', icon: 'play', primary: true, disabled: props.running,
     hint: props.running ? 'A run is already active' : undefined, run: (button) => continueRun(run.id, button) }, results] : [results]

@@ -67,6 +67,8 @@ export async function press(button: HTMLElement, work: () => unknown, options: P
   let ok = true, value: unknown, error: unknown
   try { value = await work(); } catch (caught) { ok = false; error = caught }
   clearTimeout(timer || undefined)
+  // The work took the button away, for example with a page change: nothing is left to restore.
+  if (!button.isConnected) return {ok, value, error}
   button.querySelector(".press-spinner")?.remove()
   delete button.dataset.loading
   if (holder) delete holder.dataset.dots

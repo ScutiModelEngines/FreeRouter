@@ -46,6 +46,8 @@ test('a row shows three actions at most and keeps the others behind the dots', a
   expect(page.findAll('.menu button').map((button) => button.text())).toEqual(['Archive', 'Delete'])
   await page.findAll('.menu button')[1].trigger('click')
   expect(run).toHaveBeenCalledWith('Delete')
+  await page.get('.row-actions > button').trigger('click')
+  expect(page.get('.row-actions > button').attributes('data-pressed')).toBe('')
   expect(page.find('dialog').exists()).toBe(false)
   narrow.value = true
   await page.vm.$nextTick()

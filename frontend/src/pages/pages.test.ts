@@ -358,6 +358,25 @@ test('a stopped benchmark continues from its details, which stay open until it r
   page.unmount()
 })
 
+test('past results load behind their row button, and a second press changes nothing', async () => {
+  const api = fakeTransport()
+  let go = () => {}
+  const held = new Promise<void>((resolve) => { go = resolve })
+  const load = vi.fn(api.getFreeModelsBenchmark)
+  api.getFreeModelsBenchmark = async (id, signal) => { await held; signal?.throwIfAborted(); return load(id, signal) }
+  const { page, router } = await open('/benchmark/history', api)
+  await vi.waitFor(() => expect(page.find('button[aria-label^="See results:"]').exists()).toBe(true))
+  const button = page.get('button[aria-label^="See results:"]')
+  await button.trigger('click')
+  await button.trigger('click')
+  expect(button.find('.spinner').exists()).toBe(true)
+  go()
+  await vi.waitFor(() => expect(router.currentRoute.value.query.run).toBeDefined())
+  await vi.waitFor(() => expect(page.text()).toContain('Back to history'))
+  expect(load).toHaveBeenCalledTimes(1)
+  page.unmount()
+})
+
 test('live results find an active benchmark without a saved run ID', async () => {
   const api = fakeTransport()
   const { preview_id } = await api.previewFreeModelsBenchmark([], null, 5)
