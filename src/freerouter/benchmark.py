@@ -66,6 +66,11 @@ class Benchmarks:
             snapshot.pop("plan", None)
             return JSONResponse(snapshot, headers=_NO_STORE)
 
+        async def active(request: Request) -> Response:
+            await auth.require_admin(request)
+            run = self._active_run()
+            return JSONResponse(run.snapshot() if run else None, headers=_NO_STORE)
+
         async def history(request: Request) -> Response:
             await auth.require_admin(request)
             return JSONResponse({"runs": await asyncio.to_thread(self._history.list)}, headers=_NO_STORE)
@@ -86,13 +91,17 @@ class Benchmarks:
             Route("/api/freemodels/benchmark/preview", preview, methods=["POST"]),
             Route("/api/freemodels/benchmark", start, methods=["POST"]),
             Route("/api/freemodels/benchmark", history),
+            Route("/api/freemodels/benchmark/active", active),
             Route("/api/freemodels/benchmark/{id}/continue", resume, methods=["POST"]),
             Route("/api/freemodels/benchmark/{id}", get),
             Route("/api/freemodels/benchmark/{id}", delete, methods=["DELETE"]),
         ]
 
+    def _active_run(self) -> BenchmarkRun | None:
+        return next((run for run in self._runs.values() if run.state == "running"), None)
+
     def running(self) -> bool:
-        return any(run.state == "running" for run in self._runs.values())
+        return self._active_run() is not None
 
     async def shutdown(self) -> None:
         tasks: list[asyncio.Task] = []

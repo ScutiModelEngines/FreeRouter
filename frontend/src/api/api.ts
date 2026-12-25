@@ -104,6 +104,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
       }, signal),
     listFreeModelsBenchmarks: async (signal) => (await get<{ runs: BenchmarkSummary[] }>('freemodels/benchmark', signal)).runs,
     startFreeModelsBenchmark: (previewId) => post('freemodels/benchmark', { preview_id: previewId }),
+    getActiveFreeModelsBenchmark: (signal) => get('freemodels/benchmark/active', signal),
     getFreeModelsBenchmark: (id, signal) => get('freemodels/benchmark/' + part(id), signal),
     cancelFreeModelsBenchmark: (id) => remove('freemodels/benchmark/' + part(id)),
     continueFreeModelsBenchmark: (id) => post('freemodels/benchmark/' + part(id) + '/continue'),

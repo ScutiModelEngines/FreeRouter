@@ -9,7 +9,7 @@ import PageNav from '../ui/PageNav.vue'
 import { usePages } from '../ui/usePages'
 import { routerLabel } from './constants'
 
-const props = defineProps<{ title: string; snapshot: BenchmarkSnapshot | null; waiting: boolean; error: string }>()
+const props = defineProps<{ title: string; snapshot: BenchmarkSnapshot | null; waiting: boolean; checking?: boolean; error: string }>()
 const id = useId()
 const statusLine = ref<HTMLParagraphElement>()
 
@@ -29,7 +29,10 @@ const table = ref<{ toTop: () => void }>()
 watch(page, () => table.value?.toTop())
 const status = computed(() => {
   const snapshot = props.snapshot
-  if (!snapshot) return props.waiting ? 'Run started. Waiting for the first result…' : ''
+  if (!snapshot) {
+    if (props.checking) return 'Checking for an active run…'
+    return props.waiting ? 'Run started. Waiting for the first result…' : ''
+  }
   const limit = progress.value.limitRouter ? `${progress.value.limitRouter} limit` : 'provider limit'
   const names: Record<string, string> = { running: 'Testing routes', completed: 'Completed', cancelled: 'Cancelled', failed: 'Failed', limited: `Stopped on ${limit}` }
   const state = snapshot.state === 'running' && snapshot.resume_at
@@ -74,7 +77,7 @@ defineExpose({ focus: () => statusLine.value?.focus() })
       <span :class="progress.failed ? 'error' : 'muted'"><strong>{{ progress.failed }}</strong> failed</span>
     </p>
     <div class="row" :hidden="!status">
-      <span class="spinner" aria-hidden="true" :hidden="!(progress.active || (waiting && !snapshot))" />
+      <span class="spinner" aria-hidden="true" :hidden="!(progress.active || (!snapshot && (checking || waiting)))" />
       <p ref="statusLine" class="small muted" role="status" tabindex="-1">{{ status }}</p>
     </div>
     <progress v-if="progress.planned" class="bench-progress" aria-label="Benchmark routes tested"

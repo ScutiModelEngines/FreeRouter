@@ -234,6 +234,7 @@ export interface Transport {
   previewFreeModelsBenchmark(routes: BenchmarkRoute[], maxRequests: number | null, timeoutSeconds: number, options?: BenchmarkOptions, signal?: AbortSignal): Promise<BenchmarkPreview>
   startFreeModelsBenchmark(previewId: string): Promise<{ id: string }>
   listFreeModelsBenchmarks(signal?: AbortSignal): Promise<BenchmarkSummary[]>
+  getActiveFreeModelsBenchmark(signal?: AbortSignal): Promise<BenchmarkSnapshot | null>
   getFreeModelsBenchmark(id: string, signal?: AbortSignal): Promise<BenchmarkSnapshot>
   cancelFreeModelsBenchmark(id: string): Promise<BenchmarkSnapshot>
   continueFreeModelsBenchmark(id: string): Promise<BenchmarkSnapshot>

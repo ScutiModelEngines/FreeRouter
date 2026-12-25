@@ -38,7 +38,7 @@ const continueLabel = ref<HTMLSpanElement>()
 let controller: AbortController | undefined
 
 const run = useBenchmarkRun(api, () => { void props.reload().catch(() => {}) })
-const { snapshot, error: runError, running, cancelBusy } = run
+const { snapshot, error: runError, running, checking, cancelBusy } = run
 defineExpose({ running, resume: run.resume })
 const canStart = computed(() => Boolean(plan.previewId) && plan.eligible > 0 && !running.value)
 
@@ -95,7 +95,7 @@ async function start() {
   if (!canStart.value) return
   const previewId = plan.previewId
   const result = await press(startButton.value!, () => run.start(previewId),
-    { lazy: true, loading: 'Starting', done: 'Started', label: startLabel.value })
+    { lazy: true, loading: 'Starting', done: 'Run ready', label: startLabel.value })
   if (!result) return
   invalidate()
   if (!result.ok) plan.error = errorText(result.error)
@@ -171,10 +171,10 @@ async function resume() {
         <ExcludedRoutes v-if="plan.view.excluded.length" :routes="plan.view.excluded" :reasons="plan.view.reasons" />
       </div>
     </section>
-    <RunResults ref="results" title="Live results" :hidden="step !== 'results'" :snapshot="snapshot" :waiting="running" :error="runError">
+    <RunResults ref="results" title="Live results" :hidden="step !== 'results'" :snapshot="snapshot" :waiting="running" :checking="checking" :error="runError">
       <button v-if="!running && !cancelBusy && snapshot?.can_continue" ref="continueButton" class="primary" type="button"
         title="Test the remaining routes" @click="resume"><span ref="continueLabel">Continue run</span></button>
-      <button ref="cancelButton" class="secondary error" type="button" :hidden="!running && !cancelBusy"
+      <button ref="cancelButton" class="secondary error" type="button" :hidden="checking || (!running && !cancelBusy)"
         :aria-busy="cancelBusy" @click="cancel"><span ref="cancelLabel">Cancel run</span></button>
       <template #empty>No run yet. Start one from <RouterLink to="/benchmark/plan">Plan</RouterLink>.</template>
     </RunResults>

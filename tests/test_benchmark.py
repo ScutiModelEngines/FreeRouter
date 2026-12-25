@@ -74,6 +74,25 @@ async def test_preview_calls_no_model_and_checks_its_limits(bench):
         assert (await preview(bench, **bad)).status_code == 400, bad
 
 
+async def test_active_benchmark_is_discoverable_without_its_id(bench):
+    async def hang(_):
+        await asyncio.sleep(30)
+
+    active = f"{BASE}/active"
+    assert (await bench.api.get(active, headers={"Cookie": ""})).status_code == 401
+    assert (await bench.api.get(active)).json() is None
+    bench.answers = {"omni.invalid": hang, "free.invalid": hang}
+    run_id = await start(bench)
+    second = (await preview(bench)).json()
+    assert (await bench.api.post(BASE, json={"preview_id": second["preview_id"]})).status_code == 409
+    response = await bench.api.get(active)
+    live = response.json()
+    assert response.headers["cache-control"] == "no-store"
+    assert (live["id"], live["state"], live["planned_routes"]) == (run_id, "running", 2)
+    await bench.api.delete(f"{BASE}/{run_id}")
+    assert (await bench.api.get(active)).json() is None
+
+
 async def test_run_passes_one_route_and_fails_the_other(bench):
     bench.answers = {"omni.invalid": passes, "free.invalid": lambda _: sse({"content": "no tool"})}
     state = await finished(bench, await start(bench))

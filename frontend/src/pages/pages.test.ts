@@ -358,6 +358,32 @@ test('a stopped benchmark continues from its details, which stay open until it r
   page.unmount()
 })
 
+test('live results find an active benchmark without a saved run ID', async () => {
+  const api = fakeTransport()
+  const { preview_id } = await api.previewFreeModelsBenchmark([], null, 5)
+  const { id } = await api.startFreeModelsBenchmark(preview_id)
+  const { page } = await open('/benchmark/results', api)
+  await vi.waitFor(() => expect(page.text()).toContain('Testing routes'))
+  expect(page.get('button[aria-busy="false"]').text()).toBe('Cancel run')
+  expect(sessionStorage.getItem('freerouter.benchmark-run')).toBe(id)
+  page.unmount()
+})
+
+test('starting while another tab is running opens the existing benchmark', async () => {
+  const api = fakeTransport()
+  const { page, router } = await open('/benchmark/plan', api)
+  const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text))!
+  await button('Preview routing plan').trigger('click')
+  await vi.waitFor(() => expect(button('Start benchmark').attributes('disabled')).toBeUndefined())
+  const { preview_id } = await api.previewFreeModelsBenchmark([], null, 5)
+  const { id } = await api.startFreeModelsBenchmark(preview_id)
+  await button('Start benchmark').trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/benchmark/results'))
+  expect(page.text()).toContain('Testing routes')
+  expect(sessionStorage.getItem('freerouter.benchmark-run')).toBe(id)
+  page.unmount()
+})
+
 test('a benchmark goes from the plan to its results, and a past run opens from the history', async () => {
   const { page, router } = await open('/benchmark/plan')
   const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text))!

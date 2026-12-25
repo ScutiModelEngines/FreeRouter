@@ -11,6 +11,7 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
   const runId = ref(sessionStorage.getItem(RUN_KEY))
   const snapshot = shallowRef<BenchmarkSnapshot | null>(null)
   const error = ref('')
+  const checking = ref(true)
   const cancelBusy = ref(false)
   const running = computed(() => runId.value !== null && (snapshot.value?.state ?? 'running') === 'running')
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -32,28 +33,42 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
     }
   }
 
-  async function poll() {
-    if (disposed || !runId.value) return
+  async function poll(discover = false) {
+    if (disposed || (!discover && !runId.value)) return
     const own = controller = new AbortController()
+    let lookupId: string | null = null
     try {
-      const next = await api.getFreeModelsBenchmark(runId.value, own.signal)
+      const active = discover ? await api.getActiveFreeModelsBenchmark(own.signal) : null
+      if (own.signal.aborted) return
+      if (active?.id) remember(active.id)
+      lookupId = runId.value
+      const next = active ?? (lookupId ? await api.getFreeModelsBenchmark(lookupId, own.signal) : null)
       if (own.signal.aborted) return
       error.value = ''
-      apply(next)
+      if (next) apply(next)
     } catch (failure) {
       if (own.signal.aborted || failure instanceof UnauthorizedError) return
       error.value = errorText(failure)
-      if (failure instanceof ApiError && failure.status === 404) {
+      if (lookupId && failure instanceof ApiError && failure.status === 404) {
         sessionStorage.removeItem(RUN_KEY)
         runId.value = null
         return
       }
+    } finally {
+      if (discover) checking.value = false
     }
     if (running.value) timer = setTimeout(poll, POLL_MS)
   }
 
   async function start(previewId: string) {
-    follow((await api.startFreeModelsBenchmark(previewId)).id, null)
+    try {
+      follow((await api.startFreeModelsBenchmark(previewId)).id, null)
+    } catch (failure) {
+      if (!(failure instanceof ApiError) || failure.status !== 409) throw failure
+      const active = await api.getActiveFreeModelsBenchmark().catch(() => null)
+      if (!active?.id) throw failure
+      follow(active.id, active)
+    }
   }
 
   /** Test the routes a stopped run still misses. */
@@ -61,10 +76,15 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
     follow(id, await api.continueFreeModelsBenchmark(id))
   }
 
-  function follow(id: string, first: BenchmarkSnapshot | null) {
+  function remember(id: string) {
     sessionStorage.setItem(RUN_KEY, id)
-    stop()
     runId.value = id
+  }
+
+  function follow(id: string, first: BenchmarkSnapshot | null) {
+    stop()
+    checking.value = false
+    remember(id)
     snapshot.value = first
     error.value = ''
     sawRunning = true
@@ -86,10 +106,10 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
     }
   }
 
-  void poll()
+  void poll(true)
   onUnmounted(() => {
     disposed = true
     stop()
   })
-  return { runId, snapshot, error, running, cancelBusy, start, resume, cancel }
+  return { runId, snapshot, error, running, checking, cancelBusy, start, resume, cancel }
 }

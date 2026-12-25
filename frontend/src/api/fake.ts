@@ -55,6 +55,7 @@ export function fakeTransport(): Transport {
   }
   const connection = (id: string) => find(connections.find((item) => item.id === id), 'Unknown provider.')
   const run = (id: string) => find(runs.get(id), 'Unknown benchmark.')
+  const activeRun = () => [...runs.values()].find(({ snapshot }) => snapshot.state === 'running')
 
   return {
     ...fakeRecords(),
@@ -186,6 +187,7 @@ export function fakeTransport(): Transport {
     async startFreeModelsBenchmark(previewId) {
       const routes = find(previews.get(previewId), 'The preview is expired or unknown.')
       previews.delete(previewId)
+      if (activeRun()) throw new ApiError('A FreeModels benchmark is already running.', 409)
       const id = `bench_demo${++count}`
       const results: BenchmarkResult[] = []
       runs.set(id, {
@@ -203,6 +205,9 @@ export function fakeTransport(): Transport {
           can_continue: snapshot.can_continue ?? false,
         }
       })
+    },
+    async getActiveFreeModelsBenchmark() {
+      return copy(activeRun()?.snapshot ?? null)
     },
     // Each poll finishes one route.
     async getFreeModelsBenchmark(id) {
