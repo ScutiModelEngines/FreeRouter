@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { inject, reactive, ref, useId } from 'vue'
 import { transportKey } from '../api/api'
+import SelectMenu from '../ui/SelectMenu.vue'
 import { press } from '../ui/usePress'
 import { errorText, ROUTER_OPTIONS, TIER_OPTIONS } from './constants'
 
 const emit = defineEmits<{ saved: [] }>()
 const api = inject(transportKey)!
 const id = useId()
+const [ROUTERS, TIERS] = [ROUTER_OPTIONS, TIER_OPTIONS].map((options) => options.map(([value, label]) => ({ value, label })))
 
 const form = reactive({ router: 'omniroute', model: '', upstream: '', tier: 'heavy', until: '' })
 const status = ref('')
@@ -53,16 +55,12 @@ async function submit() {
   <form class="freemodels-evidence-form" novalidate @submit.prevent="submit">
     <div class="connections-fields pair">
       <div class="connections-field">
-        <label class="connections-label" :for="`${id}-router`">Provider</label>
-        <select :id="`${id}-router`" v-model="form.router" name="router">
-          <option v-for="[value, text] in ROUTER_OPTIONS" :key="value" :value="value">{{ text }}</option>
-        </select>
+        <span class="connections-label" aria-hidden="true">Provider</span>
+        <SelectMenu v-model:value="form.router" label="Provider" :options="ROUTERS" />
       </div>
       <div class="connections-field">
-        <label class="connections-label" :for="`${id}-tier`">Tier</label>
-        <select :id="`${id}-tier`" v-model="form.tier" name="tier">
-          <option v-for="[value, text] in TIER_OPTIONS" :key="value" :value="value">{{ text }}</option>
-        </select>
+        <span class="connections-label" aria-hidden="true">Tier</span>
+        <SelectMenu v-model:value="form.tier" label="Tier" :options="TIERS" />
       </div>
       <div class="connections-field wide">
         <label class="connections-label" :for="`${id}-model`">Model ID</label>

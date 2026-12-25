@@ -469,13 +469,15 @@ test('the add button of the other named models opens the evidence form, which sa
   await dialog.find('form').trigger('submit')
   expect(dialog.text()).toContain("Enter the route's model ID.")
   const [route] = (await fakeTransport().getFreeModels()).candidates
-  await dialog.find('select[name=router]').setValue(route.router)
+  await dialog.findAll('.menu button').find((item) => item.text() === 'FreeLLMAPI')!.trigger('click')
+  expect(dialog.find('[aria-label="Provider: FreeLLMAPI"]').exists()).toBe(true)
+  await dialog.findAll('.menu button').find((item) => item.text() === 'Light')!.trigger('click')
   await dialog.find('input[name=model_id]').setValue(route.model_id)
   await dialog.find('input[name=upstream_id]').setValue(route.upstream_id)
   await dialog.find('input[name=free_verified_until]').setValue(new Date(Date.now() + 172_800_000).toISOString().slice(0, 16))
   await dialog.find('form').trigger('submit')
   await vi.waitFor(() => expect(dialog.text()).toContain(`Evidence saved for ${route.model_id}.`))
-  expect(putFreeModelsEvidence).toHaveBeenCalledOnce()
+  expect(putFreeModelsEvidence).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ router: 'freellmapi', tier: 'light' }))
 })
 
 test('the expired warning renews every assignment and goes away', async () => {
