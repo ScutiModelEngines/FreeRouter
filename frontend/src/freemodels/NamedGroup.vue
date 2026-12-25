@@ -131,7 +131,7 @@ watch(filter, () => show(0))
       :pending-rows="Math.max(0, onPage.length - shown)" :empty="loaded ? (choices.length ? 'No model matches.' : empty) : undefined"
       :open="open" :actions="actions" :row-draggable="!pinning" @row-drag-start="start" @row-drag-end="emit('drag'); over = false">
       <template #identity="{ row }">
-        <BriefRowContent :icon="tierIcon(row)">
+        <BriefRowContent :icon="tierIcon(row)" :data-available="row.available ? '' : undefined">
           <button class="row-open" type="button" aria-haspopup="dialog" :title="tierLabel(row)" @click="open(row)">{{ tierLabel(row) }}</button>
           <span class="small muted">{{ summary(row) }}</span>
         </BriefRowContent>
@@ -161,6 +161,8 @@ watch(filter, () => show(0))
 .named-table :deep(tbody td) { height: 56px; padding: 10px 0; }
 .named-table :deep(.data-table .data-actions) { padding: 0; }
 .named-table :deep(.table-empty) { margin: 0; }
+.named-table :deep(.brief-badge .icon) { color: var(--muted); }
+.named-table :deep([data-available] .brief-badge .icon) { color: var(--positive); }
 .named-group[data-pinned] :deep(.row-actions .icon-button:not(:disabled)) { color: var(--accent); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
 .pager > span { text-align: center; }
