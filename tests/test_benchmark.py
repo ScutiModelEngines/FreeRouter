@@ -6,16 +6,17 @@ import httpx
 import pytest
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
-from test_serving import CATALOG, MODEL, SOURCES, Service, sse
+from serving_site import CATALOG, MODEL, SOURCES, Service, sse
 
-from freerouter import benchmark_log
+from freerouter.benchmark import log as benchmark_log
+from freerouter.api import benchmark as benchmark_api
 from freerouter.auth import COOKIE
-from freerouter.benchmark import Benchmarks
-from freerouter.benchmark_log import BenchmarkLog
+from freerouter.benchmark.service import Benchmarks
+from freerouter.benchmark.log import BenchmarkLog
 from freerouter.errors import RouterError
 from freerouter.gateway import Gateway
 from freerouter.previews import Previews
-from freerouter.probe import BenchmarkRun
+from freerouter.benchmark.run import BenchmarkRun
 from freerouter.registry import RouteEvidence, RouteKey
 
 BASE = "/api/freemodels/benchmark"
@@ -36,7 +37,7 @@ async def bench(tmp_path):
     service = Service(tmp_path)
     benchmarks = Benchmarks(service.registry, Gateway(service.registry, lambda: SOURCES, service.http), Previews(),
                             BenchmarkLog(tmp_path))
-    app = Starlette(routes=benchmarks.routes(service.auth), exception_handlers={
+    app = Starlette(routes=benchmark_api.routes(service.auth, benchmarks), exception_handlers={
         RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
     token = await service.auth.setup(service.auth.admin._issue_code(), "correct horse battery")
     service.api = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box",
@@ -125,7 +126,7 @@ def test_the_history_keeps_only_the_newest_runs(tmp_path, monkeypatch):
 
 async def test_a_disabled_route_is_tested_only_when_asked_and_never_joins_smart(bench, monkeypatch):
     monkeypatch.setitem(CATALOG, "free.invalid", {"id": "beta", "owned_by": "gateway", "available": False})
-    bench.registry.invalidate_discovery()
+    bench.registry.catalog.invalidate()
     bench.answers = {"omni.invalid": passes, "free.invalid": passes}
     left_out = (await preview(bench)).json()
     assert [row["router"] for row in left_out["eligible"]] == ["omniroute"]
@@ -239,4 +240,4 @@ async def test_a_rate_limit_rests_a_route_without_failing_it(bench):
             await asyncio.sleep(0.02)
     assert keys and not await bench.registry.eligible("light")  # they rest
     for key in keys:
-        assert [item["passed"] for item in await bench.registry.observations(key)] == [True]
+        assert [item["passed"] for item in await bench.registry.records.observations(key)] == [True]

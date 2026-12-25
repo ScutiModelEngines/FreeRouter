@@ -254,7 +254,7 @@ def _alias_targets(row: dict) -> tuple[bool, str | None]:
     return True, target
 
 
-def _reject_row_row(router: str, row: dict, combo_names: set[str]) -> bool:
+def _not_a_chat_model(row: dict) -> bool:
     if any(_truthy(source.get(name)) for source in (row, _meta(row))
            for name in ("isCombo", "is_combo", "is_combo_alias")):
         return True

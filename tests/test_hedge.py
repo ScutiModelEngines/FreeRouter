@@ -3,7 +3,7 @@ import asyncio
 
 import httpx
 import pytest
-from test_serving import TOOL, recorded, service, sse  # noqa: F401  (fixtures)
+from serving_site import TOOL, sse
 
 from freerouter.choices import order_by_strategy
 
@@ -27,7 +27,7 @@ def quick_hedge(monkeypatch):
 
 @pytest.mark.parametrize("stream", [True, False])
 @pytest.mark.parametrize("slow_wins", [True, False])
-async def test_a_second_route_is_asked_next_to_a_slow_one(recorded, quick_hedge, stream, slow_wins):  # noqa: F811
+async def test_a_second_route_is_asked_next_to_a_slow_one(recorded, quick_hedge, stream, slow_wins):
     stopped = []
 
     def after(seconds, text):
@@ -41,7 +41,7 @@ async def test_a_second_route_is_asked_next_to_a_slow_one(recorded, quick_hedge,
         return answer
 
     first = (await recorded.registry.eligible("light"))[0].key
-    before = len(await recorded.registry.observations(first))
+    before = len(await recorded.registry.records.observations(first))
     recorded.answers = {"omni.invalid": after(0.3 if slow_wins else 5, "omni"),
                         "free.invalid": after(5 if slow_wins else 0, "free")}
     answer = await asyncio.wait_for(recorded.ask(stream=stream), 3)
@@ -52,12 +52,12 @@ async def test_a_second_route_is_asked_next_to_a_slow_one(recorded, quick_hedge,
     assert [(item.router, item.outcome) for item in recorded.records[0].attempts] == [
         (names[loser], "superseded"), (names[winner], "answered")]
     assert (await recorded.route())["route"]["router"] == names[winner]
-    seen = await recorded.registry.observations(first)
+    seen = await recorded.registry.records.observations(first)
     assert len(seen) == before + slow_wins and seen[-1]["passed"]  # losing is no failure
     assert first in [item.key for item in await recorded.registry.eligible("light")]
 
 
-async def test_a_failure_leaves_the_other_route_running(recorded, quick_hedge):  # noqa: F811
+async def test_a_failure_leaves_the_other_route_running(recorded, quick_hedge):
     async def slow(_):
         await asyncio.sleep(0.4)
         return sse({"content": "omni"})
@@ -66,7 +66,7 @@ async def test_a_failure_leaves_the_other_route_running(recorded, quick_hedge): 
     assert [item.outcome for item in recorded.records[0].attempts] == ["error", "answered"]
 
 
-async def test_tool_results_stay_with_their_route(service, quick_hedge):  # noqa: F811
+async def test_tool_results_stay_with_their_route(service, quick_hedge):
     service.answers = {"omni.invalid": lambda _: sse({"tool_calls": [{
         "index": 0, "id": "up_1", "type": "function", "function": {"name": "look", "arguments": "{}"}}]},
         finish="tool_calls"), "free.invalid": lambda _: sse({"content": "free"})}
@@ -83,39 +83,39 @@ async def test_tool_results_stay_with_their_route(service, quick_hedge):  # noqa
 
 
 @pytest.mark.parametrize("stream", [True, False])
-async def test_a_silent_answer_ends_and_rests_its_route(service, monkeypatch, stream):  # noqa: F811
-    monkeypatch.setattr("freerouter.hedge.STALL_LIMIT", 0.2)
+async def test_a_silent_answer_ends_and_rests_its_route(service, monkeypatch, stream):
+    monkeypatch.setattr("freerouter.serving.hedge.STALL_LIMIT", 0.2)
     closed = []
     key = (await service.registry.eligible("light"))[0].key
     service.answers = {"omni.invalid": silent_after("half", closed)}
     answer = await asyncio.wait_for(service.ask(stream=stream), 3)
     assert "went silent" in answer.text and closed == [True]
-    assert (await service.registry.observations(key))[-1]["kind"] == "timeout"
+    assert (await service.registry.records.observations(key))[-1]["kind"] == "timeout"
     assert key not in [item.key for item in await service.registry.eligible("light")]
 
 
-async def test_silence_in_a_held_answer_moves_to_the_next_route(service, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("freerouter.hedge.STALL_LIMIT", 0.2)
+async def test_silence_in_a_held_answer_moves_to_the_next_route(service, monkeypatch):
+    monkeypatch.setattr("freerouter.serving.hedge.STALL_LIMIT", 0.2)
     service.answers = {"omni.invalid": silent_after("{", []), "free.invalid": lambda _: sse({"content": "free"})}
     assert "free" in (await asyncio.wait_for(service.ask(stream=True, tools=[TOOL]), 3)).text
 
 
-async def test_the_total_limit_ends_the_search_without_blame(service, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("freerouter.hedge.START_LIMIT", 0.4)
-    monkeypatch.setattr("freerouter.hedge.MIN_START", 0.1)
+async def test_the_total_limit_ends_the_search_without_blame(service, monkeypatch):
+    monkeypatch.setattr("freerouter.serving.hedge.START_LIMIT", 0.4)
+    monkeypatch.setattr("freerouter.serving.hedge.MIN_START", 0.1)
     key = (await service.registry.eligible("light"))[0].key
-    before = len(await service.registry.observations(key))
+    before = len(await service.registry.records.observations(key))
 
     async def never(_):
         await asyncio.sleep(9)
     service.answers = {"omni.invalid": never, "free.invalid": never}
     answer = await asyncio.wait_for(service.ask(stream=False), 3)
     assert answer.status_code == 503 and "started to answer" in answer.text and "omniroute" in answer.text
-    assert len(await service.registry.observations(key)) == before
+    assert len(await service.registry.records.observations(key)) == before
     assert key in [item.key for item in await service.registry.eligible("light")]
 
 
-async def test_the_provider_gets_an_opaque_session_id(service):  # noqa: F811
+async def test_the_provider_gets_an_opaque_session_id(service):
     seen = []
 
     def answer(request):

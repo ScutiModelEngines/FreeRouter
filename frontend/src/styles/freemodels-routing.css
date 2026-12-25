@@ -1,4 +1,4 @@
-/* FreeModels routing dialog, evidence and status dialog bits. From ClaudeBridge web/connections.css. */
+/* Routing dialog and evidence form. */
 .freemodels-routing-dialog { gap: 16px; }
 .freemodels-routing-dialog .routing-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .freemodels-routing-dialog .routing-head h2 { font-size: 24px; font-weight: 650; letter-spacing: -.035em; margin: 0 0 5px; }
@@ -10,7 +10,6 @@
 .freemodels-routing-dialog .routing-metric strong { font-size: 22px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
 .freemodels-routing-dialog .routing-metric:first-child strong { color: var(--positive); }
 .freemodels-routing-dialog .routing-section { display: grid; gap: 10px; padding: 14px; min-width: 0; background: var(--bg); border-radius: var(--radius); }
-.freemodels-routing-dialog .routing-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .freemodels-routing-dialog .routing-section h3 { font-size: 15px; font-weight: 650; margin: 0 0 3px; }
 .freemodels-routing-dialog .routing-routes { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; min-width: 0; }
 .freemodels-routing-dialog .routing-route { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(91px, auto) 70px 69px; gap: 10px; align-items: center; min-width: 0; padding: 10px 11px; background: var(--surface); border-radius: var(--radius); }

@@ -39,7 +39,7 @@ async def test_only_a_failed_verified_route_is_probed_until_the_budget_ends(tmp_
     assert await probes.run_once() is None  # both passed just now
 
     for evidence in await registry.eligible("light"):
-        await registry.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
+        await registry.records.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
     monkeypatch.setattr(autoprobe, "FAILED_AGE", -1)
     running[0] = True
     assert await probes.run_once() is None  # a manual benchmark has priority
@@ -57,7 +57,7 @@ async def test_a_manual_benchmark_stops_a_running_probe(tmp_path, monkeypatch):
     registry = Registry(tmp_path, lambda: SOURCES, httpx.MockTransport(upstream))
     await give_tier(registry, "omniroute", VERIFIED)
     for evidence in await registry.eligible("light"):
-        await registry.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
+        await registry.records.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
     running, stopped = [False], []
 
     async def probe(registry, gateway, run, evidence):

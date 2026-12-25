@@ -4,7 +4,7 @@ import json
 
 import httpx
 import pytest
-from test_serving import MODEL, Service, sse
+from serving_site import MODEL, Service, sse
 
 from freerouter.openai import ResponsesWire
 

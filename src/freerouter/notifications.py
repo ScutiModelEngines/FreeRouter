@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from .benchmark_log import BenchmarkLog
-from .provider_history import DOWN_AFTER, MAX_GAP, ProviderHistory
+from .benchmark.log import BenchmarkLog
+from .provider_checks.history import DOWN_AFTER, MAX_GAP, ProviderHistory
 from .settings_db import SettingsDb
 
 WINDOW = 7 * 24 * 3600.0  # seconds

@@ -1,4 +1,4 @@
-"""The route registry: catalogs, tiers, cooldowns, renewal, and moving its state."""
+"""The route registry: catalogs, tiers, cooldowns, and renewal."""
 import time
 
 import httpx
@@ -6,7 +6,7 @@ import pytest
 from seed import give_tier
 
 from freerouter.choices import NAMED, matches, named_tier, order_by_strategy
-from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey, connection_fingerprint, load_state
+from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey
 from freerouter.registry.catalog import _parse_catalog
 from freerouter.settings_db import SecretKeyError
 from freerouter.sources import Source
@@ -32,7 +32,7 @@ def make(folder, sources, catalogs, down=()):
 
 
 async def tier_models(registry, tier):
-    registry.invalidate_discovery()
+    registry.catalog.invalidate()
     return [item.key.model_id for item in await registry.eligible(tier)]
 
 
@@ -52,7 +52,7 @@ async def test_an_assumed_free_route_leaves_its_tier_while_cooled(tmp_path):
         {"id": live, "name": "google/gemini-4-neon", "owned_by": "gateway", "available": True}]})
     await give_tier(registry, "freellmapi", live, "extreme", assumed=True)
     assert await tier_models(registry, "extreme") == [live]
-    await registry.cooldown(RouteKey("freellmapi", live, "gateway"), until=time.time() + 600)
+    await registry.records.cooldown(RouteKey("freellmapi", live, "gateway"), until=time.time() + 600)
     assert await tier_models(registry, "extreme") == []
 
 
@@ -82,7 +82,7 @@ async def test_an_expired_assignment_of_a_route_that_works_without_it_needs_no_r
     await give_tier(registry, "omniroute", model)
     real = time.time
     monkeypatch.setattr(time, "time", lambda: real() + 2 * 24 * 3600)
-    registry.invalidate_discovery()
+    registry.catalog.invalidate()
     [item] = await registry.list_candidates()
     assert item["free_verified"] and not item["assignment_expired"]
 
@@ -90,13 +90,13 @@ async def test_an_expired_assignment_of_a_route_that_works_without_it_needs_no_r
 async def test_cooldown_scope(tmp_path):
     registry = make(tmp_path, [FREE], {"free.invalid": [
         {"id": name, "owned_by": "freellmapi", "available": True} for name in ("model-a", "model-b")]})
-    await registry.cooldown(RouteKey("freellmapi", "model-a", "freellmapi"), until=time.time() + 600)
+    await registry.records.cooldown(RouteKey("freellmapi", "model-a", "freellmapi"), until=time.time() + 600)
     assert {row["model_id"]: row["cooled"] for row in await registry.list_candidates()} == {
         "model-a": True, "model-b": False}
 
     now = time.time()
-    await registry.cooldown(RouteKey("omniroute", "xkiro/model-a", "xkiro"), until=now + 86400)
-    cooldowns = (await registry._snapshot())["cooldowns"]
+    await registry.records.cooldown(RouteKey("omniroute", "xkiro/model-a", "xkiro"), until=now + 86400)
+    cooldowns = (await registry.state_file.snapshot())["cooldowns"]
     assert cooldowns["route:omniroute:xkiro:xkiro/model-a"] == now + 86400
     assert cooldowns["upstream:omniroute:xkiro"] <= time.time() + SIBLING_COOLDOWN_CAP
 
@@ -111,27 +111,6 @@ async def test_a_broken_key_file_is_not_shown_as_no_sources(tmp_path):
         raise SecretKeyError("secret.key is missing")
     with pytest.raises(SecretKeyError):
         await make(tmp_path, broken, {}).list_candidates()
-
-
-async def test_moved_state_keeps_routes_eligible_under_the_new_connection(tmp_path):
-    catalog = [{"id": GEMINI, "owned_by": "provider", "free": True}]
-    old = make(tmp_path / "old", [OMNI], {"omni.invalid": catalog})
-    await give_tier(old, "omniroute", GEMINI)
-    raw = await old._snapshot()
-
-    moved = Source("omniroute", "http://omniroute:20128", OMNI.key)
-    new = make(tmp_path / "new", [moved], {"omniroute": catalog})
-    await new.import_state(raw, {connection_fingerprint(OMNI): connection_fingerprint(moved)})
-    assert await tier_models(new, "extreme") == [GEMINI]
-    assert await new.fingerprints() == {"omniroute": connection_fingerprint(moved)}
-
-    for bad in (None, {}, {"version": 2}, {**raw, "evidence": []}):
-        with pytest.raises(ValueError):
-            await new.import_state(bad, {})
-    assert await tier_models(new, "extreme") == [GEMINI]
-    await new.import_state(raw, {})  # an unknown connection's evidence is dropped
-    assert (await new._snapshot())["evidence"] == {}
-    assert load_state(raw)["evidence"]
 
 
 def test_catalog_rules_per_provider():
@@ -164,14 +143,14 @@ async def test_few_passes_rank_below_many_and_a_timeout_keeps_the_route(tmp_path
         await give_tier(registry, "omniroute", row["id"])
     new, proven = (RouteKey("omniroute", row["id"], "provider") for row in rows)
     for _ in range(20):
-        await registry.record_chat(proven, passed=True, first_ms=100, total_ms=200)
-    await registry.record_chat(new, passed=True, first_ms=100, total_ms=200)
+        await registry.records.record_chat(proven, passed=True, first_ms=100, total_ms=200)
+    await registry.records.record_chat(new, passed=True, first_ms=100, total_ms=200)
     assert (await registry.eligible("light", prefer=None))[0].key in (new, proven)
-    await registry.record_timeout(new, 30000)
+    await registry.records.record_timeout(new, 30000)
     assert new in [item.key for item in await registry.eligible("light")]
-    assert (await registry.observations(new))[-1]["kind"] == "timeout"
+    assert (await registry.records.observations(new))[-1]["kind"] == "timeout"
     reread = make(tmp_path, [OMNI], {"omni.invalid": rows})
-    assert (await reread.observations(new))[-1]["kind"] == "timeout"
+    assert (await reread.records.observations(new))[-1]["kind"] == "timeout"
 
 
 async def test_the_start_time_falls_back_to_the_answer_time(tmp_path):
@@ -179,10 +158,10 @@ async def test_the_start_time_falls_back_to_the_answer_time(tmp_path):
         {"id": "provider/org/one:free", "owned_by": "provider", "free": True, "tier": "light"}]})
     await give_tier(registry, "omniroute", "provider/org/one:free")
     key = (await registry.eligible("light"))[0].key
-    assert registry.first_token_hint(key) == 1500  # the probe knew only its whole answer
-    await registry.record_chat(key, passed=True, first_ms=400, total_ms=9000)
+    assert registry.use.first_token_hint(key) == 1500  # the probe knew only its whole answer
+    await registry.records.record_chat(key, passed=True, first_ms=400, total_ms=9000)
     await registry.eligible("light")
-    assert registry.first_token_hint(key) == 400
+    assert registry.use.first_token_hint(key) == 400
 
 
 async def test_several_tiers_at_once_give_the_routes_of_each_in_turn(tmp_path):
@@ -200,7 +179,7 @@ async def test_several_tiers_at_once_give_the_routes_of_each_in_turn(tmp_path):
 
 
 async def test_the_startup_load_waits_for_a_provider_that_starts_later(tmp_path, monkeypatch):
-    monkeypatch.setattr("freerouter.registry.discovery._WARM_UP_RETRIES", (0.01,) * 5)
+    monkeypatch.setattr("freerouter.registry.registry._WARM_UP_RETRIES", (0.01,) * 5)
     rows = [{"id": "provider/org/one:free", "owned_by": "provider", "free": True, "tier": "light"}]
     loads = []
 
@@ -215,7 +194,7 @@ async def test_the_startup_load_waits_for_a_provider_that_starts_later(tmp_path,
         {"id": "gemma", "name": "google/gemma", "owned_by": "gateway", "available": True}]}, down)
     await registry.warm_up()
     assert len(loads) == 3
-    routers = {route.router for route in (await registry.discover(cached=True)).routes.values()}
+    routers = {route.router for route in (await registry.catalog.discover(cached=True)).routes.values()}
     assert routers == {"omniroute", "freellmapi"} and len(loads) == 3  # the first request finds it loaded
 
 
@@ -226,12 +205,12 @@ async def test_a_session_keeps_its_route_only_while_it_is_among_the_best(tmp_pat
     for row in rows:
         await give_tier(registry, "omniroute", row["id"])
     one, two = (RouteKey("omniroute", row["id"], "provider") for row in rows)
-    registry.note_pick(two)  # used last, so it would go second
+    registry.use.note_pick(two)  # used last, so it would go second
     assert [item.key for item in await registry.eligible("light")] == [one, two]
     assert [item.key for item in await registry.eligible("light", prefer=two)] == [two, one]
     for _ in range(3):
-        await registry.record_chat(two, passed=False, first_ms=None, total_ms=1)
-    await registry.record_chat(two, passed=True, first_ms=None, total_ms=1500)
+        await registry.records.record_chat(two, passed=False, first_ms=None, total_ms=1)
+    await registry.records.record_chat(two, passed=True, first_ms=None, total_ms=1500)
     assert [item.key for item in await registry.eligible("light", prefer=two)] == [one, two]
 
 
@@ -242,12 +221,12 @@ async def test_a_tier_passes_over_a_route_that_writes_slowly(tmp_path):
     for row in rows:
         await give_tier(registry, "omniroute", row["id"])
     slow, fast = (RouteKey("omniroute", row["id"], "provider") for row in rows)
-    await registry.record_chat(slow, passed=True, first_ms=100, total_ms=9000, speed=27.0)
-    await registry.record_chat(fast, passed=True, first_ms=100, total_ms=2000, speed=120.0)
-    registry.note_pick(fast)  # used last, so only its speed can put it first
+    await registry.records.record_chat(slow, passed=True, first_ms=100, total_ms=9000, speed=27.0)
+    await registry.records.record_chat(fast, passed=True, first_ms=100, total_ms=2000, speed=120.0)
+    registry.use.note_pick(fast)  # used last, so only its speed can put it first
     assert [item.key for item in await registry.eligible("light", prefer=slow)] == [fast, slow]
     reread = make(tmp_path, [OMNI], {"omni.invalid": rows})
-    assert (await reread.observations(slow))[-1]["tps"] == 27.0
+    assert (await reread.records.observations(slow))[-1]["tps"] == 27.0
 
 
 def test_the_models_page_ranks_verified_routes_apart_from_assumed_and_cooled_ones():

@@ -1,5 +1,4 @@
 """Upstream calls, tool pins and live routes."""
-import json
 import time
 
 import httpx
@@ -8,8 +7,8 @@ import pytest
 from freerouter.errors import RouterError
 from freerouter.gateway import ATTEMPT_TIMEOUT, MIN_ATTEMPT_TIMEOUT, MIN_HEDGE_DELAY, Gateway
 from freerouter.limits import rate_error
-from freerouter.live import MAX_ROUTE_SESSIONS, LiveRoutes
-from freerouter.pins import PinStore
+from freerouter.serving.live import MAX_ROUTE_SESSIONS, LiveRoutes
+from freerouter.serving.pins import PinStore
 from freerouter.registry import RouteEvidence, RouteKey, connection_fingerprint
 from freerouter.sources import Source
 
@@ -20,8 +19,9 @@ KEY = RouteKey("omniroute", "provider/model:free", "provider")
 class FakeRegistry:
     def __init__(self):
         self.cooled, self.chats, self.windows, self.dropped, self.hint = [], [], [], 0, None
+        self.catalog = self.records = self.use = self
 
-    def invalidate_discovery(self):
+    def invalidate(self):
         self.dropped += 1
 
     def first_token_hint(self, route):
@@ -113,22 +113,6 @@ async def test_pins_stay_apart_and_expire(tmp_path):
     await pins.put("b:s1", evidence(), [("tool_2", "up_2")], time.time() - 1)
     assert (await pins.get_many("a:s1", ["tool_1", "other"]))["tool_1"]["upstream_tool_id"] == "up_1"
     assert await pins.get_many("b:s1", ["tool_1", "tool_2"]) == {}
-
-
-async def test_imported_pins_move_to_the_client_and_the_new_connection(tmp_path):
-    old = PinStore(tmp_path / "old")
-    expires = time.time() + 60
-    await old.put("s1", evidence(), [("tool_1", "up_1")], expires)
-    await old.put("", evidence(), [("tool_2", "up_2")], expires)
-    await old.put("s2", evidence(Source("omniroute", "https://gone.invalid", "k")), [("tool_3", "up_3")], expires)
-    bindings = json.loads((tmp_path / "old" / "freemodels_pins.json").read_text())["bindings"]
-
-    pins = PinStore(tmp_path / "new")
-    await pins.import_bindings(bindings, "a:", {connection_fingerprint(OMNI): "new"})
-    moved = (await pins.get_many("a:s1", ["tool_1"]))["tool_1"]
-    assert moved["connection_fingerprint"] == "new" and moved["expires"] == expires
-    assert await pins.get_many("", ["tool_2"])
-    assert await pins.get_many("a:s2", ["tool_3"]) == {} == await pins.get_many("s1", ["tool_1"])
 
 
 def test_live_routes_are_per_scope_and_bounded():

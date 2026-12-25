@@ -26,7 +26,6 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def public_model_id(tier: str) -> str:
-    """The public ClaudeBridge model ID for a FreeModels tier."""
     if tier not in TIERS:
         raise ValueError("Unknown FreeModels tier.")
     return PUBLIC_MODEL_PREFIX + tier

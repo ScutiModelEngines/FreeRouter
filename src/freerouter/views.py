@@ -9,6 +9,7 @@ from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, catalog_
                       choice_of_public, matches, order_by_strategy, order_models, public_id, row_choice, strategy_of)
 from .pinned import PinnedModels
 from .registry import TIERS, Registry, RouteKey, public_model_id
+from .registry.history import score
 from .sources import Source, SourceStore
 
 SMART_ROUTING_STRATEGY = [
@@ -81,8 +82,8 @@ async def _scores(registry: Registry, rows: list[dict]) -> dict[tuple, float]:
     scores = {}
     for row in rows:
         if row["qualified"] and row["upstream_id"]:
-            history = await registry.observations(RouteKey(*_route_id(row)))
-            scores[_route_id(row)] = registry._score(history, now)
+            history = await registry.records.observations(RouteKey(*_route_id(row)))
+            scores[_route_id(row)] = score(history, now)
     return scores
 
 

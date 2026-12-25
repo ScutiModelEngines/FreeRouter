@@ -1,63 +1,13 @@
-/* FreeModels panel: status, sources, evidence and custom benchmark. From ClaudeBridge web/connections.css. */
+/* Models and Benchmark pages. */
 .freemodels-card { min-width: 0; overflow-wrap: anywhere; }
 .freemodels-card h4 { margin: 0; font-size: 15px; }
 .freemodels-card .connections-section { gap: 12px; }
-.freemodels-panel { min-width: 0; }
-.freemodels-segment { margin-block-start: 12px; min-width: 0; }
-.freemodels-source-body.freemodels-sources { container-type: inline-size; min-width: 0; gap: 0; }
-.freemodels-sources .source-intro { display: grid; gap: 3px; padding: 10px 0 18px; }
-.freemodels-sources .source-intro h3 { font-size: 24px; font-weight: 650; letter-spacing: -.035em; }
-.freemodels-sources .source-layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.45fr); gap: 14px; align-items: start; }
-.freemodels-sources .source-list-card, .freemodels-sources .source-editor-card { display: grid; gap: 12px; min-width: 0; padding: 14px; border-radius: var(--radius); background: var(--bg); }
-.freemodels-sources .source-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.freemodels-sources .source-heading h4 { font-size: 15px; }
-.freemodels-sources .source-count { padding: 4px 9px; border-radius: var(--radius); background: var(--hover); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.freemodels-sources .source-list { display: grid; gap: 8px; min-width: 0; }
-.freemodels-sources .source-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; min-width: 0; min-height: 66px; text-align: start; padding: 11px 12px; border-radius: var(--radius); background: var(--surface); }
-.freemodels-sources .source-option[aria-selected=true] { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
-.freemodels-sources .source-option strong { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
-.freemodels-sources .source-option .source-address { grid-column: 1 / -1; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; }
-.freemodels-sources .source-option .source-ready { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.freemodels-sources .source-ready::before { content: ""; width: 7px; height: 7px; flex: none; background: var(--edge); border-radius: 50%; }
-.freemodels-sources .source-option[data-ready] .source-ready { color: var(--positive); }
-.freemodels-sources .source-option[data-ready] .source-ready::before { background: var(--positive); }
-.freemodels-sources .source-help { font-size: 12px; color: var(--muted); line-height: 1.5; margin-block-start: -4px; }
-.freemodels-sources .source-editor-card .connections-card { background: transparent; border: 0; padding: 0; gap: 14px; }
-.freemodels-sources .source-editor-card .connections-card-head h4 { font-size: 20px; letter-spacing: -.025em; }
-.freemodels-sources .source-editor-card .connections-badge { width: auto; padding: 4px 10px; font-size: 11px; }
-.freemodels-sources .source-editor-card .connections-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.freemodels-sources .source-editor-card .connections-field input { min-height: 44px; background: var(--field); }
-.freemodels-sources .source-status { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
-.freemodels-sources .source-status p { font-size: 12px; color: var(--muted); }
-.freemodels-sources .source-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.freemodels-sources .source-actions .connections-button { min-height: 44px; min-width: 0; white-space: normal; }
-.freemodels-sources .source-actions .source-action-content { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.freemodels-sources .source-action-content .icon { width: 16px; height: 16px; flex: none; }
-.freemodels-sources .source-actions .error { grid-column: 1 / -1; justify-self: start; color: var(--error); border-color: transparent; background: transparent; padding-inline: 0; }
-.freemodels-sources .source-actions .error:hover:not(:disabled) { background: var(--hover); }
-.freemodels-sources .source-security { border-radius: var(--radius); background: var(--surface); padding: 12px; display: grid; gap: 4px; }
-.freemodels-sources .source-security strong { font-size: 13px; }
-.freemodels-sources .source-security p { font-size: 12px; line-height: 1.5; color: var(--muted); }
-@container (max-width: 620px) { .freemodels-sources .source-layout { grid-template-columns: minmax(0, 1fr); } }
-@container (max-width: 340px) { .freemodels-sources .source-actions, .freemodels-sources .source-option { grid-template-columns: minmax(0, 1fr); } }
-.freemodels-card .connections-toolbar .connections-button { min-height: 30px; flex: none; }
 .freemodels-card .connections-field select,
 .freemodels-card .connections-field textarea { width: 100%; min-width: 0; padding: 8px 12px; }
 .freemodels-card .connections-field textarea { background: var(--field); border: 1px solid transparent; resize: vertical; font: inherit; line-height: 1.45; min-height: 112px; }
-.freemodels-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
-.freemodels-tier { display: grid; grid-template-columns: 17px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 12px; border-radius: var(--radius); background: var(--surface); color: var(--muted); }
-.freemodels-tier[data-available] { color: var(--text); }
-.freemodels-tier-button { width: 100%; min-height: 44px; text-align: start; cursor: pointer; }
-.freemodels-tier-button:hover:not(:disabled), .freemodels-tier-button:active:not(:disabled) { background: var(--hover); }
-.freemodels-tier-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.freemodels-tier-icon { width: 17px; height: 17px; color: var(--muted); }
-.freemodels-tier[data-available] .freemodels-tier-icon { color: var(--positive); }
 .freemodels-card .connections-section + .connections-section { border-top: 0; }
 .freemodels-skeleton { min-height: 46px; animation: freemodels-pulse 1.2s ease-in-out infinite; }
-.freemodels-skeleton-icon { width: 17px; height: 17px; border-radius: 50%; background: var(--line); }
-.freemodels-skeleton-name { height: 10px; width: 60%; border-radius: var(--radius); background: var(--line); }
 @keyframes freemodels-pulse { 50% { opacity: .45; } }
-.freemodels-tier-name { font-weight: 650; }
 .freemodels-status { container-type: inline-size; min-width: 0; }
 .freemodels-status .status-caption { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .freemodels-status .status-block { display: grid; gap: var(--gap); min-width: 0; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
@@ -102,7 +52,6 @@
 .freemodels-route-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .freemodels-route-text strong { font-weight: 600; }
 .freemodels-evidence-form { display: grid; gap: 12px; min-width: 0; }
-.freemodels-card .connections-button { min-height: 44px; }
 /* Benchmark page: full-width panels, each with its title left and its actions or totals right. */
 .bench-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .bench-nav { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
@@ -153,7 +102,6 @@
 .bench-table th { position: sticky; top: 0; background: var(--panel); box-shadow: inset 0 -1px var(--line); }
 .bench-table .dot { margin-inline-end: 4px; }
 @media (max-width: 767px) {
-  .freemodels-card .connections-actions button { flex: 1 1 auto; }
   .freemodels-card .connections-field :is(input, select, textarea), .freemodels-filter input { font-size: 16px; }
   .freemodels-card .connections-field :is(input, select), .freemodels-filter input { min-height: 44px; }
   .freemodels-route, .bench-check, .bench-panel :is(.primary, .secondary, .freemodels-provider-toggle, input:not([type=checkbox])) { min-height: 44px; }

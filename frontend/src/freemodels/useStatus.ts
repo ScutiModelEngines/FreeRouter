@@ -1,6 +1,6 @@
 import { onUnmounted, ref, shallowRef } from 'vue'
 import type { FreeModels, Transport } from '../api/api'
-import { errorText } from './constants'
+import { errorText } from '../dashboard/util'
 
 // The last status is kept in this browser so a page shows it at once while the fresh one loads.
 const STATUS_KEY = 'freerouter.models'

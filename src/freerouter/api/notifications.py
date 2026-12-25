@@ -11,7 +11,7 @@ from starlette.routing import Route
 from ..auth import Auth
 from ..errors import RouterError
 from ..notifications import Notifications
-from ..web_request import body_fields, require_ui
+from ..web_request import NO_STORE, body_fields, require_ui
 
 _FIELDS = {"at", "clear"}
 
@@ -20,7 +20,7 @@ def routes(auth: Auth, notifications: Notifications) -> list[Route]:
     async def get(request: Request) -> Response:
         await auth.require_admin(request)
         return JSONResponse(await asyncio.to_thread(notifications.list, time.time()),
-                            headers={"cache-control": "no-store"})
+                            headers=NO_STORE)
 
     async def put(request: Request) -> Response:
         await auth.require_admin(request)

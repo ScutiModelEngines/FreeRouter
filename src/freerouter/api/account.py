@@ -10,7 +10,7 @@ from starlette.routing import Route
 
 from ..auth import COOKIE, Auth, set_cookie
 from ..errors import RouterError
-from ..web_request import SIGN_IN_BODY, body_fields, require_ui
+from ..web_request import NO_STORE, SIGN_IN_BODY, body_fields, require_ui
 
 MAX_NAME = 100
 MAX_RATE = 100_000  # calls per minute
@@ -78,7 +78,7 @@ def routes(auth: Auth) -> list[Route]:
         rate = _number(body, "rate", MAX_RATE)
         expires_days = _number(body, "expires_days", MAX_EXPIRES_DAYS)
         row = await asyncio.to_thread(auth.clients.create, name, rate, expires_days)
-        return JSONResponse(row, headers={"cache-control": "no-store"})
+        return JSONResponse(row, headers=NO_STORE)
 
     async def edit_client(request: Request) -> Response:
         """Changes only the fields that are sent; null removes the limit or the expiry."""
@@ -104,7 +104,7 @@ def routes(auth: Auth) -> list[Route]:
         row = await asyncio.to_thread(auth.clients.rotate, request.path_params["client_id"])
         if row is None:
             raise RouterError(404, "Unknown client key.")
-        return JSONResponse(row, headers={"cache-control": "no-store"})
+        return JSONResponse(row, headers=NO_STORE)
 
     async def delete_client(request: Request) -> Response:
         require_ui(request)

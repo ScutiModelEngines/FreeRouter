@@ -6,7 +6,7 @@ import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
 import { pressOnly } from '../ui/usePress'
 import { useProblem } from '../notifications/problems'
-import { errorText } from './constants'
+import { errorText } from '../dashboard/util'
 import EvidenceForm from './EvidenceForm.vue'
 import NamedGroup from './NamedGroup.vue'
 

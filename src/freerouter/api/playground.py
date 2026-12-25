@@ -9,11 +9,11 @@ from starlette.routing import Route
 
 from ..auth import Auth
 from ..errors import RouterError
-from ..serving import Serving
-from ..serving_record import Trace
+from ..serving.service import Serving
+from ..serving.record import Trace
 from ..streaming import event_frame
 from ..web_request import require_ui
-from ..wire import AnthropicWire
+from ..serving.wire import AnthropicWire
 
 
 class PlaygroundWire(AnthropicWire):

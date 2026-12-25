@@ -1,14 +1,4 @@
-"""FreeModels route discovery, evidence, and local observations.
-
-Saved provider connections come from the ``load_sources`` callable. Discovery only performs
-catalog GET requests (never a generation request) and treats an unavailable or malformed
-answer as no routes.
-
-Operational state lives in one JSON file under ``data_dir``, read once and kept in memory. It holds route
-keys, hashed connection fingerprints, timestamps, latency numbers and what ClaudeBridge
-imported earlier; it never holds API keys, prompts, tool arguments or tool
-results.
-"""
+"""Which routes exist, what is known about them and which may answer a tier or named model."""
 from __future__ import annotations
 
 import asyncio
@@ -21,39 +11,43 @@ import httpx
 
 from ..choices import choice_of_public, matches, order_by_strategy, strategy_of
 from ..sources import Source
-from .discovery import DiscoveryMixin
-from .evaluate import EvaluateMixin
+from .discovery import Catalog
+from .history import first_token_median, rank_key, recent_stats, speed_median
+from .judge import RouteJudge, imported_tier
 from .model import PRICING_TTL, TIERS, RouteEvidence, RouteKey, _Discovery, _key_id
-from .store import StoreMixin
-
+from .prices import PublicPrices
+from .records import RouteRecords
+from .route_use import RouteUse
+from .state_file import StateFile
 
 _STATE_FILE = "freemodels_registry.json"
+_WARM_UP_RETRIES = (5, 10, 20, 40, 80)  # seconds between the tries
 
 
-class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
-    """FreeModels route registry backed by one JSON file in ``data_dir``."""
-
+class Registry:
     def __init__(self, data_dir: Path, load_sources: Callable[[], list[Source]],
                  transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self._dir = Path(data_dir)
-        self._path = self._dir / _STATE_FILE
-        self._lock = asyncio.Lock()
-        self._state: dict | None = None
-        self._transport = transport
-        self._load_sources = load_sources  # blocking: always called through asyncio.to_thread
-        self._discovery_lock = asyncio.Lock()
-        self._discovery_renewing: dict[bool, bool] = {}
+        self.transport = transport
+        self.state_file = StateFile(Path(data_dir) / _STATE_FILE)
+        self.catalog = Catalog(load_sources, transport)
+        self.records = RouteRecords(self.state_file, self.catalog)
+        self.use = RouteUse()
+        self._prices = PublicPrices(transport)
+        self._judge = RouteJudge(self._prices)
         self._tasks: set[asyncio.Task] = set()
-        self._discovery_cache: dict[bool, tuple[float, _Discovery]] = {}
-        self._pricing_lock = asyncio.Lock()
-        self._public_prices: dict[str, str] = {}
-        self._pricing_checked_at = 0.0
-        self._pricing_retry_at = 0.0
-        # In memory: when each route was last picked, so concurrent requests spread before their results are saved.
-        self._picked: dict[str, float] = {}
-        self._first_token_ms: dict[RouteKey, float] = {}
 
-    # ----- public queries ---------------------------------------------
+    async def warm_up(self) -> None:
+        """Loads the catalog at startup, again for a while when a provider lists nothing yet: it may start later."""
+        for delay in (0, *_WARM_UP_RETRIES):
+            await asyncio.sleep(delay)
+            try:
+                discovery = await (self.catalog.reload(False) if delay else self.catalog.discover(cached=True))
+                await self._prices.refresh(discovery)
+                await self.state_file.snapshot()
+            except Exception:
+                continue  # the first request that needs the catalog loads it
+            if discovery.routers.keys() <= {route.router for route in discovery.routes.values()}:
+                return
 
     async def list_candidates(self, *, cached: bool = False, include_unavailable: bool = False) -> list[dict]:
         rows, _ = await self.benchmark_candidates(cached=cached, include_unavailable=include_unavailable)
@@ -63,27 +57,26 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
                                    include_unavailable: bool = False, include_disabled: bool = False,
                                    cached: bool = False) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
         """`include_disabled` lists the unavailable routes and approves them too, for measurement only."""
-        discovery = await self.discover(include_unavailable=include_unavailable or include_disabled, cached=cached)
+        discovery = await self.catalog.discover(include_unavailable=include_unavailable or include_disabled, cached=cached)
         if cached:  # the price lookup may take seconds; the next answer has it
-            self._tasks.add(task := asyncio.create_task(self._refresh_pricing(discovery)))
+            self._tasks.add(task := asyncio.create_task(self._prices.refresh(discovery)))
             task.add_done_callback(self._tasks.discard)
         else:
-            await self._refresh_pricing(discovery)
+            await self._prices.refresh(discovery)
         # Thousands of routes: in a thread, so other requests are answered meanwhile.
-        return await asyncio.to_thread(self._candidates, discovery, await self._snapshot(),
+        return await asyncio.to_thread(self._candidates, discovery, await self.state_file.snapshot(),
                                        include_assumed, include_disabled)
 
     def _candidates(self, discovery: _Discovery, state: dict, include_assumed: bool,
                     include_disabled: bool) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
         now = time.time()
-        view = self._with_fingerprints(state, discovery)
         rows: list[dict] = []
         approvals: dict[RouteKey, RouteEvidence] = {}
         for route in discovery.routes.values():
-            evaluated = self._evaluate(view, route, now)
+            evaluated = self._judge.evaluate(state, discovery.fingerprints, route, now)
             approval = evaluated["approval"]
             smart_imported = bool(approval and approval.imported)
-            _, success_rate, median_latency = self._recent_stats(evaluated["history"], now)
+            _, success_rate, median_latency = recent_stats(evaluated["history"], now)
             key = RouteKey(route.router, route.model_id, route.upstream_id) if route.upstream_id else None
             fingerprint = discovery.fingerprints.get(route.router)
             if (include_assumed and not approval and evaluated["assumed_allowed"]
@@ -101,7 +94,7 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
                 approvals[approval.key] = approval
             rows.append({
                 "router": route.router, "model_id": route.model_id, "upstream_id": route.upstream_id,
-                "tier": evaluated["tier"] or (self._imported_tier(state, key) if key else None),
+                "tier": evaluated["tier"] or (imported_tier(state, key) if key else None),
                 "benchmark_tier": evaluated["tier"], "exact": route.exact, "direct": route.direct,
                 "catalog_name": route.catalog_name, "imported": smart_imported,
                 "available": route.available, "free_verified": evaluated["free_verified"],
@@ -121,10 +114,10 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         return rows, approvals
 
     def _row_usage(self, key: RouteKey | None, history: list[dict], now: float) -> dict:
-        first = self._first_token_median(history, now)
-        used, ok = self._usage(_key_id(key), history, now) if key else (0.0, 0.0)
+        first = first_token_median(history, now)
+        used, ok = self.use.usage(_key_id(key), history, now) if key else (0.0, 0.0)
         return {"first_token_ms": first if math.isfinite(first) else None, "last_used_at": used, "last_success_at": ok,
-                "tokens_per_s": self._speed_median(history, now)}
+                "tokens_per_s": speed_median(history, now)}
 
     async def eligible(self, *tiers: str, for_probe: bool = False,
                        prefer: RouteKey | None = None) -> list[RouteEvidence]:
@@ -135,20 +128,19 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
         if not tiers:
             return []
         # The catalog is cached for a few seconds: a request (and each failover) must not refetch every router.
-        discovery = await self.discover(cached=True)
-        await self._refresh_pricing(discovery)
-        return await asyncio.to_thread(self._ranked, discovery, await self._snapshot(), tiers, for_probe, prefer)
+        discovery = await self.catalog.discover(cached=True)
+        await self._prices.refresh(discovery)
+        return await asyncio.to_thread(self._ranked, discovery, await self.state_file.snapshot(), tiers, for_probe, prefer)
 
     def _ranked(self, discovery: _Discovery, state: dict, tiers: tuple[str, ...], for_probe: bool,
                 prefer: RouteKey | None) -> list[RouteEvidence]:
         now = time.time()
-        view = self._with_fingerprints(state, discovery)
         found: dict[str, list[tuple[tuple, RouteEvidence]]] = {tier: [] for tier in tiers}
         stats: dict[RouteKey, tuple] = {}
         for route in discovery.routes.values():
             if not route.available or route.upstream_id is None:
                 continue
-            evaluated = self._evaluate(view, route, now)
+            evaluated = self._judge.evaluate(state, discovery.fingerprints, route, now)
             approval = evaluated["approval"]
             if not approval or evaluated["cooled"]:
                 continue
@@ -159,13 +151,13 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
                                                          catalog_name=route.catalog_name)]
             if not fitting:
                 continue
-            rank = self._rank_key(approval.key, evaluated["history"], now)
+            rank = rank_key(approval.key, evaluated["history"], now)
             for tier in fitting:
                 found[tier].append(((approval.assumed, rank), approval))
-            stats[approval.key] = self.route_stats(approval.key, evaluated["history"], now)
+            stats[approval.key] = self.use.stats(approval.key, evaluated["history"], now)
             first = stats[approval.key][1]
             if math.isfinite(first):
-                self._first_token_ms[approval.key] = first
+                self.use.note_first_token(approval.key, first)
         ordered: list[RouteEvidence] = []
         for tier, routes in found.items():
             routes.sort(key=lambda item: item[0])  # a stable base order for ties
@@ -175,12 +167,6 @@ class Registry(DiscoveryMixin, EvaluateMixin, StoreMixin):
                     lambda item: stats[item.key], prefer=lambda item: item.key == prefer)
         return ordered
 
-
-# Example (non-blocking usage):
-#   async def main(data_dir):
-#       registry = Registry(data_dir, SourceStore(SettingsDb(data_dir)).load)
-#       fingerprint = await registry.connection_fingerprint("omniroute")
-#       await registry.put_evidence(RouteEvidence(
-#           key=RouteKey("omniroute", "openrouter/example:free", "openrouter"),
-#           tier="heavy", connection_fingerprint=fingerprint, free_verified_until=time.time() + 3600))
-#       routes = await registry.eligible("heavy", for_probe=True)
+    async def renew_expired(self) -> int:
+        return await self.records.renew({RouteKey(row["router"], row["model_id"], row["upstream_id"])
+                                         for row in await self.list_candidates() if row["assignment_expired"]})

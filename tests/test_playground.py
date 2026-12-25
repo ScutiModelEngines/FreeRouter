@@ -6,14 +6,14 @@ import httpx
 import pytest
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
-from test_serving import MODEL, Service, sse
+from serving_site import MODEL, Service, sse
 
 from freerouter.api import playground
 from freerouter.errors import RouterError
 from freerouter.gateway import Gateway
-from freerouter.live import LiveRoutes
+from freerouter.serving.live import LiveRoutes
 from freerouter.pinned import PinnedModels
-from freerouter.serving import Serving
+from freerouter.serving.service import Serving
 
 BODY = {"model": "freemodels-light", "messages": [{"role": "user", "content": "hi"}]}
 UI = {"x-freerouter-ui": "1"}
@@ -38,7 +38,7 @@ async def site(tmp_path):
             raise RouterError(401, "Sign in first.")
 
     made.auth.require_admin = require_admin
-    serving = Serving(made.registry, Gateway(made.registry, made.registry._load_sources, made.http), made.pins,
+    serving = Serving(made.registry, Gateway(made.registry, made.registry.catalog._load_sources, made.http), made.pins,
                       LiveRoutes(), PinnedModels(tmp_path), made.auth, ping_interval=0.05, log=made.log)
     app = Starlette(routes=playground.routes(made.auth, serving), exception_handlers={
         RouterError: lambda _, error: JSONResponse(error.body(), error.status)})

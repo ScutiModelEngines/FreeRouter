@@ -79,7 +79,7 @@ class Gateway:
             raise RouterError(503, f"The {label} connection is not saved.", final=True)
         if (connection_fingerprint(source) != evidence.connection_fingerprint
                 or evidence.free_verified_until <= time.time()):
-            self._registry.invalidate_discovery()  # the cached catalog saw an older connection
+            self._registry.catalog.invalidate()  # the cached catalog saw an older connection
             raise RouterError(409, f"The {label} connection no longer has current free-route verification.",
                               final=True)
 
@@ -141,14 +141,14 @@ class Gateway:
 
     def attempt_limit(self, route: RouteKey) -> float:
         """Seconds a route may take to start while others wait: three times its usual first-token or answer time."""
-        hint = self._registry.first_token_hint(route)
+        hint = self._registry.use.first_token_hint(route)
         if hint is None:
             return ATTEMPT_TIMEOUT
         return min(ATTEMPT_TIMEOUT, max(MIN_ATTEMPT_TIMEOUT, 3 * hint / 1000))
 
     def hedge_delay(self, route: RouteKey) -> float:
         """Seconds without an answer after which a second route is asked too: twice its usual first-token time."""
-        hint = self._registry.first_token_hint(route)
+        hint = self._registry.use.first_token_hint(route)
         return HEDGE_DELAY if hint is None else max(MIN_HEDGE_DELAY, 2 * hint / 1000)
 
     async def record_failure(self, route: RouteKey, error: RouterError, started: float | None,
@@ -175,7 +175,7 @@ class Gateway:
 
     async def _apply_cooldown(self, route: RouteKey, until: float) -> None:
         try:
-            await self._registry.cooldown(route, until=until)
+            await self._registry.records.cooldown(route, until=until)
         except (OSError, ValueError):
             pass
 
@@ -183,14 +183,14 @@ class Gateway:
                           total_ms: float | None, speed: float | None = None) -> None:
         """Never fails the request it describes."""
         try:
-            await self._registry.record_chat(route, passed=passed, first_ms=first_ms, total_ms=total_ms,
+            await self._registry.records.record_chat(route, passed=passed, first_ms=first_ms, total_ms=total_ms,
                                              speed=speed)
         except Exception:
             pass
 
     async def record_timeout(self, route: RouteKey, total_ms: float) -> None:
         try:
-            await self._registry.record_timeout(route, total_ms)
+            await self._registry.records.record_timeout(route, total_ms)
         except Exception:
             pass
 
@@ -201,7 +201,7 @@ class Gateway:
 
     async def note_window(self, route: RouteKey, tokens: int, *, fits: bool) -> None:
         try:
-            await self._registry.note_window(route, tokens, fits=fits)
+            await self._registry.records.note_window(route, tokens, fits=fits)
         except (OSError, ValueError):
             pass
 

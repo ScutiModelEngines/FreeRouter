@@ -11,7 +11,7 @@ from freerouter.analysis import DAY, HOUR, Analysis
 from freerouter.api import analysis
 from freerouter.auth import Auth
 from freerouter.errors import RouterError
-from freerouter.provider_history import KEEP, MAX_GAP, ProviderHistory
+from freerouter.provider_checks.history import KEEP, MAX_GAP, ProviderHistory
 from freerouter.sessionlog import Attempt, SessionLog, SessionStore, TurnRecord
 from freerouter.settings_db import SettingsDb
 
@@ -27,6 +27,12 @@ def turn(at, attempts, status=200, first=None, usage=None, client="c1", model="f
                       None if status == 200 else "failed", attempts, None, first, 900.0)
 
 
+def counted(numbers, turns):
+    for item in turns:
+        numbers.add(item)
+    return numbers.result()
+
+
 def test_turns_become_series_and_lists(tmp_path):
     store = SessionStore(tmp_path)
     store.add(turn(MONDAY + 1, [tried("a", "answered")], first=50.0,
@@ -35,7 +41,7 @@ def test_turns_become_series_and_lists(tmp_path):
                    usage={"input_tokens": 0, "output_tokens": 0}))
     store.add(turn(MONDAY + HOUR + 1, [tried("a", "rate_limited")], status=502, client="c2"))
     store.add(turn(MONDAY + 2 * HOUR, [tried("a", "error")], status=499))  # the client left: not a's fault
-    result = Analysis(MONDAY, MONDAY + 3 * HOUR - 1).add_all(store.turn_stats(MONDAY)).result()
+    result = counted(Analysis(MONDAY, MONDAY + 3 * HOUR - 1), store.turn_stats(MONDAY))
 
     assert (result["bucket_s"], result["buckets"]) == (HOUR, 3)
     traffic, reliability = result["traffic"], result["reliability"]
@@ -60,7 +66,7 @@ def test_a_route_that_lost_to_a_faster_one_did_not_fail(tmp_path):
     store = SessionStore(tmp_path)
     # b was asked 500 ms after a, which ran on beside it for 200 ms.
     store.add(turn(MONDAY + 1, [tried("a", "superseded", 700.0), tried("b", "answered", 400.0)], first=700.0))
-    result = Analysis(MONDAY, MONDAY + HOUR - 1).add_all(store.turn_stats(MONDAY)).result()
+    result = counted(Analysis(MONDAY, MONDAY + HOUR - 1), store.turn_stats(MONDAY))
     assert [item["name"] for item in result["reliability"]["providers"]] == ["b"]
     assert result["reliability"]["failover"] == {"first": 1, "other": 0, "none": 0}
     assert [(item["name"], item["typical"]) for item in result["speed"]["providers"]] == [("b", 200.0)]
@@ -72,7 +78,7 @@ def test_buckets_follow_the_viewers_midnight_and_long_lists_are_cut():
     assert wide.size == DAY and (wide.start + offset) % DAY == 0 and wide.start <= MONDAY
     turns = [{"at": MONDAY, "client": "c", "model": f"model-{index}", "status": 200, "failed": 0, "attempts": "[]",
               "first_ms": None, "total_ms": 1.0, "input": None, "output": None, "cached": None} for index in range(12)]
-    result = wide.add_all(turns).result()
+    result = counted(wide, turns)
     models = result["traffic"]["models"]
     assert len(models) == 10 and result["counts"]["models"] == 12
     assert len(wide.result(None)["traffic"]["models"]) == 12

@@ -11,7 +11,8 @@ from starlette.routing import Route
 from ..analysis import DAY, TOP, Analysis
 from ..auth import Auth
 from ..errors import RouterError
-from ..provider_history import ProviderHistory
+from ..web_request import NO_STORE
+from ..provider_checks.history import ProviderHistory
 from ..sessionlog import SessionStore
 
 RANGES = {"24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "all": None}
@@ -48,6 +49,6 @@ def routes(auth: Auth, store: SessionStore, history: ProviderHistory) -> list[Ro
             raise RouterError(400, "The offset must be the minutes ahead of UTC.")
         result = await asyncio.to_thread(_analyse, store, history, RANGES[name], offset * 60,
                                          request.query_params.get("full") == "1")
-        return JSONResponse(result, headers={"cache-control": "no-store"})
+        return JSONResponse(result, headers=NO_STORE)
 
     return [Route("/api/analysis", get_analysis)]

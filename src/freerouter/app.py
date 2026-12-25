@@ -15,36 +15,38 @@ from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route, request_response
 
-from . import fcc_admin
-from .api import account, analysis, connections, freemodels, move, overview
+from .api import account, analysis, connections, freemodels, overview
 from .api import autoprobe as autoprobe_api
+from .api import benchmark as benchmark_api
 from .api import media as media_api
 from .api import notifications as notifications_api
 from .api import playground
 from .api import sessions as sessions_api
+from . import fcc_admin
 from .accounts import Accounts
 from .auth import Auth
 from .autoprobe import AutoProbe
-from .benchmark import Benchmarks
-from .benchmark_log import BenchmarkLog
+from .benchmark.log import BenchmarkLog
+from .benchmark.service import Benchmarks
 from .errors import RouterError
 from .gateway import Gateway
-from .live import LiveRoutes
 from .media import Media
 from .notifications import Notifications
 from .pages import Pages
 from .pinned import PinnedModels
-from .pins import PinStore
 from .previews import Previews
-from .provider_history import ProviderHistory
-from .provider_watch import ProviderWatch
+from .provider_checks.history import ProviderHistory
+from .provider_checks.watch import ProviderWatch
 from .registry import Registry
-from .serving import Serving
-from .serving_stream import log_failure
+from .serving.hedge import log_failure
+from .serving.live import LiveRoutes
+from .serving.pins import PinStore
+from .serving.service import Serving
 from .sessionlog import SessionLog, SessionStore
 from .settings_db import SecretKeyError, SettingsDb
 from .sources import SourceStore
 from .stalls import FreezeWatch, SlowRequests, Stalls
+from .web_request import NO_STORE
 
 FCC_ADMIN = "http://fcc:8081"  # inside the stack only, never published
 FRAME_ANCESTORS = "http://scutiserver1.local:29659 http://scutiserver1.local:29880"
@@ -145,7 +147,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
 
     async def stall_list(request: Request) -> Response:
         await auth.require_admin(request)
-        return JSONResponse({"stalls": stalls.items()}, headers={"cache-control": "no-store"})
+        return JSONResponse({"stalls": stalls.items()}, headers=NO_STORE)
 
     @asynccontextmanager
     async def lifespan(app: Starlette):
@@ -185,11 +187,10 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *media_api.routes(auth, media),
             *playground.routes(auth, trial),
             *account.routes(auth),
-            *connections.routes(auth, sources, registry, http, accounts, media.wake),
+            *connections.routes(auth, sources, registry, http, accounts, media.line_up.wake),
             *overview.routes(auth, registry, sources, http, history),
             *freemodels.routes(auth, registry, pinned, sources),
-            *benchmarks.routes(auth),
-            *move.routes(auth, sources, registry, pins, pinned),
+            *benchmark_api.routes(auth, benchmarks),
             *fcc_admin.routes(auth, http, FCC_ADMIN),
             *autoprobe_api.routes(auth, autoprobe),
             *sessions_api.routes(auth, records, session_log, settings),

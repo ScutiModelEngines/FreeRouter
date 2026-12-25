@@ -1,4 +1,3 @@
-// Pure FreeModels Connections controls, shared with the Node tests.
 export const ROUTER_LABELS: Record<string, string> = {omniroute: "OmniRoute", freellmapi: "FreeLLMAPI", freeclaudecode: "FreeClaudeCode", openllm: "OpenLLM"};
 
 import type { BenchmarkResult, BenchmarkSnapshot, FreeModel, RouteCandidate } from "./freemodels-types";

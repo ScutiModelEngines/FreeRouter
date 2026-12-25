@@ -1,0 +1,112 @@
+# FreeRouter manual
+
+Install and first start: [README](../README.md#start).
+
+## Use it
+
+FreeRouter speaks the Anthropic and the OpenAI API. Send the client key as `x-api-key` or `Authorization: Bearer`. The base address is `http://<host>:29659` for Anthropic apps and `http://<host>:29659/v1` for OpenAI apps.
+
+| Call | What it does |
+|---|---|
+| `POST /v1/messages` | Anthropic Messages, streamed or whole |
+| `POST /v1/chat/completions` | OpenAI Chat Completions, streamed or whole |
+| `POST /v1/responses` | OpenAI Responses, streamed or whole |
+| `POST /v1/messages/count_tokens` | Estimates the tokens of a message |
+| `GET /v1/models` | Lists the models and whether each is ready |
+| `GET /v1/models?kind=image` | Lists one kind that is not chat, or every kind with `?kind=all` |
+| `GET /v1/route?session=<id>` | Shows which provider and model a session is using |
+| `GET /health` | Answers `{"status": "ok"}` without a key, also when providers are down |
+
+The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `freemodels-extreme` and the named models on the **Models** page. Send a session ID in `x-claude-code-session-id`, `session-id` (Codex does this itself) or `x-session-id`. It groups the turns under **Sessions**, keeps the session on one route and shows that route in `/v1/route`.
+
+### OpenAI apps
+
+Routing, failover, images, tool calls and session records are the same for both APIs. For Codex, put the client key in the environment variable `FREEROUTER_KEY` and add this to `~/.codex/config.toml`:
+
+```toml
+model = "freemodels-heavy"
+model_provider = "freerouter"
+
+[model_providers.freerouter]
+name = "FreeRouter"
+base_url = "http://<host>:29659/v1"
+env_key = "FREEROUTER_KEY"
+wire_api = "responses"
+```
+
+Codex warns that it has no metadata for the model and uses its defaults.
+
+- FreeRouter stores no responses. `previous_response_id`, `conversation`, `background` and stored prompts are refused; the app sends the whole input each time.
+- Tools that OpenAI runs itself, such as `web_search`, are left out without an error in Responses. Function, custom and namespaced tools work.
+- `response_format` and `text.format` go to the provider unchanged. A free model may ignore them.
+- `n` above 1, `logprobs`, audio and the old `functions` field are refused. `seed`, penalties and reasoning settings are ignored.
+
+### Embeddings, images, audio and more
+
+These calls have the same addresses as in LocalRouter and take the same client key. The model name is optional.
+
+| Call | Model | Must have |
+|---|---|---|
+| `POST /v1/embeddings` | `freemodels-embedding` | `input` |
+| `POST /v1/rerank` | `freemodels-rerank` | `query`, `documents` |
+| `POST /v1/audio/speech` | `freemodels-speech` | `input` |
+| `POST /v1/audio/transcriptions` | `freemodels-transcription` | an uploaded `file` |
+| `POST /v1/images/generations` | `freemodels-image` | `prompt` |
+| `POST /v1/videos/generations` | `freemodels-video` | `prompt` |
+| `POST /v1/systemone` | `freemodels-decision` | `state`, `questions` |
+| `POST /v1/ocr` | `freemodels-ocr` | an uploaded `file`, or a `document` |
+| `POST /v1/search` | `freemodels-search` | `query` |
+
+- The **Media** page shows which model answers each kind. You can choose the model there.
+- The **Playground** page has a chat that shows which route answered. It also sends a test to each kind and shows the answer: text, image, sound or video. Both use your quota, and nothing of them is saved or counted in Analysis.
+- If a route fails, the next free one answers, and the failed one rests. The `x-freerouter-provider` header names the provider that answered.
+- **Embeddings never change model by themselves**, because vectors of different models do not mix. Choose the model on the Media page first.
+- Only free models are used by themselves: FreeLLMAPI's, and OmniRoute's with `:free` in the ID. OmniRoute often shows a price of zero for images and audio that do cost money, so its other models are used only if you choose them. A model that shows a price is never listed.
+- Which kinds really work depends on the keys you saved in FreeLLMAPI and OmniRoute. Use **Test** to find out.
+- A web search also takes `max_results` (1 to 10, normally 5) and `topic` (`general` or `news`). It answers `{"results": [{"title", "url", "snippet"}]}`. OmniRoute is asked first, then FreeLLMAPI.
+- An image comes back as `b64_json` unless you ask for `response_format: "url"`. A video can take up to 5 minutes.
+- These requests are counted in Analysis. Their content is not saved.
+
+`run.bat` option 6 sends a short real chat. It takes the key from `FREEROUTER_CLIENT_KEY=...` in `.env.client` beside `run.bat`, or asks for it. That file is ignored by git and never copied to the server.
+
+## How Smart routing behaves
+
+- A tier orders its routes by recent success, counted so that a few passes do not beat many, and lets equal routes take turns.
+- A limit, error or timeout before the answer starts moves the request to the next route.
+- **Slow start**: after twice its usual start time (at least 5 seconds) a second route is asked too, and the first answer wins. This uses a little more free quota. A request that returns tool results waits for the route that made the call.
+- **Time limits**: all routes together get 120 seconds to start an answer. An answer that then stays silent for 60 seconds ends with an error, and its route rests for a minute.
+- **One route per session**: a session keeps its last route while that route is about as reliable and quick as the best one, so the provider can reuse its prompt cache. This needs a session ID in the request; Claude Code and Codex send one.
+- Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
+- **A stopped benchmark can continue**: press **Continue run** on Results, or the play button of the run under History. A finished run can continue too when routes stayed untested, for example because of a rate limit. It tests only the routes without a final result, also after a restart of the server.
+- **Automatic probes** (Benchmark page, History) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
+- **A warning on the Dashboard** names each connected provider whose checks have failed for 15 minutes.
+- **Provider checks** run every 5 minutes for each connected provider: is it healthy, and how many of its routes are in cooldown. They send no model request. Analysis, Reliability draws them from the day this version starts; checks older than 400 days are removed.
+
+## Session records
+
+Every message, chat or response request from a signed-in client is recorded with its full text: prompts, code, tool output, the answer, and which routes were tried. A request refused by the client key's rate limit is not recorded. The **Sessions** page shows the records, lets you label a turn `good`, `bad` or `wrong model`, deletes a session and downloads JSONL.
+
+- Strings that look like keys or passwords are masked first. Masking is best effort, so a secret can stay in a record.
+- Records are in `data/sessions.db`, which is **not encrypted**. Anyone with the admin password or the server's disk can read them.
+- The size limit is 20 GB by default. Over it, the oldest sessions without a label are deleted first.
+
+## Settings
+
+Keys, addresses, passwords and routing are set in the web UI and kept in `data/`. Secrets are encrypted with `data/secret.key`: back up the whole folder, because the saved keys are lost without that file.
+
+Only these values can be set in this folder's `.env`, and all are optional:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SERVICE_PORT` | `29659` | FreeRouter's port |
+| `SERVICE_BIND` | `0.0.0.0` | Bind address of every published port. A loopback address hides the stack from ServiceHub |
+| `SERVICE_FRAME_ANCESTORS` | FreeRouter and ServiceHub on `scutiserver1.local` | Addresses that may show FreeRouter and the provider dashboards in a frame |
+
+A value set here also overrides the same name in every provider's `.env`.
+
+## Problems
+
+- **A provider's page is empty in FreeRouter.** Open FreeRouter by a name listed in `SERVICE_FRAME_ANCESTORS`, add the address you use, or choose "Open in new tab".
+- **An error says `secret.key` is missing or does not match.** Restore the right `data/secret.key`. FreeRouter does not overwrite the saved keys.
+- **No tier is ready.** Run a benchmark. If the Models page says assignments expired, renew them from that warning, if the routes are still free.
+- **FreeClaudeCode's admin page answers 403 on port 29657.** That is intended: it has no sign-in, so it is only available inside FreeRouter.

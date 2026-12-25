@@ -17,13 +17,12 @@ from ..sessionlog import SessionLog, SessionStore
 from ..sessionlog.query import LABELS
 from ..sessionlog.writer import DEFAULT_LIMIT_GB
 from ..settings_db import SettingsDb
-from ..web_request import SIGN_IN_BODY, body_fields, require_ui
+from ..web_request import NO_STORE, SIGN_IN_BODY, body_fields, require_ui
 
 LIMIT_SETTING = "sessions.limit_gb"
 MIN_LIMIT_GB = 1
 MAX_LIMIT_GB = 1000
 MAX_NOTE = 2000
-_NO_STORE = {"cache-control": "no-store"}
 
 
 def _limit_gb(saved: str | None) -> float:
@@ -51,7 +50,7 @@ def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsD
         await admin(request)
         query = request.query_params
         result = await call(store.list, query.get("cursor"), query.get("label"), query.get("provider"))
-        return JSONResponse(result, headers=_NO_STORE)
+        return JSONResponse(result, headers=NO_STORE)
 
     async def get_session(request: Request) -> Response:
         await admin(request)
@@ -66,7 +65,7 @@ def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsD
         if session is None:
             return None
         # ASCII escapes: a saved lone surrogate (a cut emoji) would break JSONResponse's UTF-8 encoding.
-        return Response(json.dumps(session), media_type="application/json", headers=_NO_STORE)
+        return Response(json.dumps(session), media_type="application/json", headers=NO_STORE)
 
     async def delete_session(request: Request) -> Response:
         await admin(request, changing=True)
@@ -96,12 +95,12 @@ def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsD
         name = "freerouter-sessions-labelled.jsonl" if labelled else "freerouter-sessions.jsonl"
         # Starlette pulls a plain iterator in a worker thread, one line at a time.
         return StreamingResponse(store.export(labelled), media_type="application/x-ndjson",
-                                 headers={**_NO_STORE, "content-disposition": f'attachment; filename="{name}"'})
+                                 headers={**NO_STORE, "content-disposition": f'attachment; filename="{name}"'})
 
     async def settings_view() -> Response:
         saved, used = await asyncio.gather(call(settings.get, LIMIT_SETTING), call(store.size_bytes))
         return JSONResponse({"limit_gb": _limit_gb(saved), "used_bytes": used, "dropped": log.dropped},
-                            headers=_NO_STORE)
+                            headers=NO_STORE)
 
     async def get_settings(request: Request) -> Response:
         await admin(request)

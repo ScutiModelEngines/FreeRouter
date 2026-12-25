@@ -32,7 +32,7 @@ class Providers:
         self.answers = {}  # (host, path): a response, an exception, or a function of the request
 
     def __call__(self, request):
-        host, path = request.url.host.split(".")[0], request.url.path
+        host = request.url.host.split(".")[0]
         if request.method == "GET":
             return httpx.Response(200, json={"data": LISTS.get(request.url.params.get("kind"), [])})
         self.asked.append((host, request))

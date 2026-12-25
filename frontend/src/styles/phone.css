@@ -31,7 +31,7 @@
   .page .dash-facts, .facts { row-gap: 10px; }
   .connections-fields { gap: 20px; }
   .connections-field { gap: 8px; }
-  .connections-titles, .bench-head > :first-child { gap: 6px; }
+  .bench-head > :first-child { gap: 6px; }
   .bench-option + .bench-option { margin-block-start: -8px; }
 
   dialog:not([data-side]) { --from: translateY(100%); inset: auto 0 var(--keyboard, 0px); width: 100vw; max-height: calc(var(--view-height) - 56px); margin: 0; padding-block: 20px calc(16px + env(safe-area-inset-bottom)); border-radius: var(--radius) var(--radius) 0 0; }

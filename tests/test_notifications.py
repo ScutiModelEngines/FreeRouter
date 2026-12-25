@@ -8,10 +8,10 @@ from starlette.responses import JSONResponse
 from freerouter.api import account
 from freerouter.api import notifications as api
 from freerouter.auth import Auth
-from freerouter.benchmark_log import BenchmarkLog
+from freerouter.benchmark.log import BenchmarkLog
 from freerouter.errors import RouterError
 from freerouter.notifications import Notifications, outages
-from freerouter.provider_history import ProviderHistory
+from freerouter.provider_checks.history import ProviderHistory
 from freerouter.settings_db import SettingsDb
 
 START = 100_000.0

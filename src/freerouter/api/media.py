@@ -11,9 +11,8 @@ from starlette.routing import Route
 from ..auth import Auth
 from ..errors import RouterError
 from ..media import KINDS, Kind, Media
-from ..web_request import body_fields, require_ui
+from ..web_request import NO_STORE, body_fields, require_ui
 
-NO_STORE = {"cache-control": "no-store"}
 
 
 def _kind(request: Request) -> Kind:
@@ -34,19 +33,19 @@ def _model(value: object) -> tuple[str, str] | None:
 def routes(auth: Auth, media: Media) -> list[Route]:
     async def overview(request: Request) -> Response:
         await auth.require_admin(request)
-        return JSONResponse({"kinds": await asyncio.gather(*map(media.view, KINDS.values()))}, headers=NO_STORE)
+        return JSONResponse({"kinds": await asyncio.gather(*map(media.line_up.view, KINDS.values()))}, headers=NO_STORE)
 
     async def models(request: Request) -> Response:
         await auth.require_admin(request)
-        return JSONResponse({"models": [asdict(route) for route in await media.options(_kind(request))]},
+        return JSONResponse({"models": [asdict(route) for route in await media.line_up.options(_kind(request))]},
                             headers=NO_STORE)
 
     async def choose(request: Request) -> Response:
         await auth.require_admin(request)
         require_ui(request)
         kind = _kind(request)
-        await media.choose(kind, _model((await body_fields(request, {"model"}, {"model"}))["model"]))
-        return JSONResponse(await media.view(kind), headers=NO_STORE)
+        await media.line_up.choose(kind, _model((await body_fields(request, {"model"}, {"model"}))["model"]))
+        return JSONResponse(await media.line_up.view(kind), headers=NO_STORE)
 
     async def test(request: Request) -> Response:
         await auth.require_admin(request)

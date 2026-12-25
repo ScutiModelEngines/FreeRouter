@@ -13,7 +13,6 @@ dialog[data-size][open], dialog[data-size] > form { display: flex; flex-directio
 dialog[data-size] > form { flex: 1; }
 dialog[data-size] .dialog-body { flex: 1; display: grid; align-content: start; gap: 16px; min-height: 0; margin-inline-end: calc(-1 * var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
 
-
 dialog::backdrop { background: var(--scrim); }
 dialog h2 { margin-bottom: 8px; }
 .sheet-grab { display: none; }

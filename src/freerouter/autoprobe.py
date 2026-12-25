@@ -9,7 +9,8 @@ import time
 from collections.abc import Callable
 
 from .gateway import Gateway
-from .probe import BenchmarkRun, probe_route
+from .benchmark.probe import probe_route
+from .benchmark.run import BenchmarkRun
 from .registry import TIERS, Registry, RouteEvidence, RouteKey
 from .settings_db import SettingsDb
 
@@ -109,7 +110,7 @@ class AutoProbe:
         now = time.time()
         due: list[tuple[float, RouteEvidence]] = []
         for key, evidence in routes.items():
-            history = await self._registry.observations(key)
+            history = await self._registry.records.observations(key)
             last = history[-1] if history else None
             at = last["at"] if last else 0.0
             limited = self._limited.get(key, 0.0)
@@ -145,10 +146,3 @@ class AutoProbe:
 
 def _today() -> str:
     return time.strftime("%Y-%m-%d", time.gmtime())
-
-
-# Example (non-blocking usage):
-#   probes = AutoProbe(registry, gateway, settings, benchmarks.running)
-#   await probes.start()
-#   ...
-#   await probes.stop()

@@ -5,9 +5,10 @@ import { ROUTER_LABELS } from '../lib/freemodels-ui'
 
 export const useApi = () => inject(transportKey)!
 
-/** Empty for a lost session, which the app handles itself. */
+/** Empty for an aborted request and for a lost session, which the app handles itself. */
 export function errorText(error: unknown): string {
   if (error instanceof UnauthorizedError) return ''
+  if (error instanceof DOMException && error.name === 'AbortError') return ''
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 

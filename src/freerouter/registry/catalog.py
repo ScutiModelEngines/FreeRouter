@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .catalog_rows import (_alias_targets, _explicit_upstream, _metadata_upstream, _normalise_routes_payload,
-                           _pool_of, _reject_row_row, _row_available, _service_tier, _source_free_state,
+                           _not_a_chat_model, _pool_of, _row_available, _service_tier, _source_free_state,
                            _upstream_of)
 from .model import _CatalogRoute, _COMBO_ID, _valid_key_value
 
@@ -24,7 +24,7 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
         if _COMBO_ID.match(model_id) or model_id in combo_names:
             rejected.add(model_id)
             continue
-        if _reject_row_row(router, row, combo_names):
+        if _not_a_chat_model(row):
             rejected.add(model_id)
             continue
         is_alias, target = _alias_targets(row)
@@ -69,6 +69,24 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
     for model_id in rejected:
         direct.pop(model_id, None)
 
+    resolved_aliases = _resolve_aliases(router, direct, aliases, rejected)
+    result = dict(direct)
+    for model_id, route in resolved_aliases.items():
+        if model_id in rejected:
+            continue
+        if model_id in result:
+            if result[model_id] != route:
+                result.pop(model_id, None)
+            continue
+        result[model_id] = route
+    for model_id in rejected:
+        result.pop(model_id, None)
+    return result
+
+
+def _resolve_aliases(router: str, direct: dict[str, _CatalogRoute], aliases: dict[str, tuple[str, dict]],
+                     rejected: set[str]) -> dict[str, _CatalogRoute]:
+    """Aliases as routes of the models they point to. Adds the ones that contradict their target to `rejected`."""
     resolved_aliases: dict[str, _CatalogRoute] = {}
     pending = [(model_id, target, info) for model_id, (target, info) in aliases.items()]
     for _ in range(4):
@@ -114,16 +132,4 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
         pending = next_pending
     for alias_id, _, _ in pending:
         rejected.add(alias_id)
-
-    result = dict(direct)
-    for model_id, route in resolved_aliases.items():
-        if model_id in rejected:
-            continue
-        if model_id in result:
-            if result[model_id] != route:
-                result.pop(model_id, None)
-            continue
-        result[model_id] = route
-    for model_id in rejected:
-        result.pop(model_id, None)
-    return result
+    return resolved_aliases

@@ -5,8 +5,8 @@ import { LISTS } from './analysis/list-info'
 import { UnauthorizedError } from './api/api'
 import type { AuthState, Transport } from './api/api'
 import { isProviderId, providerLabel } from './dashboard/util'
-import DashboardPage from './pages/DashboardPage.vue'
-import LoginPage from './pages/LoginPage.vue'
+import DashboardView from './views/DashboardView.vue'
+import LoginView from './views/LoginView.vue'
 import { THEME_KEY } from './ui/theme'
 
 declare module 'vue-router' {
@@ -19,22 +19,22 @@ declare module 'vue-router' {
 
 const routes = [
   { path: '/', redirect: '/dashboard' },
-  { path: '/dashboard', name: 'dashboard', component: DashboardPage, meta: { title: 'Dashboard' } },
-  { path: '/dashboard/:id', name: 'provider', component: () => import('./pages/ProviderPage.vue'), meta: { title: 'Provider' } },
-  { path: '/models', name: 'models', component: () => import('./pages/ModelsPage.vue'), meta: { title: 'Models' } },
-  { path: '/routes/:view(cooldowns)?', name: 'routes', component: () => import('./pages/RoutesPage.vue'), meta: { title: 'Routes' } },
-  { path: '/media', name: 'media', component: () => import('./pages/MediaPage.vue'), meta: { title: 'Media' } },
-  { path: '/playground/:kind?', name: 'playground', component: () => import('./pages/PlaygroundPage.vue'), meta: { title: 'Playground' } },
-  { path: '/benchmark/:view(plan|results|history)?', name: 'benchmark', component: () => import('./pages/BenchmarkPage.vue'), meta: { title: 'Benchmark' } },
-  ...Object.entries(LISTS).map(([kind, { path, title }]) => ({ path, component: () => import('./pages/AnalysisListPage.vue'), props: { kind }, meta: { title } })),
-  { path: '/analysis/:view(speed|reliability|tokens|benchmarks)?', name: 'analysis', component: () => import('./pages/AnalysisPage.vue'), meta: { title: 'Analysis' } },
-  { path: '/sessions/:id?', name: 'sessions', component: () => import('./pages/SessionsPage.vue'), meta: { title: 'Sessions' } },
-  { path: '/connections', name: 'connections', component: () => import('./pages/ConnectionsPage.vue'), meta: { title: 'Connections' } },
-  { path: '/keys', name: 'keys', component: () => import('./pages/KeysPage.vue'), meta: { title: 'Keys' } },
-  { path: '/more', name: 'more', component: () => import('./pages/MorePage.vue'), meta: { title: 'More' } },
-  { path: '/login', name: 'login', component: LoginPage, meta: { title: 'Log in', bare: true } },
-  { path: '/setup', name: 'setup', component: () => import('./pages/SetupPage.vue'), meta: { title: 'First run', bare: true } },
-  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue'), meta: { title: 'Page not found' } },
+  { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard' } },
+  { path: '/dashboard/:id', name: 'provider', component: () => import('./views/ProviderView.vue'), meta: { title: 'Provider' } },
+  { path: '/models', name: 'models', component: () => import('./views/ModelsView.vue'), meta: { title: 'Models' } },
+  { path: '/routes/:view(cooldowns)?', name: 'routes', component: () => import('./views/RoutesView.vue'), meta: { title: 'Routes' } },
+  { path: '/media', name: 'media', component: () => import('./views/MediaView.vue'), meta: { title: 'Media' } },
+  { path: '/playground/:kind?', name: 'playground', component: () => import('./views/PlaygroundView.vue'), meta: { title: 'Playground' } },
+  { path: '/benchmark/:view(plan|results|history)?', name: 'benchmark', component: () => import('./views/BenchmarkView.vue'), meta: { title: 'Benchmark' } },
+  ...Object.entries(LISTS).map(([kind, { path, title }]) => ({ path, component: () => import('./views/AnalysisListView.vue'), props: { kind }, meta: { title } })),
+  { path: '/analysis/:view(speed|reliability|tokens|benchmarks)?', name: 'analysis', component: () => import('./views/AnalysisView.vue'), meta: { title: 'Analysis' } },
+  { path: '/sessions/:id?', name: 'sessions', component: () => import('./views/SessionsView.vue'), meta: { title: 'Sessions' } },
+  { path: '/connections', name: 'connections', component: () => import('./views/ConnectionsView.vue'), meta: { title: 'Connections' } },
+  { path: '/keys', name: 'keys', component: () => import('./views/KeysView.vue'), meta: { title: 'Keys' } },
+  { path: '/more', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'More' } },
+  { path: '/login', name: 'login', component: LoginView, meta: { title: 'Log in', bare: true } },
+  { path: '/setup', name: 'setup', component: () => import('./views/SetupView.vue'), meta: { title: 'First run', bare: true } },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/NotFoundView.vue'), meta: { title: 'Page not found' } },
 ]
 
 /** A navigation that could not be completed; App shows it with a Retry button. */

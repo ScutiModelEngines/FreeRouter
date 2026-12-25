@@ -6,11 +6,11 @@ import json
 import math
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 from .media.kinds import PUBLIC_IDS
-from .serving_record import CLIENT_LEFT
+from .serving.record import CLIENT_LEFT
 
 HOUR, DAY = 3600, 86400
 BUCKETS = (HOUR, 6 * HOUR, DAY, 7 * DAY, 30 * DAY)
@@ -78,11 +78,6 @@ class Analysis:
 
     def _zeros(self) -> list[int]:
         return [0] * self._buckets
-
-    def add_all(self, turns: Iterable[Mapping[str, Any]]) -> Analysis:
-        for turn in turns:
-            self.add(turn)
-        return self
 
     def add(self, turn: Mapping[str, Any]) -> None:
         bucket = min(max(int((turn["at"] - self.start) // self.size), 0), self._buckets - 1)

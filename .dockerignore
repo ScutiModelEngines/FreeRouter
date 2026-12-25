@@ -12,3 +12,9 @@
 providers
 web
 tests
+.agents
+.artifacts
+.cache
+.secrets
+.scripts
+docs

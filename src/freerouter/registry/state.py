@@ -86,11 +86,3 @@ def _normalise_state(raw: object) -> dict:
             if isinstance(name, str) and name and number is not None and number > 0:
                 state["windows"][name] = int(number)
     return state
-
-
-def load_state(raw: object) -> dict:
-    """A routing state from outside the data folder, checked. Raises ValueError rather than give an empty one."""
-    if (not isinstance(raw, dict) or raw.get("version") != 1
-            or any(not isinstance(raw.get(name, {}), dict) for name in _empty_state() if name != "version")):
-        raise ValueError("The routing state is malformed.")
-    return _normalise_state(raw)

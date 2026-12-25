@@ -3,7 +3,8 @@ import { inject, reactive, ref, useId } from 'vue'
 import { transportKey } from '../api/api'
 import SelectMenu from '../ui/SelectMenu.vue'
 import { press } from '../ui/usePress'
-import { errorText, ROUTER_OPTIONS, TIER_OPTIONS } from './constants'
+import { errorText } from '../dashboard/util'
+import { ROUTER_OPTIONS, TIER_OPTIONS } from './constants'
 
 const emit = defineEmits<{ saved: [] }>()
 const api = inject(transportKey)!

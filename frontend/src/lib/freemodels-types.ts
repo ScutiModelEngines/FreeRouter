@@ -1,4 +1,3 @@
-// FreeModels types shared by the copied UI helpers. The typed API (src/api/types.ts, task 2C) owns the API contract and re-exports these.
 export interface BenchmarkResult {
   rate_limited?: boolean;
   requeued?: boolean;

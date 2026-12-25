@@ -7,7 +7,8 @@ import Icon from '../ui/Icon.vue'
 import PageNav from '../ui/PageNav.vue'
 import { usePages } from '../ui/usePages'
 import { press } from '../ui/usePress'
-import { errorText, ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
+import { errorText } from '../dashboard/util'
+import { ROUTER_OPTIONS, routerLabel, routesKey, usableCandidates, type SelectedRoute } from './constants'
 
 const props = defineProps<{
   data: FreeModels | null

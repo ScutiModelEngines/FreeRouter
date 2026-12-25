@@ -10,7 +10,7 @@ from starlette.routing import Route
 from ..auth import Auth
 from ..autoprobe import AutoProbe
 from ..errors import RouterError
-from ..web_request import body_fields, require_ui
+from ..web_request import NO_STORE, body_fields, require_ui
 
 MAX_DAILY_REQUESTS = 1000
 _FIELDS = {"enabled", "daily_requests"}
@@ -18,7 +18,7 @@ _FIELDS = {"enabled", "daily_requests"}
 
 def routes(auth: Auth, autoprobe: AutoProbe) -> list[Route]:
     async def status() -> Response:
-        return JSONResponse(await asyncio.to_thread(autoprobe.status), headers={"cache-control": "no-store"})
+        return JSONResponse(await asyncio.to_thread(autoprobe.status), headers=NO_STORE)
 
     async def get(request: Request) -> Response:
         await auth.require_admin(request)

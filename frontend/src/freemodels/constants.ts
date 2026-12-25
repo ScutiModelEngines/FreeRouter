@@ -1,4 +1,3 @@
-import { ApiError, UnauthorizedError } from '../api/api'
 import type { FreeModels, RouteCandidate } from '../api/api'
 import { ROUTER_LABELS } from '../lib/freemodels-ui'
 
@@ -18,14 +17,6 @@ export function tierLabel(choice: { id?: string; label?: string }): string {
 
 export function routerLabel(router: string): string {
   return ROUTER_LABELS[router] ?? router
-}
-
-/** Empty for an aborted request and for a lost session, which the app handles itself. */
-export function errorText(failure: unknown): string {
-  if (failure instanceof UnauthorizedError) return ''
-  if (failure instanceof DOMException && failure.name === 'AbortError') return ''
-  if (failure instanceof ApiError || failure instanceof Error) return failure.message
-  return String(failure)
 }
 
 export function usableCandidates(data: FreeModels | null): RouteCandidate[] {

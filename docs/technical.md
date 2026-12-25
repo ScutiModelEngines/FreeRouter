@@ -1,0 +1,53 @@
+# FreeRouter technical documentation
+
+A Python 3.12 service (Starlette, `src/freerouter/`) that also serves the Vue 3 UI (`frontend/`, built into `web/`). The providers run beside it in the same Docker Compose stack.
+
+## A chat request
+
+1. `serving/service.py` checks the client key and reads the request in the Anthropic form (`openai/` translates the two OpenAI formats).
+2. `serving/planner.py` checks it and asks `registry/` for the routes of the chosen tier or named model, best first.
+3. `serving/hedge.py` asks them through `gateway.py` until one really starts to answer.
+4. `serving/relay.py` translates the answer back while it streams, and saves which route made each tool call.
+5. `serving/record.py` hands one record to `sessionlog/`. The registry learns from the outcome.
+
+## Data
+
+Everything is in the data folder: `data/` on the server, `.data/` in development.
+
+| File | Holds |
+|---|---|
+| `settings.db`, `secret.key` | Settings and encrypted secrets, and the key for them |
+| `tokens.json`, `admin_sessions.json` | Client keys as hashes, and digests of the signed-in admin sessions |
+| `sessions.db` | Session records and the numbers of each turn |
+| `benchmarks.db` | The last 100 finished benchmark runs |
+| `provider_health.db` | Provider checks |
+| `freemodels_registry.json` | Evidence, observations, cooldowns and context windows of the routes |
+| `freemodels_pins.json`, `freemodels_pinned.json` | Tool-call pins, and the pinned named models |
+
+## Update the server
+
+- `run.bat` option U replaces FreeRouter's own code (`src/`, `frontend/`, `Dockerfile`, the lock files), rebuilds the image and restarts only that container. If the build fails, the old code comes back and the old container keeps running.
+- Run option S once before that. It installs the update script as `/opt/freerouter/update`, owned by root, and a `sudo` rule that lets your server user run only that script without a password. Undo it on the server with `sudo bash /tmp/install_update.sh remove` (copy `tools/install_update.sh` there first).
+- Whoever gets into that server user can then replace FreeRouter's code, and so reach the provider keys it holds.
+- Changes to `docker-compose.yml` or `providers/` are not taken by option U. Use option 1 for them; it needs the password.
+
+## Manage one provider
+
+Each provider is a folder in `providers/` with its own `compose.yml`, `.env` and `data/`. Use its service name (`omniroute`, `freellmapi`, `fcc`) to update or restart it alone:
+
+```sh
+docker compose pull omniroute
+docker compose up -d omniroute
+```
+
+`fcc` is built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
+
+## Develop
+
+```sh
+uv run python -m freerouter        # port 29659, data in .data/
+uv run pytest
+cd frontend && pnpm install && pnpm dev   # add ?fake=1 for demo data
+```
+
+`.agents/AGENTS.md` describes the modules and rules.

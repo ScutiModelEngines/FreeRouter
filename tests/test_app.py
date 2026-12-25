@@ -8,7 +8,7 @@ import httpx
 import pytest
 from seed import give_tier
 from starlette.testclient import TestClient
-from test_serving import CATALOG, MODEL, TOOL, sse
+from serving_site import CATALOG, MODEL, TOOL, sse
 
 from freerouter.app import build_app
 from freerouter.auth import COOKIE

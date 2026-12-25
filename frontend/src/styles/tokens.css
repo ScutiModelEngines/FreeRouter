@@ -20,7 +20,6 @@
   --warning: light-dark(#785300, #f2d070);
   --error: light-dark(#b3261e, #f0aaa7);
   --free: light-dark(#dbdbdb, #3a3a3a);
-  --accent-hover: light-dark(#0b34f4, #c3d4fd);
   --accent-soft: light-dark(color-mix(in srgb, #3b5cf6 10%, #ffffff), color-mix(in srgb, #a2bcff 14%, #161616));
   --pressed-bg: light-dark(#dddddd, #3a3a3a);
   --disabled-bg: light-dark(#e4e4e4, #242424);

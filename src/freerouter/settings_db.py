@@ -72,9 +72,6 @@ class SettingsDb:
         except InvalidToken:
             raise SecretKeyError(f"The stored secret {name!r} cannot be decrypted with secret.key.") from None
 
-    def set_secret(self, name: str, value: str) -> None:
-        self.update(secrets={name: value})
-
     def update(self, values: Mapping[str, str] | None = None,
                secrets: Mapping[str, str] | None = None, remove: Iterable[str] = ()) -> None:
         """Write and remove values in one transaction: all of it or none."""

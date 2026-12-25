@@ -1,7 +1,7 @@
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { ApiError, UnauthorizedError } from '../api/api'
 import type { BenchmarkSnapshot, Transport } from '../api/api'
-import { errorText } from './constants'
+import { errorText } from '../dashboard/util'
 
 const POLL_MS = 1000
 // Kept so a run is still shown, and can be cancelled, after leaving the page.

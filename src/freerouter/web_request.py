@@ -11,6 +11,7 @@ from .errors import RouterError
 MAX_BODY = 64 * 1024 * 1024
 SIGN_IN_BODY = 16 * 1024  # calls anyone can make before signing in
 SESSION_HEADERS = ("x-claude-code-session-id", "session-id", "x-session-id")  # Claude Code, Codex, any other app
+NO_STORE = {"cache-control": "no-store"}
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 

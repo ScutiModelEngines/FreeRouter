@@ -4,10 +4,10 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import os
-import tempfile
 import time
 from pathlib import Path
+
+from .atomic_file import write_atomic
 
 
 def _digest(token: str) -> str:
@@ -31,14 +31,7 @@ class AdminSessions:
             return {}  # unreadable means signed out, never signed in
 
     def _write(self, saved: dict[str, float]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        handle, name = tempfile.mkstemp(dir=self._path.parent, prefix=self._path.name, suffix=".tmp")
-        try:
-            with os.fdopen(handle, "w", encoding="utf-8") as file:
-                json.dump(saved, file, separators=(",", ":"))
-            os.replace(name, self._path)
-        finally:
-            Path(name).unlink(missing_ok=True)
+        write_atomic(self._path, json.dumps(saved, separators=(",", ":")).encode())
 
     async def _save(self) -> None:
         async with self._lock:

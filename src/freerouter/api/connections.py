@@ -103,12 +103,12 @@ def routes(auth: Auth, sources: SourceStore, registry: Registry, http: httpx.Asy
 
     async def remove_key(provider_id: str, work: Callable, *values: object) -> object:
         """Removing the first of several accounts keeps the tiers of the provider."""
-        before = await registry.connection_fingerprint(provider_id)
+        before = await registry.catalog.connection_fingerprint(provider_id)
         done = await _change(work, *values)
-        after = await registry.connection_fingerprint(provider_id)
+        after = await registry.catalog.connection_fingerprint(provider_id)
         if before and after and before != after:
-            await registry.rebind(before, after)
-        registry.invalidate_discovery()
+            await registry.records.rebind(before, after)
+        registry.catalog.invalidate()
         return done
 
     async def add(request: Request) -> Response:
@@ -119,9 +119,9 @@ def routes(auth: Auth, sources: SourceStore, registry: Registry, http: httpx.Asy
         if isinstance(body["key"], str) and len(body["key"]) > MAX_KEY:
             raise RouterError(400, "The key is too long.")
         await _change(sources.add_account, provider_id, body["key"], body.get("name", ""))
-        await registry.wake(provider_id)
+        await registry.records.wake(provider_id)
         wake(provider_id)
-        registry.invalidate_discovery()
+        registry.catalog.invalidate()
         return Response(status_code=204)
 
     async def remove(request: Request) -> Response:
@@ -141,7 +141,7 @@ def routes(auth: Auth, sources: SourceStore, registry: Registry, http: httpx.Asy
         await _change(sources.save, provider_id, body["url"], None if body.get("key") == "" else body.get("key"))
         if body.get("key") == "":
             await remove_key(provider_id, sources.remove_account, provider_id, FIRST)
-        registry.invalidate_discovery()
+        registry.catalog.invalidate()
         return Response(status_code=204)
 
     async def test(request: Request) -> Response:

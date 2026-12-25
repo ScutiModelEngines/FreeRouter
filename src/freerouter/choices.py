@@ -106,9 +106,6 @@ def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
 
 ALIASES = {alias: choice for choice, (_, *aliases) in NAMED.items() for alias in (choice, *aliases)}
 LABELS = {**TIERS, **{choice: value[0] for choice, value in NAMED.items()}}
-PUBLIC_MODELS = {f"freemodels-{choice}": choice for choice in LABELS}
-
-
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 _ACRONYMS = {"gpt", "glm", "llm", "moe", "oss", "vl", "ai"}
 TIER_RANK = {"extreme": 0, "heavy": 1, "standard": 2, "light": 3}
@@ -174,7 +171,6 @@ def order_models(models: list[dict]) -> list[dict]:
 
 
 def named_tier(model_id: str, catalog_name: str | None = None) -> str | None:
-    """Return the maintained Smart tier for a named model, if one is assigned."""
     for value in (catalog_name, model_id):
         if value:
             choice = catalog_name_choice(value)

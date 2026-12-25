@@ -13,13 +13,15 @@ from starlette.routing import Route
 from ..auth import Auth
 from ..choices import LABELS
 from ..errors import RouterError
-from ..provider_health import check_all, tile
-from ..provider_history import DOWN_AFTER, ProviderHistory
+from ..provider_checks.health import check_all, tile
+from ..provider_checks.history import DOWN_AFTER, ProviderHistory
 from ..providers import PROVIDERS
 from ..registry import TIERS, Registry, RouteKey, public_model_id
+from ..registry.history import recent
 from ..registry.model import _key_id
 from ..settings_db import SecretKeyError
 from ..sources import SourceStore
+from ..web_request import NO_STORE
 
 HEALTH_TTL = 10.0
 RECENT_ROUTES = 100
@@ -29,16 +31,16 @@ async def _numbers(registry: Registry) -> tuple[list[dict], dict[tuple, list[dic
     """The catalog rows, and each row's observations inside the window the registry ranks by."""
     rows = await registry.list_candidates(cached=True)
     # The rows cannot tell "never tried" from "always failed", so the history itself is read.
-    return rows, await asyncio.to_thread(_histories, registry, rows, (await registry._snapshot())["local"])
+    return rows, await asyncio.to_thread(_histories, rows, (await registry.state_file.snapshot())["local"])
 
 
-def _histories(registry: Registry, rows: list[dict], local: dict) -> dict[tuple, list[dict]]:
+def _histories(rows: list[dict], local: dict) -> dict[tuple, list[dict]]:
     now = time.time()
     history = {}
     for row in rows:
         if row["upstream_id"] is not None:
             key = RouteKey(row["router"], row["model_id"], row["upstream_id"])
-            history[key.router, key.model_id] = registry._recent(local.get(_key_id(key), []), now)
+            history[key.router, key.model_id] = recent(local.get(_key_id(key), []), now)
     return history
 
 
@@ -107,6 +109,6 @@ def routes(auth: Auth, registry: Registry, sources: SourceStore, http: httpx.Asy
              for provider, state in zip(PROVIDERS.values(), healthy)], _overview(rows, history)))
         down = await asyncio.to_thread(_down_since, checks, tiles)
         tiles = [{**item, "down_since": down.get(item["id"])} for item in tiles]
-        return JSONResponse({"providers": tiles, **numbers}, headers={"cache-control": "no-store"})
+        return JSONResponse({"providers": tiles, **numbers}, headers=NO_STORE)
 
     return [Route("/api/overview", overview, methods=["GET"])]

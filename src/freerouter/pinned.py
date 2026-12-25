@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
-import tempfile
 from pathlib import Path
 
 import anyio
 
+from .atomic_file import write_atomic
 from .choices import DEFAULT_PINNED, TIERS, _SLUG
 from .errors import RouterError
 
@@ -33,18 +32,7 @@ class PinnedModels:
         return [item for item in dict.fromkeys(items) if isinstance(item, str) and _SLUG.match(item)]
 
     def _write_sync(self, items: list[str]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        fd, name = tempfile.mkstemp(dir=self._path.parent, prefix=self._path.name, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as file:
-                json.dump({"pinned": items}, file, separators=(",", ":"))
-            os.replace(name, self._path)
-        except BaseException:
-            try:
-                os.unlink(name)
-            except OSError:
-                pass
-            raise
+        write_atomic(self._path, json.dumps({"pinned": items}, separators=(",", ":")).encode())
 
     async def get(self) -> list[str]:
         async with self._lock:
