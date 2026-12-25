@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { reactive, ref, useId } from 'vue'
+import { computed, reactive, ref, useId } from 'vue'
+import RangeSlider from '../ui/RangeSlider.vue'
 
 const emit = defineEmits<{ changed: [message: string] }>()
 
 const id = useId()
 const pricing = reactive({ assume: false, smart: false })
 const disabled = ref(false)
-const invalid = ref(false)
-const cap = ref<HTMLInputElement>()
+/** The last place of the slider means no cap. A route takes 2 requests. */
+const NO_CAP = 202
+const cap = ref(NO_CAP)
+const capText = computed(() => cap.value === NO_CAP ? 'All' : String(cap.value))
 const timeout = ref(60)
 const parallel = ref(4)
 
 function onLimit() {
-  invalid.value = false
   emit('changed', 'Settings changed. Preview again before starting.')
 }
 
@@ -21,19 +23,10 @@ function onPricing() {
   emit('changed', 'Pricing options changed. Preview again.')
 }
 
-/** The checked settings, or the message of a bad request cap, which is focused. */
-function read(): { error: string } | { cap: number | null; timeout: number; parallel: number; assume: boolean; smart: boolean; disabled: boolean } {
-  const input = cap.value!
-  const text = input.value.trim()
-  const blank = !text && !input.validity.badInput
-  if (!blank && (!/^\d+$/.test(text) || Number(text) < 2 || Number(text) > 200)) {
-    invalid.value = true
-    input.focus()
-    return { error: 'Request cap must be a whole number from 2 to 200.' }
-  }
-  invalid.value = false
-  return { cap: blank ? null : Number(text), timeout: timeout.value, parallel: parallel.value, assume: pricing.assume, smart: pricing.smart, disabled: disabled.value }
-}
+const read = () => ({
+  cap: cap.value === NO_CAP ? null : cap.value, timeout: timeout.value, parallel: parallel.value,
+  assume: pricing.assume, smart: pricing.smart, disabled: disabled.value,
+})
 
 defineExpose({ read })
 </script>
@@ -41,27 +34,18 @@ defineExpose({ read })
 <template>
   <div class="connections-fields bench-settings">
     <div class="connections-field">
-      <label class="connections-label" :for="`${id}-cap`">Request cap (optional)</label>
-      <input :id="`${id}-cap`" ref="cap" type="number" name="max_requests" min="2" max="200" step="1" inputmode="numeric"
-        placeholder="All eligible routes" autocomplete="off" :aria-describedby="`${id}-cap-hint`" :aria-invalid="invalid || undefined" @input="onLimit" />
-      <span :id="`${id}-cap-hint`" class="connections-hint small muted">2 to 200, or blank for every eligible route.</span>
+      <div class="row spread"><label class="connections-label" :for="`${id}-cap`">Request cap</label><output class="number" :for="`${id}-cap`">{{ capText }}</output></div>
+      <RangeSlider :id="`${id}-cap`" v-model="cap" name="max_requests" :min="2" :max="NO_CAP" :step="2" autocomplete="off" :aria-valuetext="capText" :aria-describedby="`${id}-cap-hint`" @input="onLimit" />
+      <span :id="`${id}-cap-hint`" class="connections-hint small muted">2 to 200. At the end: every eligible route.</span>
     </div>
     <div class="connections-field">
-      <label class="connections-label" :for="`${id}-timeout`">Timeout (seconds)</label>
-      <div class="slider">
-        <input :id="`${id}-timeout`" v-model.number="timeout" type="range" name="timeout_seconds" min="5" max="600" step="5" autocomplete="off"
-          :aria-describedby="`${id}-timeout-hint`" @input="onLimit" />
-        <output class="number" :for="`${id}-timeout`">{{ timeout }}</output>
-      </div>
+      <div class="row spread"><label class="connections-label" :for="`${id}-timeout`">Timeout (seconds)</label><output class="number" :for="`${id}-timeout`">{{ timeout }}</output></div>
+      <RangeSlider :id="`${id}-timeout`" v-model="timeout" name="timeout_seconds" :min="5" :max="600" :step="5" autocomplete="off" :aria-describedby="`${id}-timeout-hint`" @input="onLimit" />
       <span :id="`${id}-timeout-hint`" class="connections-hint small muted">Per request. 5 to 600, in steps of 5.</span>
     </div>
     <div class="connections-field">
-      <label class="connections-label" :for="`${id}-parallel`">Parallel routes</label>
-      <div class="slider">
-        <input :id="`${id}-parallel`" v-model.number="parallel" type="range" name="parallel" min="1" max="16" autocomplete="off"
-          :aria-describedby="`${id}-parallel-hint`" @input="onLimit" />
-        <output class="number" :for="`${id}-parallel`">{{ parallel }}</output>
-      </div>
+      <div class="row spread"><label class="connections-label" :for="`${id}-parallel`">Parallel routes</label><output class="number" :for="`${id}-parallel`">{{ parallel }}</output></div>
+      <RangeSlider :id="`${id}-parallel`" v-model="parallel" name="parallel" :min="1" :max="16" autocomplete="off" :aria-describedby="`${id}-parallel-hint`" @input="onLimit" />
       <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. A provider with one account runs one at a time.</span>
     </div>
     <label class="bench-check bench-option">
@@ -80,8 +64,5 @@ defineExpose({ read })
 </template>
 
 <style scoped>
-.slider { display: flex; align-items: center; gap: 12px; min-height: 36px; }
-.slider input[type=range], .slider input[type=range]:focus { flex: 1; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); cursor: pointer; }
-.slider output { min-width: 3ch; font-weight: 600; text-align: end; }
-@media (max-width: 767px) { .slider input[type=range], .slider input[type=range]:focus { height: 44px; } }
+output { font-weight: 600; }
 </style>

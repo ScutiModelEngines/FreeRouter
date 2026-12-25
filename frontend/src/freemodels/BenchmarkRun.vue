@@ -59,10 +59,6 @@ async function preview() {
   if (previewButton.value!.dataset.pressing !== undefined) return
   plan.error = ''
   const limits = settings.value!.read()
-  if ('error' in limits) {
-    plan.error = limits.error
-    return
-  }
   const routes = [...selected.values()]
   const candidates = usableCandidates(props.data)
   const providers = ROUTER_OPTIONS.map(([router]) => router).filter((router) => candidates.some((row) => row.router === router))

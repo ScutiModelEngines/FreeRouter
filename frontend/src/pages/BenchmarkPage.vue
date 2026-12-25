@@ -7,6 +7,7 @@ import BenchmarkRun from '../freemodels/BenchmarkRun.vue'
 import { useStatus } from '../freemodels/useStatus'
 import { useProblem } from '../notifications/problems'
 import Icon from '../ui/Icon.vue'
+import { useSlidingHover } from '../ui/useSlidingHover'
 
 const STEPS = [['setup', 'Setup', '/benchmark', 'gear'], ['plan', 'Plan', '/benchmark/plan', 'plan'], ['results', 'Results', '/benchmark/results', 'pulse']] as const
 
@@ -28,13 +29,7 @@ watch(() => route.fullPath, (path) => {
   if (route.path.startsWith('/benchmark')) last[history.value ? 'history' : 'benchmark'] = path
 }, { immediate: true })
 
-/** Hover background of the steps: appears in place, slides between steps, fades out where it was. */
-const hover = reactive({ on: false, slide: false, x: 0, width: 0 })
-function hoverStep(event: PointerEvent) {
-  if (event.pointerType === 'touch') return
-  const link = event.currentTarget as HTMLElement
-  Object.assign(hover, { on: true, slide: hover.on, x: link.offsetLeft, width: link.offsetWidth })
-}
+const { bar, enter } = useSlidingHover()
 </script>
 
 <template>
@@ -45,9 +40,8 @@ function hoverStep(event: PointerEvent) {
         <RouterLink :to="last.benchmark" title="Benchmark" :aria-current="history ? undefined : 'page'"><Icon name="benchmark" /><span>Benchmark</span></RouterLink>
         <RouterLink :to="history ? '/benchmark/history' : last.history" title="History" :aria-current="history ? 'page' : undefined"><Icon name="clock" /><span>History</span></RouterLink>
       </nav>
-      <nav v-if="!history" class="bench-steps" :class="{ hovering: hover.on, sliding: hover.slide }" aria-label="Benchmark steps"
-        :style="{ '--hover-x': `${hover.x}px`, '--hover-width': `${hover.width}px` }" @pointerleave="hover.on = false">
-        <RouterLink v-for="[id, label, to, icon] in STEPS" :key="id" :to="to" :title="label" :aria-current="view === id ? 'step' : undefined" @pointerenter="hoverStep">
+      <nav v-if="!history" class="steps" v-bind="bar" aria-label="Benchmark steps">
+        <RouterLink v-for="[id, label, to, icon] in STEPS" :key="id" :to="to" :title="label" :aria-current="view === id ? 'step' : undefined" @pointerenter="enter">
           <Icon :name="icon" /><span>{{ label }}</span><i v-if="id === 'results' && run?.running" class="spinner" role="img" aria-label="Running" />
         </RouterLink>
       </nav>

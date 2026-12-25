@@ -412,13 +412,15 @@ test('benchmark results show 50 rows per page, and a live run stays on its newes
   panel.unmount()
 })
 
-test('the timeout and parallel sliders show their numbers and give them to the plan', async () => {
+test('the benchmark sliders show their numbers and give them to the plan, and the end of the cap means no cap', async () => {
   const settings = mount(RunSettings)
   await settings.find('input[name=parallel]').setValue('9')
   await settings.find('input[name=timeout_seconds]').setValue('120')
-  expect(settings.findAll('output').map((item) => item.text())).toEqual(['120', '9'])
+  expect(settings.findAll('output').map((item) => item.text())).toEqual(['All', '120', '9'])
   expect(settings.vm.read()).toMatchObject({ cap: null, timeout: 120, parallel: 9 })
-  expect(settings.emitted('changed')).toHaveLength(2)
+  await settings.find('input[name=max_requests]').setValue('40')
+  expect(settings.vm.read().cap).toBe(40)
+  expect(settings.emitted('changed')).toHaveLength(3)
   settings.unmount()
 })
 

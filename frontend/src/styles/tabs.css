@@ -1,0 +1,15 @@
+/* Tabs with a line under the open one. Links use aria-current, buttons aria-selected. The hover background is ui/useSlidingHover.ts. */
+.steps { anchor-scope: --step; position: relative; display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.steps::before { content: ""; position: absolute; inset-block: 0; left: 0; width: var(--hover-width); transform: translateX(var(--hover-x)); border-radius: var(--radius) var(--radius) 0 0; background: var(--hover); opacity: 0; transition: opacity .18s; }
+.steps.hovering::before { opacity: 1; }
+.steps.hovering.sliding::before { transition: opacity .18s, transform .18s ease, width .18s ease; }
+.steps::after { content: ""; position: absolute; bottom: -1px; left: anchor(--step left); right: anchor(--step right); height: 2px; background: var(--accent); transition: left .18s ease, right .18s ease; pointer-events: none; }
+.steps > :is(a, button) { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius) var(--radius) 0 0; background: none; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.steps > button:is(:hover, :active):not(:disabled) { background: none; transform: none; }
+.steps > :is(a, button):is(:hover, [aria-current], [aria-selected=true]) { color: var(--text); }
+.steps > :is([aria-current], [aria-selected=true]) { anchor-name: --step; }
+@supports not (anchor-name: --a) {
+  .steps::after { display: none; }
+  .steps > :is([aria-current], [aria-selected=true]) { box-shadow: inset 0 -2px var(--accent); }
+}
+@media (max-width: 767px) { .steps > :is(a, button) { min-height: 44px; } }
