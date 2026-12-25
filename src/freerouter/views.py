@@ -18,7 +18,7 @@ SMART_ROUTING_STRATEGY = [
     STRATEGY_TEXT["balanced"],
     "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
     "A limit or connection failure before the answer starts moves the request to the next route; when this tier "
-    "has none left, the tiers above it follow.",
+    "has none left, the tiers above it follow. Extreme has none above it, so Heavy follows.",
     "A route gets three times its usual first-token time, or answer time if that is unknown (10 to 30 s), to start before the next one is tried.",
 ]
 SMART_NAMED_STRATEGY = [

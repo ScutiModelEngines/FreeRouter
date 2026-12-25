@@ -74,7 +74,10 @@ class TurnPlanner:
         pinned_to = _pinned_route([records[item_id] for item_id in _trailing_ids(body) if item_id in records])
         prefer = self._live.answered_route(scope, body["model"])  # one steady route per session and tier
         # A smart tier with nothing left to try moves up: the routes of the tiers above it follow its own.
+        # The top tier has none above it, so it moves down one.
         tiers = TIERS[TIERS.index(tier):] if tier in TIERS else (tier,)
+        if tier == TIERS[-1]:
+            tiers += (TIERS[-2],)
         eligible = await self._registry.eligible(*tiers, prefer=prefer)
         # Routes known to have rejected a prompt this size go last, so a big request meets a larger window first.
         size = estimate_tokens(body)

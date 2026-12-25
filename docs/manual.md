@@ -72,7 +72,7 @@ These calls have the same addresses as in LocalRouter and take the same client k
 ## How Smart routing behaves
 
 - A tier orders its routes by recent success, counted so that a few passes do not beat many, and lets equal routes take turns.
-- A limit, error or timeout before the answer starts moves the request to the next route.
+- A limit, error or timeout before the answer starts moves the request to the next route. When a tier has no route left, the tiers above it follow. Extreme has none above it, so Heavy follows; the Sessions page shows which model answered.
 - **Slow start**: after twice its usual start time (at least 5 seconds) a second route is asked too, and the first answer wins. This uses a little more free quota. A request that returns tool results waits for the route that made the call.
 - **Time limits**: all routes together get 120 seconds to start an answer. An answer that then stays silent for 60 seconds ends with an error, and its route rests for a minute.
 - **One route per session**: a session keeps its last route while that route is about as reliable and quick as the best one, so the provider can reuse its prompt cache. This needs a session ID in the request; Claude Code and Codex send one.

@@ -15,7 +15,7 @@ from ..errors import RouterError
 from ..gateway import Gateway, timed_out
 from .live import LiveRoutes
 from .lost_call import refuse_lost_call, tool_schemas
-from ..registry import Registry, RouteEvidence
+from ..registry import TIERS, Registry, RouteEvidence
 from .record import SUPERSEDED, elapsed_ms, outcome_of
 from ..streaming import without_stalls
 
@@ -167,6 +167,8 @@ class RouteRace:
         run = running[0]
         if len(running) > 1 or not remaining or run.evidence.key == turn.pinned:
             return None
+        if turn.tiers[:1] == TIERS[-1:] and remaining[0].tier != run.evidence.tier:
+            return None  # the lower tier only follows a failure, it never races the top one
         at = run.started + self._gateway.hedge_delay(run.evidence.key)
         return max(0.0, at - time.monotonic()) if deadline - at >= MIN_START else None
 
