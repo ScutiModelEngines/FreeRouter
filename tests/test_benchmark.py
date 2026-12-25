@@ -6,6 +6,7 @@ import httpx
 import pytest
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
+from seed import give_tier
 from serving_site import CATALOG, MODEL, SOURCES, Service, sse
 
 from freerouter.benchmark import log as benchmark_log
@@ -18,6 +19,7 @@ from freerouter.gateway import Gateway
 from freerouter.previews import Previews
 from freerouter.benchmark.run import BenchmarkRun
 from freerouter.registry import RouteEvidence, RouteKey
+from freerouter.route_names import RouteNames
 
 BASE = "/api/freemodels/benchmark"
 
@@ -241,3 +243,25 @@ async def test_a_rate_limit_rests_a_route_without_failing_it(bench):
     assert keys and not await bench.registry.eligible("light")  # they rest
     for key in keys:
         assert [item["passed"] for item in await bench.registry.records.observations(key)] == [True]
+
+
+async def test_a_run_leaves_moved_routes_where_the_admin_put_them(bench, tmp_path):
+    for source in SOURCES:
+        await give_tier(bench.registry, source.name, MODEL[httpx.URL(source.url).host], assumed=True)
+    names = bench.registry.names
+    await names.move_route("freellmapi", MODEL["free.invalid"], "qwen4")
+    await names.move_model("alpha", "gemini-4-neon")
+    saved = (tmp_path / "freemodels_names.json").read_bytes()
+
+    async def places():
+        return {row["model_id"]: (row["choice"], row["names"], row["tier"]) for row in await bench.registry.list_candidates()}
+
+    before = await places()
+    assert [before[MODEL[host]][0] for host in ("omni.invalid", "free.invalid")] == ["gemini-4-neon", "qwen4"]
+    # One model passes and its Smart evidence is saved again, the other fails.
+    bench.answers = {"omni.invalid": passes, "free.invalid": lambda _: httpx.Response(500, json={})}
+    done = await finished(bench, await start(bench, allow_assumed_smart=True))
+    assert sorted(row["passed"] for row in done["results"]) == [False, True]
+    assert await places() == before
+    assert (tmp_path / "freemodels_names.json").read_bytes() == saved
+    assert RouteNames(tmp_path).merged() == {"gemini-4-neon": ["alpha"]}
