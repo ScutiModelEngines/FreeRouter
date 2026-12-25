@@ -4,6 +4,7 @@
 .data-table :is(th, td) { vertical-align: middle; overflow-wrap: anywhere; white-space: normal; }
 .data-table tbody td { height: 48px; }
 .table-wrap > .data-table th { z-index: 2; }
+.data-table .quiet-headings th { position: relative; padding-block: 0; border-block-end: 0; }
 .data-table .data-actions { padding: 4px 8px; text-align: end; }
 /* The table can have small text, its dialog has not. */
 .table-wrap > dialog { font-size: 1rem; }

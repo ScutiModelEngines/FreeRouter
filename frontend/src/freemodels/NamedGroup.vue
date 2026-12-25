@@ -2,10 +2,11 @@
 import { computed, nextTick, onUnmounted, reactive, ref, useId, watch } from 'vue'
 import type { FreeModel } from '../api/api'
 import type { Column, RowAction } from '../ui/columns'
+import BriefRowContent from '../ui/BriefRowContent.vue'
 import DataTable from '../ui/DataTable.vue'
 import Icon from '../ui/Icon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
-import { ROUTER_OPTIONS, TIER_LABELS, TIER_OPTIONS, routerLabel, tierLabel } from './constants'
+import { ROUTER_OPTIONS, TIER_LABELS, TIER_OPTIONS, tierLabel } from './constants'
 import { isFiltering, namedMatches, NO_TIER } from './named-filter'
 
 const BATCH = 6
@@ -21,15 +22,15 @@ const emit = defineEmits<{
   open: [choice: FreeModel]; pin: [choice: FreeModel, button: HTMLElement]; drag: [choice?: FreeModel]; dropModel: []
 }>()
 
-const columns: Column<FreeModel>[] = [
-  { id: 'model', label: 'Model', width: 136, text: tierLabel },
-  { id: 'tier', label: 'Tier', width: 92, text: (row) => row.tier ? TIER_LABELS[row.tier] ?? row.tier : 'Unassigned' },
-  { id: 'routes', label: 'Catalog routes', width: 104, text: (row) => row.routes?.length ?? 0 },
-  { id: 'providers', label: 'Providers', width: 156, grow: true,
-    text: (row) => [...new Set(row.routes?.map((route) => routerLabel(route.router)))].join(', ') || '—' },
-]
+const columns: Column<FreeModel>[] = [{ id: 'model', label: 'Model', width: 136, text: tierLabel }]
 const modelId = (row: FreeModel) => row.id
-const availability = (row: FreeModel) => row.available ? 'Ready' : 'Unavailable'
+const tierIcon = (row: FreeModel) => row.tier && TIER_LABELS[row.tier] ? `t-${row.tier}` : 'plug'
+function summary(row: FreeModel) {
+  const availability = row.available ? 'Ready' : 'Unavailable'
+  const tier = row.tier ? TIER_LABELS[row.tier] ?? row.tier : 'Unassigned'
+  const routes = row.routes?.length ?? 0
+  return `${availability} · ${tier} · ${routes} catalog ${routes === 1 ? 'route' : 'routes'}`
+}
 const open = (row: FreeModel) => emit('open', row)
 const actions = (row: FreeModel): RowAction[] => [{
   id: 'pin', icon: 'pin', label: row.pinned ? 'Unpin' : 'Pin',
@@ -105,9 +106,9 @@ watch(filter, () => show(0))
 </script>
 
 <template>
-  <section class="connections-section status-block named-group" :data-pinned="pinned || undefined"
+  <section class="connections-card named-group" :data-pinned="pinned || undefined"
     :data-drop="droppable ? (over ? 'over' : 'ready') : undefined" @dragenter="hover" @dragover="hover" @dragleave="leave" @drop="release">
-    <div class="tiers-head group-head">
+    <div class="dash-head group-head">
       <div>
         <h3>{{ title }}</h3>
         <p class="status-caption">{{ description }}</p>
@@ -125,10 +126,17 @@ watch(filter, () => show(0))
       <SelectMenu v-model:value="filter.router" label="Provider" :options="PROVIDERS" />
       <SelectMenu v-model:value="filter.tier" label="Tier" :options="TIERS" />
     </div>
-    <DataTable ref="table" class="named-table" tabindex="0" :label="title" :columns="columns" :row-key="modelId" :note="availability"
+    <DataTable ref="table" class="named-table" tabindex="0" :label="title" :columns="columns" :row-key="modelId" :note="summary" visually-hide-headings
       :rows="!loaded && loading ? undefined : onPage.slice(0, shown)" :aria-busy="loading || undefined"
       :pending-rows="Math.max(0, onPage.length - shown)" :empty="loaded ? (choices.length ? 'No model matches.' : empty) : undefined"
-      :open="open" :actions="actions" :row-draggable="!pinning" @row-drag-start="start" @row-drag-end="emit('drag'); over = false" />
+      :open="open" :actions="actions" :row-draggable="!pinning" @row-drag-start="start" @row-drag-end="emit('drag'); over = false">
+      <template #identity="{ row }">
+        <BriefRowContent :icon="tierIcon(row)">
+          <button class="row-open" type="button" aria-haspopup="dialog" :title="tierLabel(row)" @click="open(row)">{{ tierLabel(row) }}</button>
+          <span class="small muted">{{ summary(row) }}</span>
+        </BriefRowContent>
+      </template>
+    </DataTable>
     <nav class="pager" :aria-label="`${title} pages`">
       <button class="secondary" type="button" :disabled="page === 0" @click="show(page - 1)">Previous</button>
       <span class="small muted" role="status">Page {{ page + 1 }} of {{ pages }} · {{ filtering ? `${found.length} of ${choices.length}` : choices.length }} model{{ choices.length === 1 ? '' : 's' }}</span>
@@ -148,10 +156,11 @@ watch(filter, () => show(0))
 .group-filter { flex-wrap: wrap; }
 .group-filter input { min-height: 36px; }
 .group-filter .select-menu { flex: 0 1 180px; min-width: 0; }
-.named-table { flex: 1; min-height: 96px; overflow-y: auto; scrollbar-gutter: stable; scroll-padding-block-start: 40px;
-  margin-inline: calc(-1 * var(--gutter)); border-radius: 0; background: var(--panel); }
-.named-table :deep(th) { position: sticky; inset-block-start: 0; background: var(--panel); box-shadow: inset 0 -1px var(--line); }
-.named-table :deep(.table-empty) { margin: 0; padding: var(--gutter); }
+.named-table { flex: 1; min-height: 96px; overflow-y: auto; scrollbar-gutter: stable; background: transparent;
+  margin-inline-end: calc(-1 * var(--sb)); }
+.named-table :deep(tbody td) { height: 56px; padding: 10px 0; }
+.named-table :deep(.data-table .data-actions) { padding: 0; }
+.named-table :deep(.table-empty) { margin: 0; }
 .named-group[data-pinned] :deep(.row-actions .icon-button:not(:disabled)) { color: var(--accent); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
 .pager > span { text-align: center; }

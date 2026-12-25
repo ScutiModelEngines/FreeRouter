@@ -22,6 +22,7 @@ const props = defineProps<{
   rowDraggable?: boolean
   pendingRows?: number
   empty?: string
+  visuallyHideHeadings?: boolean
 }>()
 const emit = defineEmits<{ rowDragStart: [row: T, event: DragEvent]; rowDragEnd: [] }>()
 /** A slot named after a column draws its value, in the table and in the details. `details` adds to the details. */
@@ -64,17 +65,17 @@ defineExpose({ toTop: () => { if (root.value) root.value.scrollTop = 0 } })
 <template>
   <div ref="root" class="table-wrap" role="region" :aria-label="label" :aria-busy="!rows || undefined">
     <table class="data-table">
-      <thead>
+      <thead :class="{ 'quiet-headings': visuallyHideHeadings }">
         <tr>
-          <th scope="col">{{ columns[0].label }}</th>
-          <th v-for="column in rest" :key="column.id" scope="col" :style="{ width: column.grow ? undefined : `${column.width}px` }">{{ column.label }}</th>
+          <th scope="col"><span :class="{ 'sr-only': visuallyHideHeadings }">{{ columns[0].label }}</span></th>
+          <th v-for="column in rest" :key="column.id" scope="col" :style="{ width: column.grow ? undefined : `${column.width}px` }"><span :class="{ 'sr-only': visuallyHideHeadings }">{{ column.label }}</span></th>
           <th v-if="actionRoom" scope="col" :style="{ width: `${actionRoom}px` }"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody v-if="rows">
         <tr v-for="(row, index) in rows" :key="rowKey(row, index)" :draggable="rowDraggable || undefined"
           @dragstart="rowDraggable && emit('rowDragStart', row, $event)" @dragend="emit('rowDragEnd')">
-          <td><button class="row-open" type="button" aria-haspopup="dialog" @click="show(row)">{{ name(row) }}</button><div v-if="note" class="muted small">{{ note(row) }}</div></td>
+          <td><slot name="identity" :row="row"><button class="row-open" type="button" aria-haspopup="dialog" @click="show(row)">{{ name(row) }}</button><div v-if="note" class="muted small">{{ note(row) }}</div></slot></td>
           <td v-for="column in rest" :key="column.id"><slot :name="column.id" :row="row">{{ column.text(row) }}</slot></td>
           <td v-if="actionRoom" class="data-actions"><RowActions :actions="actions!(row)" :name="name(row)" /></td>
         </tr>
