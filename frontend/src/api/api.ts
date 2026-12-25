@@ -93,6 +93,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     enableFreeModelsRoute: (router, modelId) => post('freemodels/enable', { router, model_id: modelId }),
     putFreeModelsPinned: (id, pinned) => put('freemodels/pinned', { id, pinned }),
     moveFreeModels: (what, to) => put('freemodels/name', { ...what, to }),
+    putFreeModelsTier: (id, tier) => put('freemodels/tier', { id, tier }),
     putFreeModelsEvidence: (evidence) => put('freemodels/evidence', evidence),
     renewFreeModelsEvidence: () => post('freemodels/evidence/renew', {}),
     previewFreeModelsBenchmark: (routes, maxRequests, timeoutSeconds, options, signal) =>

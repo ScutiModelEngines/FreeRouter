@@ -100,3 +100,53 @@ test('a refused move keeps the picker open with the reason', async () => {
   await flushPromises()
   expect(page.get('.picker').text()).toContain('Choose a different model.')
 })
+
+test('the tier of a named model is set by hand, and a refused change goes back', async () => {
+  const api = fakeTransport()
+  const putFreeModelsTier = vi.fn(api.putFreeModelsTier)
+  const { page } = await open('/models', { getFreeModels: api.getFreeModels, putFreeModelsTier })
+  const settle = async () => { for (let i = 0; i < 4; i++) await flushPromises() }
+  await page.findAll('.row-open').find((item) => item.text() === 'Demo Alpha')!.trigger('click')
+  const field = () => page.get('.tier-field')
+  const pick = async (label: string) => { await field().findAll('.menu button').find((item) => item.text() === label)!.trigger('click'); await settle() }
+
+  expect(field().find('[aria-label="Tier: Automatic"]').exists()).toBe(true)
+  await pick('Extreme')
+  expect(putFreeModelsTier).toHaveBeenLastCalledWith('freemodels-demo-alpha', 'extreme')
+  expect(field().find('[aria-label="Tier: Extreme"]').exists()).toBe(true)
+
+  putFreeModelsTier.mockRejectedValueOnce(new Error('No connection.'))
+  await pick('Light')
+  expect(field().get('[role=alert]').text()).not.toBe('')
+  expect(field().find('[aria-label="Tier: Extreme"]').exists()).toBe(true)
+
+  await pick('Automatic')
+  expect(putFreeModelsTier).toHaveBeenLastCalledWith('freemodels-demo-alpha', null)
+  expect(field().find('[aria-label="Tier: Automatic"]').exists()).toBe(true)
+})
+
+test('the test button of a route runs a benchmark of that route and says what came out', async () => {
+  const api = fakeTransport()
+  const previewFreeModelsBenchmark = vi.fn(api.previewFreeModelsBenchmark)
+  const { startFreeModelsBenchmark, getFreeModels } = api
+  const getFreeModelsBenchmark = vi.fn(api.getFreeModelsBenchmark)
+  const { page } = await open('/models', { getFreeModels, previewFreeModelsBenchmark, startFreeModelsBenchmark, getFreeModelsBenchmark })
+  await page.findAll('.row-open').find((item) => item.text() === 'Demo Alpha')!.trigger('click')
+  const button = page.get('button[aria-label="Test this route: demo/alpha-70b"]')
+  await button.trigger('click')
+  expect(page.get('.route-test').text()).toBe('Testing…')
+  await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Test passed in 1.3 s.'))
+  const route = { router: 'freellmapi', model_id: 'demo/alpha-70b', upstream_id: 'demo' }
+  expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: false })
+})
+
+test('a route that may not be tested says why', async () => {
+  const api = fakeTransport()
+  const excluded = [{ router: 'freellmapi', model_id: 'demo/alpha-70b', upstream_id: 'demo', reason: 'Route is paid.' }]
+  const { page } = await open('/models', {
+    previewFreeModelsBenchmark: async (...args) => ({ ...await api.previewFreeModelsBenchmark(...args), eligible: [], excluded }),
+  })
+  await page.findAll('.row-open').find((item) => item.text() === 'Demo Alpha')!.trigger('click')
+  await page.get('button[aria-label="Test this route: demo/alpha-70b"]').trigger('click')
+  await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Not tested: Route is paid.'))
+})

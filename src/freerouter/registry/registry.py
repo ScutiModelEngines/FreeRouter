@@ -35,7 +35,7 @@ class Registry:
         self.use = RouteUse()
         self.names = RouteNames(data_dir)
         self._prices = PublicPrices(transport)
-        self._judge = RouteJudge(self._prices)
+        self._judge = RouteJudge(self._prices, self.names)
         self._tasks: set[asyncio.Task] = set()
 
     async def warm_up(self) -> None:

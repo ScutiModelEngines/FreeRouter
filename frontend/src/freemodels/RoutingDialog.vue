@@ -7,10 +7,12 @@ import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
 import CatalogRoutes from './CatalogRoutes.vue'
 import { routerLabel, tierLabel } from './constants'
+import ModelTierField from './ModelTierField.vue'
 import MoveRouteDialog from './MoveRouteDialog.vue'
+import { useRouteTests } from './useRouteTests'
 
 const props = defineProps<{ tiers: FreeModel[]; named: FreeModel[]; strategy: string[]; namedStrategy: string[]
-  /** Loads the models again after a move; without it no route can be moved. */ reload?: () => Promise<void> }>()
+  /** Loads the models again after a change; without it the dialog is read-only. */ reload?: () => Promise<void> }>()
 
 const titleId = useId()
 const shown = ref(false)
@@ -29,12 +31,18 @@ const groups = computed(() => [
 ])
 
 const api = inject(transportKey)!
+const routeTests = useRouteTests(api, async () => { await props.reload?.() })
 const moving = ref(false)
 const what = ref<Movable | null>(null)
 const error = ref('')
 
 async function move(target: Movable, to: string | null) {
   await api.moveFreeModels(target, to)
+  await props.reload!()
+}
+
+async function setTier(id: string, tier: string | null) {
+  await api.putFreeModelsTier(id, tier)
   await props.reload!()
 }
 
@@ -63,6 +71,7 @@ function coolingText(route: RouteCandidate): string {
 function open(next: FreeModel, nextKind: 'tier' | 'named') {
   choice.value = next
   kind.value = nextKind
+  routeTests.clear()
   error.value = ''
   if (strategyDetails.value) strategyDetails.value.open = false
   shown.value = true
@@ -87,6 +96,7 @@ defineExpose({ open })
         <div class="routing-metric"><span class="routing-label">Verified free</span><strong>{{ details.verified }}</strong></div>
         <div class="routing-metric"><span class="routing-label">Cooling down</span><strong>{{ details.cooling.length }}</strong></div>
       </div>
+      <ModelTierField v-if="kind === 'named' && choice && reload" :choice="choice" :save="setTier" />
       <section v-for="group in groups" :key="group.title" class="routing-section">
         <div><h3>{{ group.title }}</h3><p class="routing-description">{{ group.description }}</p></div>
         <ol v-if="group.routes.length" class="routing-routes" role="list">
@@ -105,7 +115,7 @@ defineExpose({ open })
         <p v-else class="routing-description">No active Smart-qualified routes for this {{ kind === 'tier' ? 'tier' : 'named model' }} right now.</p>
       </section>
       <p v-if="error" class="small error" role="alert">{{ error }}</p>
-      <CatalogRoutes v-if="kind === 'named' && choice" :choice="choice" :move="reload && move" @choose="choose" @failed="error = $event" />
+      <CatalogRoutes v-if="kind === 'named' && choice" :choice="choice" :move="reload && move" :tests="reload && routeTests" @choose="choose" @failed="error = $event" />
       <details v-if="strategyLines.length" ref="strategyDetails" class="routing-strategy">
         <summary>
           Routing strategy

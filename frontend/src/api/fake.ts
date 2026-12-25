@@ -21,6 +21,7 @@ export function fakeTransport(): Transport {
   const tiers = copy(demo.tiers)
   const named = copy(demo.named)
   const moves = fakeMoves(named)
+  const ownTiers = new Map<string, string | null | undefined>()
   const previews = new Map<string, BenchmarkRoute[]>()
   const runs = new Map<string, { snapshot: BenchmarkSnapshot; left: BenchmarkRoute[]; results: BenchmarkResult[] }>()
   const yesterday = Math.floor(Date.now() / 1000) - 86400
@@ -157,6 +158,12 @@ export function fakeTransport(): Transport {
       return choices()
     },
     async moveFreeModels(what, to) { return moves.move(what, to), choices() },
+    async putFreeModelsTier(id, tier) {
+      const model = find(named.find((item) => item.id === id), 'Choose a named FreeModels model.')
+      if (!ownTiers.has(id)) ownTiers.set(id, model.tier)
+      Object.assign(model, { chosen_tier: tier, tier: tier ?? ownTiers.get(id) })
+      return choices()
+    },
     async putFreeModelsEvidence(evidence) {
       const row: RouteCandidate = find(candidates.find((item) => item.router === evidence.router && item.model_id === evidence.model_id), 'The route was not found.')
       Object.assign(row, { tier: evidence.tier, free_verified: true, free_verified_until: evidence.free_verified_until, assignment_expired: false })

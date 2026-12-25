@@ -65,12 +65,12 @@ export const named: FreeModel[] = [
   {
     id: 'freemodels-demo-alpha', label: 'Demo Alpha', tier: 'standard', available: true, pinned: true, group: 1,
     strategy: ['Fastest reliable route first.'], smart_routes: [candidates[0]],
-    routes: [{ router: 'freellmapi', model_id: 'demo/alpha-70b', status: 'Ready' }],
+    routes: [{ router: 'freellmapi', model_id: 'demo/alpha-70b', upstream_id: 'demo', status: 'Ready' }],
   },
   {
     id: 'freemodels-demo-beta', label: 'Demo Beta', tier: null, available: false, pinned: false, group: 2,
     strategy: ['Fastest reliable route first.'], smart_routes: [],
-    routes: [{ router: 'openllm', model_id: 'demo/beta-mini', status: 'In cooldown' }],
+    routes: [{ router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo', status: 'In cooldown' }],
   },
 ]
 

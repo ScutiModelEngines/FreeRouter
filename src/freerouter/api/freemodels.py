@@ -14,7 +14,7 @@ from starlette.routing import Route
 
 from .. import freellmapi_admin, views
 from ..auth import Auth
-from ..choices import choice_of_public
+from ..choices import LABELS, choice_of_public
 from ..errors import RouterError
 from ..pinned import PinnedModels
 from ..providers import PROVIDER_IDS
@@ -129,6 +129,17 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
             raise RouterError(400, "Send the id of a model, or the router and model_id of a route.")
         return JSONResponse(await views.choices(registry, pinned), headers=NO_STORE)
 
+    async def put_tier(request: Request) -> Response:
+        """Gives every route of a named model one tier; null lets the providers and tests decide again."""
+        await auth.require_admin(request)
+        require_ui(request)
+        body = await body_fields(request, {"id", "tier"}, {"id", "tier"})
+        tier = body["tier"]
+        if tier is not None and (not isinstance(tier, str) or tier not in TIERS):
+            raise RouterError(400, "Unknown FreeModels tier.")
+        await registry.names.set_tier(registry.names.resolve(named_choice(body["id"])), tier)
+        return JSONResponse(await views.choices(registry, pinned), headers=NO_STORE)
+
     async def put_evidence(request: Request) -> Response:
         await auth.require_admin(request)
         require_ui(request)
@@ -164,7 +175,10 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
             raise RouterError(400, "The route is unavailable.")
         if route.free_state == "no":
             raise RouterError(400, "The catalog marks the route as paid.")
-        if route.tier is not None and route.tier != tier:
+        chosen = registry.names.route_tier(router, model_id, route.catalog_name)
+        if chosen is not None and chosen != tier:
+            raise RouterError(400, f"You set this model to {LABELS[chosen]}. Choose that tier, or change it in the model's details.")
+        if chosen is None and route.tier is not None and route.tier != tier:
             raise RouterError(400, "The tier contradicts the discovered route metadata.")
         fingerprint = discovery.fingerprints.get(router)
         if not fingerprint:
@@ -195,6 +209,7 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         Route("/api/freemodels/enable", enable_route, methods=["POST"]),
         Route("/api/freemodels/pinned", put_pinned, methods=["PUT"]),
         Route("/api/freemodels/name", put_name, methods=["PUT"]),
+        Route("/api/freemodels/tier", put_tier, methods=["PUT"]),
         Route("/api/freemodels/evidence", put_evidence, methods=["PUT"]),
         Route("/api/freemodels/evidence/renew", renew_evidence, methods=["POST"]),
     ]

@@ -230,6 +230,8 @@ export interface Transport {
   putFreeModelsPinned(id: string, pinned: boolean): Promise<FreeModelsChoices>
   /** `to` is the ID of a named model; null undoes the move. */
   moveFreeModels(what: Movable, to: string | null): Promise<FreeModelsChoices>
+  /** `tier` null lets the providers and tests decide again. */
+  putFreeModelsTier(id: string, tier: string | null): Promise<FreeModelsChoices>
   putFreeModelsEvidence(evidence: RouteEvidence): Promise<RouteCandidate>
   renewFreeModelsEvidence(): Promise<{ renewed: number }>
   /** `maxRequests` null tests every route (full sweep). */

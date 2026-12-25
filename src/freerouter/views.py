@@ -143,6 +143,7 @@ def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sour
         else:
             status = "Not qualified for Smart"
         named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status,
+                                        "upstream_id": row["upstream_id"], "assumed": row["assumed"],
                                         "moved": names.is_moved(router, model_id)})
     tiers = tiers_from_rows(rows)
     for tier in tiers:
@@ -152,6 +153,7 @@ def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sour
     for choice, model in named.items():
         model["smart_routes"] = _sorted_routes(model["smart_routes"], choice, scores)
         model["merged"] = [{"id": public_id(name), "label": choice_label(name)} for name in merged.get(choice, [])]
+        model["chosen_tier"] = names.tier(choice)
         model["strategy"] = [STRATEGY_TEXT[strategy_of(choice)]]
     counts = {source.name: [0, 0] for source in sources}
     for row in rows:

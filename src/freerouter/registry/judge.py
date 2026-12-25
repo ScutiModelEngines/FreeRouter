@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..choices import named_tier
 from ..providers import PROVIDER_IDS
+from ..route_names import RouteNames
 from .history import recent_success
 from .model import OPENROUTER_PRICING_URL, PRICING_TTL, TIERS, RouteEvidence, RouteKey, _CatalogRoute, _key_id
 from .prices import PublicPrices
@@ -32,14 +33,16 @@ def imported_tier(state: dict, key: RouteKey) -> str | None:
 
 
 class RouteJudge:
-    def __init__(self, prices: PublicPrices) -> None:
+    def __init__(self, prices: PublicPrices, names: RouteNames) -> None:
         self._prices = prices
+        self._names = names
 
     def evaluate(self, state: dict, fingerprints: dict[str, str], route: _CatalogRoute, now: float) -> dict:
         key = (RouteKey(route.router, route.model_id, route.upstream_id)
                if route.upstream_id is not None else None)
         service_tier = route.tier
-        preferred_tier = named_tier(route.model_id, route.catalog_name)
+        chosen_tier = self._names.route_tier(route.router, route.model_id, route.catalog_name)
+        preferred_tier = chosen_tier or named_tier(route.model_id, route.catalog_name)
         evidence = None
         key_id = None
         if key is not None:
@@ -56,7 +59,7 @@ class RouteJudge:
             expired = now >= float(evidence["free_verified_until"])
             fingerprint_ok = fingerprint is not None and evidence["connection_fingerprint"] == fingerprint
             contradicted = (not route.available or route.free_state == "no"
-                            or (service_tier is not None
+                            or (service_tier is not None and chosen_tier is None
                                 and service_tier != (preferred_tier or evidence["tier"]))
                             or (route.upstream_id is not None and route.upstream_id != evidence["upstream_id"]))
         public_id = route.public_price_id

@@ -1,4 +1,6 @@
 export interface BenchmarkResult {
+  /** The route has no tier, so a pass does not qualify it for Smart. */
+  benchmark_only?: boolean;
   rate_limited?: boolean;
   requeued?: boolean;
   router?: string;
@@ -65,6 +67,8 @@ export interface FreeModel {
   label: string;
   available: boolean;
   tier?: string | null;
+  /** Set by the user; it wins over the tier of the provider and the tests. */
+  chosen_tier?: string | null;
   group?: number;
   pinned?: boolean;
   routes?: RouteCandidate[];

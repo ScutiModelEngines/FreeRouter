@@ -72,7 +72,7 @@ async def test_every_other_route_needs_a_session_and_the_ui_header(site):
                 site.client.cookies.update(cookies)
                 answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
                 assert answer.status_code == 403, (method, path)
-    assert checked == 21
+    assert checked == 22
 
 
 async def test_first_password_then_sign_in_and_out(site):
@@ -225,6 +225,37 @@ async def test_the_models_page_can_start_with_the_last_list(site):
     assert (await site.client.get("/api/freemodels?cached=1", headers={"accept-encoding": "identity"})).json() == fresh
     site.client.cookies.clear()
     assert (await site.client.get("/api/freemodels?cached=1")).status_code == 401
+
+
+async def test_the_admin_sets_the_tier_of_a_named_model(site):
+    await site.sign_in()
+    await site.client.put("/api/connections/omniroute", json={"url": "http://omniroute:20128", "key": "mock-key"})
+    await give_tier(site.registry, "omniroute", GEMINI)
+    own, moved = "freemodels-gemini-4-neon", "freemodels-qwen4"
+
+    async def put(model, tier):
+        return (await site.client.put("/api/freemodels/tier", json={"id": model, "tier": tier})).status_code
+
+    async def serving():
+        return [tier for tier in ("light", "standard", "heavy", "extreme") if await site.registry.eligible(tier)]
+
+    async def shown(model):
+        named = (await site.client.get("/api/freemodels")).json()["named_models"]
+        return next((item["tier"], item["chosen_tier"]) for item in named if item["id"] == model)
+
+    before = await serving()
+    assert before and before != ["standard"]
+    assert await put(own, "standard") == 200
+    assert await serving() == ["standard"] and await shown(own) == ("standard", "standard")
+    assert RouteNames(site.folder).tier("gemini-4-neon") == "standard"  # saved
+    await site.client.put("/api/freemodels/name", json={"router": "omniroute", "model_id": GEMINI, "to": moved})
+    assert await put(moved, "light") == 200
+    assert await serving() == ["light"]  # a moved route takes the tier of its new model
+    await site.client.put("/api/freemodels/name", json={"router": "omniroute", "model_id": GEMINI, "to": None})
+    assert await serving() == ["standard"]
+    assert await put(own, None) == 200
+    assert await serving() == before and (await shown(own))[1] is None
+    assert [await put(own, "best"), await put("freemodels-light", "heavy")] == [400, 400]
 
 
 async def test_a_route_and_a_whole_model_can_move(site):
