@@ -156,8 +156,8 @@ watch(filter, () => show(0))
 .group-filter { flex-wrap: wrap; }
 .group-filter input { min-height: 36px; }
 .group-filter .select-menu { flex: 0 1 180px; min-width: 0; }
-.named-table { flex: 1; min-height: 96px; overflow-y: auto; scrollbar-gutter: stable; background: transparent;
-  margin-inline-end: calc(-1 * var(--sb)); }
+.named-group > .named-table { flex: 1; min-height: 96px; overflow-y: auto; scrollbar-gutter: stable; background: transparent;
+  margin-inline: 0 calc(-1 * var(--sb)); }
 .named-table :deep(tbody td) { height: 56px; padding: 10px 0; }
 .named-table :deep(.data-table .data-actions) { padding: 0; }
 .named-table :deep(.table-empty) { margin: 0; }
