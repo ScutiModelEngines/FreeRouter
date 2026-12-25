@@ -180,6 +180,54 @@ async def test_a_limited_or_refused_account_hands_over_to_the_next():
     assert seen[4:] == ["mock-key"] and caught.value.cooldown_until - time.time() == pytest.approx(900, abs=5)
 
 
+async def test_new_conversations_rotate_without_moving_existing_conversations():
+    seen = []
+    source = Source("omniroute", OMNI.url, OMNI.key, ("second", "third"))
+
+    def answer(request):
+        seen.append(request.headers["authorization"].removeprefix("Bearer "))
+        return httpx.Response(200, text='data: {"choices": [{"delta": {"content": "hi"}}]}\n\n')
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        gateway = Gateway(FakeRegistry(), lambda: [source], http)
+        for scope in ("a:s1", "", "b:s1", "a:s1", "a:s2", "b:s1", "a:s3"):
+            response, chunks = await gateway.open_answer(evidence(), {"model": "m"}, scope)
+            await chunks.aclose()
+            await response.aclose()
+    assert seen == ["mock-key", "mock-key", "second", "mock-key", "third", "second", "mock-key"]
+
+
+async def test_conversation_stays_with_the_replacement_after_cooldown(monkeypatch):
+    seen = []
+    source = Source("omniroute", OMNI.url, OMNI.key, ("second",))
+    limited = False
+
+    def answer(request):
+        key = request.headers["authorization"].removeprefix("Bearer ")
+        seen.append(key)
+        if limited and key == "mock-key":
+            return httpx.Response(429, headers={"retry-after": "60"}, json={})
+        return httpx.Response(200, text='data: {"choices": [{"delta": {"content": "hi"}}]}\n\n')
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+        gateway = Gateway(FakeRegistry(), lambda: [source], http)
+
+        async def turn(scope):
+            response, chunks = await gateway.open_answer(evidence(), {"model": "m"}, scope)
+            await chunks.aclose()
+            await response.aclose()
+
+        await turn("a:s1")
+        limited = True
+        await turn("a:s1")
+        limited = False
+        now = time.time() + 61
+        monkeypatch.setattr(time, "time", lambda: now)
+        await turn("a:s1")
+        await turn("")
+    assert seen == ["mock-key", "mock-key", "second", "second", "mock-key"]
+
+
 async def test_a_limit_inside_a_200_answer_moves_to_the_next_account():
     seen = []
     source = Source("omniroute", OMNI.url, OMNI.key, ("second",))

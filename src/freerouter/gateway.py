@@ -68,10 +68,10 @@ class Gateway:
         async def started(response: httpx.Response) -> tuple[httpx.Response, AsyncIterator[dict]]:
             return response, await started_answer(evidence.key.router, response)
 
-        return await self._open(evidence, payload, None, started, _session_header(scope))
+        return await self._open(evidence, payload, None, started, scope)
 
     async def _open(self, evidence: RouteEvidence, payload: dict[str, Any], timeout: float | None,
-                    check: Callable[[httpx.Response], Awaitable[T]], extra: dict[str, str] | None = None) -> T:
+                    check: Callable[[httpx.Response], Awaitable[T]], scope: str = "") -> T:
         route = evidence.key
         label = route.router
         source = await asyncio.to_thread(self._find_source, route.router)
@@ -83,12 +83,14 @@ class Gateway:
             raise RouterError(409, f"The {label} connection no longer has current free-route verification.",
                               final=True)
 
+        extra = _session_header(scope)
+
         async def send(key: str) -> T:
-            response = await self._post(source, key, payload, timeout, extra or {})
+            response = await self._post(source, key, payload, timeout, extra)
             response.extensions["account"] = (source, key, route.model_id)  # for a limit in the middle of the answer
             return await check(response)
 
-        return await self._accounts.call(source, route.model_id, send)
+        return await self._accounts.call(source, route.model_id, send, scope=scope)
 
     async def _post(self, source: Source, key: str, payload: dict[str, Any],
                     timeout: float | None, extra: dict[str, str]) -> httpx.Response:
