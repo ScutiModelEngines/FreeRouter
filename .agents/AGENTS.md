@@ -12,6 +12,7 @@ The FreeModels router (moved out of `../../ClaudeBridge`) and its free providers
 
 ## Layout
 - `docs/manual.md` - how to use it; `docs/technical.md` - request flow, data, deployment. `README.md` stays short.
+- `tools/` - run on the PC only. `combos.py omniroute|freellmapi <command>` tests a provider's models and builds its combos (`run.bat` options 2 to 5); its code is `provider_models/`: shared rules at the top, a folder for each provider. It reads the provider's `.env` and writes to its `.analysis/`.
 - `providers/<name>/` - one provider: `compose.yml`, `.env.example`, ignored `data/`. A new one is a folder, an `include` line in `docker-compose.yml` and an entry in `providers.py`.
 - `frontend/` - Vue 3 + TypeScript UI, with the frame, tokens, theme and phone look of `../../../../Templates/ConsoleTemplate`. `src/app.config.ts` lists the pages; `src/views/` has one `*View.vue` per page (`views/testing.ts` opens them in tests); `src/shell/` is the frame (`PhoneHead` puts a title, a back arrow and buttons in the phone header); `src/styles/phone.css` is the phone look (767px and below). `tests/` - Python tests.
 

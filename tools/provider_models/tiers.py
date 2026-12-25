@@ -1,4 +1,4 @@
-"""Score a model id 0-100 (higher = smarter) from family and size rules. Shared logic with the FreeLLMAPI ranking."""
+"""Score a model id 0-100 (higher = smarter) from family and size rules."""
 import re
 
 # (regex on lowercase modelId, intelligence score 0-100, higher = smarter). First match wins.
@@ -170,6 +170,7 @@ RULES = [(re.compile(p.strip()), int(s)) for p, s in (l.split("=>") for l in RUL
 # Fine-tunes for roleplay or uncensoring score below their base model.
 FINETUNE = re.compile(r"animus|artemis|cognitive|gutenberg|isometry|meromero|novelist|pantheon|solar-dawn|sprinkle|styletune|versipellis|arliai|grug|heimdallr|qwopus|serenity|heretic|uncensored|lexi|chimerax|darksoul|luminous|moonlight|musica|stheno|nova-rp|violet-lotus|safeword|magnum|angelic|eclipse|thea-rp|impish|behemoth|cydonia|skyfall|magidonia|lunaris|nymphaea|omnimerge|swift|aura")
 
+
 def intel(model_id):
     model_id = re.sub(r"[ _]", "-", model_id).replace("qwen-3", "qwen3")
     for rx, score in RULES:
@@ -180,3 +181,10 @@ def intel(model_id):
     size = max(sizes) if sizes else 30
     base = 28 if size <= 4 else 36 if size <= 9 else 44 if size <= 14 else 52 if size <= 32 else 60 if size <= 75 else 66
     return base - (8 if FINETUNE.search(model_id) else 0), False
+
+
+def chat_combo(score: int) -> str:
+    """Tier a chat model by its 0-100 score; guard and tiny models (score < 30) get no combo."""
+    if score < 30:
+        return ""
+    return "extreme" if score >= 90 else "heavy" if score >= 78 else "standard" if score >= 55 else "light"

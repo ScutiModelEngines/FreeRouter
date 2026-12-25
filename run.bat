@@ -74,22 +74,22 @@ tar -czf "%TEMP%\freerouter.tgz" --exclude=.env --exclude=.env.client --exclude=
 exit /b %errorlevel%
 
 :omniweekly
-uv run --no-project providers\omniroute\tools\combos.py weekly
+uv run --no-project tools\combos.py omniroute weekly
 pause
 exit /b %errorlevel%
 
 :omnireport
-uv run --no-project providers\omniroute\tools\combos.py report
+uv run --no-project tools\combos.py omniroute report
 pause
 exit /b %errorlevel%
 
 :llmweekly
-uv run --no-project providers\freellmapi\tools\combos.py weekly
+uv run --no-project tools\combos.py freellmapi weekly
 pause
 exit /b %errorlevel%
 
 :llmreport
-uv run --no-project providers\freellmapi\tools\combos.py report
+uv run --no-project tools\combos.py freellmapi report
 pause
 exit /b %errorlevel%
 

@@ -42,6 +42,15 @@ docker compose up -d omniroute
 
 `fcc` is built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
 
+### Test models and build combos
+
+`run.bat` options 2 to 5 do this for OmniRoute and FreeLLMAPI. For single steps, run the tool itself; without a command it explains each one:
+
+```sh
+uv run --no-project tools/combos.py omniroute
+uv run --no-project tools/combos.py freellmapi
+```
+
 ## Develop
 
 ```sh

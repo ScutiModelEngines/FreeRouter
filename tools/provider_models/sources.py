@@ -1,7 +1,5 @@
 """Score each source (the provider prefix of a model id) from a test log, and disable the unreliable ones.
 
-The same file lives in OmniRouteService and FreeLLMApiService; change both together.
-
 score = percent of models that answered ok, plus up to USAGE_BONUS for how much the source is used.
 A failing week gives a warning; the second failing week in a row disables the source.
 A disabled source is tested again every RETEST_DAYS, and one passing test enables it.

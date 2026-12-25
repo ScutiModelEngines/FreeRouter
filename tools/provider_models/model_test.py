@@ -27,11 +27,9 @@ HTTP_STATUS = {401: "auth", 403: "auth", 402: "no_credit", 404: "not_found", 408
 DEAD = {"not_found", "invalid", "auth", "no_credit", "server_error", "connection"}
 # Server replies that mean it can never serve this model on this endpoint.
 UNSUPPORTED = ("Use format: provider/model", "Unknown embedding provider", "Model not supported by provider")
-RETRY = {"rate_limit", "server_error", "connection"}  # not timeout: a second wait would only double the tail of the run
+RETRY = {"rate_limit", "server_error", "connection"}
 # The router's own limit (not a provider's): the request never reached a model, so wait and send it again.
 LIMITED = re.compile(r"Rate limit exceeded: more than \d+ requests per minute\. Retry in (\d+)")
-
-
 CREDIT = re.compile(r"credit|balance|payment required|insufficient[ _](funds|quota)|top ?up", re.I)
 
 
@@ -134,7 +132,7 @@ def send_one(url: str, key: str, model: str, combo: str, tools: bool) -> dict:
 
 
 async def run(url: str, key: str, models: list[str], out: Path, send=probe, group=lambda m: m.split("/")[0],
-              combo_of=lambda m: "light") -> Counter:
+              combo_of=lambda m: "light", retry: set[str] = RETRY) -> Counter:
     """Test every model, append each result to `out`, return the count per status."""
     loop = asyncio.get_running_loop()
     total = asyncio.Semaphore(TOTAL)
@@ -165,7 +163,7 @@ async def run(url: str, key: str, models: list[str], out: Path, send=probe, grou
 
         async def one(model: str) -> dict:
             result = await attempt(model)
-            if result["status"] in RETRY:
+            if result["status"] in retry:
                 await asyncio.sleep(5)  # holds no slot, so other models keep running
                 result = await attempt(model)
             return result

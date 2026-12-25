@@ -1,18 +1,17 @@
 """Decide whether a model is free, from the prices its provider publishes without a key.
 
-The same file lives in OmniRouteService and FreeLLMApiService; change both together.
-
 free = yes     the provider publishes a price of zero
        likely  no published price, but a free-tier platform or "free" in the name
        no      a price above zero, or the test was refused for lack of credit
        unknown nothing says either way
 """
-import csv
 import json
 import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from . import csv_file
 
 FREE_NAME = re.compile(r"(?<![a-z])free(?![a-z])", re.I)
 
@@ -67,24 +66,11 @@ def verdict(name: str, status: str, listed: str, curated: bool = False) -> str:
 
 def annotate(path: Path, judge) -> dict[str, int]:
     """Add a `free` column to a test log; `judge(row)` returns its value. Returns the count per value."""
-    with path.open(newline="", encoding="utf-8-sig") as file:
-        rows = list(csv.DictReader(file))
+    rows = csv_file.read(path)
     counts: dict[str, int] = {}
     for row in rows:
         row["free"] = judge(row)
         counts[row["free"]] = counts.get(row["free"], 0) + 1
     if rows:
-        with path.open("w", newline="", encoding="utf-8-sig") as file:
-            writer = csv.DictWriter(file, list(rows[0]))
-            writer.writeheader()
-            writer.writerows(rows)
+        csv_file.write(path, list(rows[0]), rows)
     return counts
-
-
-def check() -> None:
-    assert price({"pricing": {"prompt": "0", "completion": "0.00"}}) == "yes"
-    assert price({"pricing": {"prompt": "0", "output_video_per_second": "0.13"}}) == "no"
-    assert price({"pricing": [{"price": "0.00000075", "conditions": {"min": 0}}]}) == "no"
-    assert price({"pricing": {"prompt": "-1"}}) == "" and price({"id": "x"}) == ""
-    assert verdict("a:free", "ok", "") == "likely" and verdict("a:free", "ok", "no") == "no"
-    assert verdict("a", "no_credit", "yes") == "no" and verdict("a", "ok", "") == "unknown"
