@@ -29,6 +29,8 @@ class Body:
     def request(self, model: str | None) -> dict[str, Any]:
         """httpx arguments; without a model the provider picks one."""
         fields = {**self.fields, **({"model": model} if model else {})}
+        if model and model.startswith("agnes/agnes-video-2.5"):
+            fields.setdefault("mode", "text")  # Agnes refuses a video request without it
         return {"data": fields, "files": {"file": self.file}} if self.file else {"json": fields}
 
 
