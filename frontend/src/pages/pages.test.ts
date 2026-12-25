@@ -306,6 +306,33 @@ test('a stopped benchmark continues from its row in the history', async () => {
   page.unmount()
 })
 
+test('a stopped benchmark continues from its details, which stay open until it runs', async () => {
+  const api = fakeTransport()
+  const { preview_id } = await api.previewFreeModelsBenchmark([], null, 5)
+  const { id } = await api.startFreeModelsBenchmark(preview_id)
+  await api.cancelFreeModelsBenchmark(id)
+  let go = () => {}
+  const held = new Promise<void>((resolve) => { go = resolve })
+  const { continueFreeModelsBenchmark } = api
+  api.continueFreeModelsBenchmark = async (run) => { await held; return continueFreeModelsBenchmark(run) }
+  const { page, router } = await open('/benchmark/history', api)
+  const rows = () => page.findAll('[aria-label="Past benchmarks"] .row-open')
+  const actions = () => page.findAll('.dialog-actions button').map((item) => item.text()).filter((text) => /Continue run|See results/.test(text))
+  await vi.waitFor(() => expect(rows()).toHaveLength(2))
+  await rows()[1].trigger('click')
+  expect(actions()).toEqual(['See results'])
+  await rows()[0].trigger('click')
+  expect(actions()).toEqual(['Continue run', 'See results'])
+  const button = page.findAll('.dialog-actions button').find((item) => item.text() === 'Continue run')!
+  await button.trigger('click')
+  expect(button.text()).toBe('Continuing')
+  expect(button.element.closest('dialog')!.open).toBe(true)
+  go()
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/benchmark/results'))
+  sessionStorage.clear()
+  page.unmount()
+})
+
 test('a benchmark goes from the plan to its results, and a past run opens from the history', async () => {
   const { page, router } = await open('/benchmark/plan')
   const button = (text: string) => page.findAll('button').find((item) => item.text().startsWith(text))!
@@ -684,7 +711,7 @@ test('playground: chat streams, keeps its turns, gives a failed question back an
   const button = (label: string) => page.findAll('.chat button').find((item) => item.text() === label || item.attributes('aria-label') === label)!
   const send = async (text: string) => { await page.find('.chat textarea').setValue(text); await page.find('.chat form').trigger('submit') }
   const field = () => (page.find('.chat textarea').element as HTMLTextAreaElement).value
-  expect((page.find('.chat select').element as HTMLSelectElement).value).toBe('freemodels-standard') // the demo has no route on Light
+  expect(page.get('.model-pick').text()).toBe('Standard') // the demo has no route on Light
   await send('one two')
   await router.push('/playground/rerank') // the answer goes on
   await flushPromises()
@@ -710,7 +737,18 @@ test('playground: chat starts on Light when Light has a route', async () => {
   const choices = await fakeTransport().getFreeModelsChoices()
   const models = choices.models.map((model) => ({ ...model, available: true }))
   const { page } = await open('/playground', { getFreeModelsChoices: async () => ({ ...choices, models }) })
-  expect((page.find('.chat select').element as HTMLSelectElement).value).toBe('freemodels-light')
+  const picker = page.get('.model-pick')
+  expect(picker.text()).toBe('Light')
+  await picker.trigger('click')
+  const rows = () => page.findAll('.model-menu button').map((button) => button.text())
+  expect(rows()).toHaveLength(models.length)
+  expect(page.findAll('.model-menu .heading').map((item) => item.text())).toEqual(['Smart tiers', 'Pinned models', 'Other models'])
+  await page.get('.model-menu input').setValue('no such model')
+  expect(page.get('.model-menu').text()).toContain('No models match this search.')
+  await page.get('.model-menu input').setValue(' HEAVY')
+  expect(rows()).toEqual(['Heavy'])
+  await page.get('.model-menu input').trigger('keydown', { key: 'Enter' })
+  expect(picker.text()).toBe('Heavy')
   page.unmount()
 })
 

@@ -10,9 +10,11 @@ const open = defineModel<boolean>('open', { required: true })
 const id = useId()
 const main = computed(() => props.actions?.filter((action) => action.primary) ?? [])
 
-function run(action: RowAction, button: HTMLElement) {
+/** An action that shows its progress with `press()` keeps the dialog open until it ends. */
+async function run(action: RowAction, button: HTMLElement) {
+  const work = action.run(button)
+  if (button.dataset.pressing !== undefined) await work
   open.value = false
-  action.run(button)
 }
 </script>
 
@@ -25,7 +27,7 @@ function run(action: RowAction, button: HTMLElement) {
     <p v-if="note" class="muted small">{{ note }}</p>
     <dl class="facts"><slot /></dl>
     <div v-if="main.length" class="dialog-actions">
-      <button v-for="(action, index) in main" :key="action.id" :class="index === main.length - 1 ? 'primary' : 'secondary'" type="button" :autofocus="index === main.length - 1" :disabled="action.disabled" @click="run(action, $event.currentTarget as HTMLElement)">{{ action.label }}</button>
+      <button v-for="(action, index) in main" :key="action.id" :class="index === main.length - 1 ? 'primary' : 'secondary'" type="button" :autofocus="index === main.length - 1" :disabled="action.disabled" :title="action.hint" @click="run(action, $event.currentTarget as HTMLElement)">{{ action.label }}</button>
     </div>
   </AppDialog>
 </template>

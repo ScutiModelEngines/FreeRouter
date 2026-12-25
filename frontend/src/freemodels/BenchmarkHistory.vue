@@ -61,8 +61,9 @@ const COLUMNS: Column<BenchmarkSummary>[] = [
 ]
 function actions(run: BenchmarkSummary): RowAction[] {
   const results: RowAction = { id: 'results', label: 'See results', icon: 'table', primary: true, run: () => router.push({ path: '/benchmark/history', query: { run: run.id } }) }
-  return run.can_continue ? [results, { id: 'continue', label: 'Continue run', icon: 'play', disabled: props.running,
-    hint: props.running ? 'A run is already active' : undefined, run: (button) => continueRun(run.id, button) }] : [results]
+  // Results stay last: every row has them, so their icons line up.
+  return run.can_continue ? [{ id: 'continue', label: 'Continue run', icon: 'play', primary: true, disabled: props.running,
+    hint: props.running ? 'A run is already active' : undefined, run: (button) => continueRun(run.id, button) }, results] : [results]
 }
 
 function duration(run: BenchmarkSummary): string {

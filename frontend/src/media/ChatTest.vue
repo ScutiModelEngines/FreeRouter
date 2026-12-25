@@ -4,6 +4,7 @@ import type { ChatMessage, ChatProgress, FreeModel } from '../api/api'
 import { errorText, providerLabel, useApi } from '../dashboard/util'
 import Icon from '../ui/Icon.vue'
 import MarkdownText from './MarkdownText.vue'
+import ModelPicker from './ModelPicker.vue'
 import './playground.css'
 
 const props = defineProps<{ models?: FreeModel[]; failed: string }>()
@@ -96,12 +97,7 @@ function enter(event: KeyboardEvent) {
   <section class="play chat" aria-label="Chat">
     <header class="play-bar">
       <slot />
-      <select v-model="model" class="play-pick" aria-label="Model" title="Model" :disabled="!groups.length">
-        <option v-if="!groups.length" value="">{{ missing }}</option>
-        <optgroup v-for="group in groups" :key="group.label" :label="group.label">
-          <option v-for="item in group.models" :key="item.id" :value="item.id">{{ item.label }}</option>
-        </optgroup>
-      </select>
+      <ModelPicker v-model="model" :groups="groups" :missing="missing" />
       <button v-if="failed && !models" class="secondary" type="button" @click="emit('retry')">Retry</button>
       <button v-if="thread.length" class="icon-button" type="button" aria-label="New chat" title="New chat" @click="clear"><Icon name="plus" /></button>
     </header>
@@ -135,7 +131,6 @@ function enter(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-select { max-width: 220px; appearance: none; field-sizing: content; text-overflow: ellipsis; cursor: pointer; }
 .message { display: grid; gap: 4px; }
 .text { white-space: pre-wrap; line-height: 1.6; }
 .mine .text { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: var(--radius); background: var(--field); }
