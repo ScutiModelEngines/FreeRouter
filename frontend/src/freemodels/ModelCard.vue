@@ -34,6 +34,7 @@ const model = computed(() => first.value?.model_id.split('/').pop() ?? 'No quali
 .model-card { --muted: light-dark(#404040, #d0d0d0); position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 14px 12px 10px; border-radius: 12px; background: var(--panel); color: var(--text); font-size: 12px; text-align: start; overflow: hidden; }
 /* Larger than the card, so the blur shows no pale rim. */
 .art { position: absolute; inset: -24px; z-index: -1; background: center / cover no-repeat; filter: blur(14px) saturate(1.3); }
+.model-card:hover .art { filter: blur(14px) saturate(1.9); }
 /* Keeps the words readable over any art, in both themes. */
 .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(light-dark(#ffffffc2, #101010b0), light-dark(#ffffffe6, #101010d1)); }
 .art[data-art=light] { background-image: url(../assets/tiers/light.svg); }

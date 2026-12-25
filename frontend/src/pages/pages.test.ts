@@ -495,7 +495,7 @@ test('models: a first visit starts with the last list of the server, a later one
   const never = new Promise<never>(() => {})
   const getFreeModels = vi.fn((off?: boolean, signal?: AbortSignal, cached?: boolean) => cached ? api.getFreeModels(off, signal) : never)
   const first = await open('/models', { getFreeModels })
-  expect(first.page.findAll('.smart-tier-list .freemodels-tier-button')).toHaveLength(4)
+  expect(first.page.findAll('.smart-tier-list .model-card')).toHaveLength(4)
   expect(getFreeModels.mock.calls.map((call) => call[2])).toEqual([true, undefined])
   first.page.unmount()
 
@@ -507,7 +507,7 @@ test('models: a first visit starts with the last list of the server, a later one
 
   getFreeModels.mockClear()
   const later = await open('/models', { getFreeModels })
-  expect(later.page.findAll('.smart-tier-list .freemodels-tier-button')).toHaveLength(4)
+  expect(later.page.findAll('.smart-tier-list .model-card')).toHaveLength(4)
   expect(getFreeModels.mock.calls.map((call) => call[2])).toEqual([undefined])
   later.page.unmount()
 })

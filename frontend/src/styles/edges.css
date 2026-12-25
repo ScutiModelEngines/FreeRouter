@@ -8,9 +8,6 @@
 :is(.tiers-head > .row, .dash-head, .chart-panel > header, .page .tools, .media-row .actions) > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
 
 /* Cards inside a panel: one padding, one text edge. */
-.freemodels-status .smart-tier-list { gap: 12px; }
-.freemodels-status .smart-tier-list .freemodels-tier { min-height: 180px; padding: 16px; }
-@container (max-width: 480px) { .freemodels-status .smart-tier-list { grid-template-columns: minmax(0, 1fr); } .freemodels-status .smart-tier-list .freemodels-tier { min-height: 0; } }
 /* The icon follows the name, so the name starts at the edge. */
 .freemodels-status .freemodels-named-models .freemodels-tier { grid-template-columns: minmax(0, 1fr) 17px; }
 .freemodels-named-models .freemodels-tier-icon { order: 1; }

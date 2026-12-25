@@ -7,7 +7,6 @@ import Icon from '../ui/Icon.vue'
 import MenuPopover from '../ui/MenuPopover.vue'
 import { narrow } from '../ui/narrow'
 import { press } from '../ui/usePress'
-import { routerLabel, tierLabel } from './constants'
 import ModelCard from './ModelCard.vue'
 import { tierCards } from './tier-cards'
 
@@ -67,27 +66,12 @@ function refresh(event: Event) {
       <template #default="{ item }"><ModelCard :choice="card(item).choice" :routes="card(item).routes" @click="emit('open', card(item).choice)" /></template>
     </CardCarousel>
     <span v-else-if="narrow && !data && loading" class="tier-blank freemodels-skeleton" aria-hidden="true" />
-    <div v-else class="freemodels-tiers smart-tier-list" :aria-busy="loading ? 'true' : undefined">
+    <div v-else class="card-grid smart-tier-list" :aria-busy="loading ? 'true' : undefined">
       <template v-if="!data && loading">
-        <div v-for="n in 4" :key="n" class="freemodels-tier freemodels-skeleton" aria-hidden="true">
-          <span class="freemodels-skeleton-icon" /><span class="freemodels-skeleton-name" />
-        </div>
+        <span v-for="n in 4" :key="n" class="tier-blank freemodels-skeleton" aria-hidden="true" />
       </template>
       <template v-else-if="data">
-        <button v-for="{ choice, routes, first, glyph } in cards" :key="choice.id" class="freemodels-tier freemodels-tier-button"
-          type="button" :data-available="choice.available ? '' : undefined" aria-haspopup="dialog" @click="emit('open', choice)">
-          <span class="tier-title">
-            <span>{{ tierLabel(choice) }}</span>
-            <Icon :name="glyph" class="freemodels-tier-icon" />
-          </span>
-          <span class="tier-status">{{ choice.available ? 'Ready' : 'Unavailable' }}</span>
-          <span class="tier-primary">
-            <span>{{ first ? 'Top qualified route' : 'Active routes' }}</span>
-            <strong :title="first?.model_id">{{ first ? first.model_id.split('/').pop() : 'No qualified route' }}</strong>
-            <span v-if="first">{{ routerLabel(first.router) }}</span>
-          </span>
-          <span class="tier-link"><span>{{ routes.length }} route{{ routes.length === 1 ? '' : 's' }}</span><span>Details ›</span></span>
-        </button>
+        <ModelCard v-for="{ choice, routes } in cards" :key="choice.id" :choice="choice" :routes="routes" @click="emit('open', choice)" />
         <p v-if="!cards.length" class="small muted">No FreeModels tier status was reported.</p>
       </template>
     </div>
@@ -107,6 +91,7 @@ function refresh(event: Event) {
   .smart-tiers .tiers-head > .row > .icon-button:first-child { margin-inline-start: 0; }
 }
 .tier-blank { height: 226px; border-radius: 12px; }
+.smart-tier-list > .tier-blank { height: 190px; }
 .expired-note { max-width: 280px; margin: 0; padding: 6px 8px; line-height: 1.5; }
 .expired-action { display: flex; justify-content: flex-end; padding: 2px 8px 6px; }
 </style>

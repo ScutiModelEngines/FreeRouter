@@ -7,7 +7,6 @@ import ProviderTile from '../dashboard/ProviderTile.vue'
 import { PROVIDER_IDS, useApi, usePoll, when } from '../dashboard/util'
 import HomeModels from '../freemodels/HomeModels.vue'
 import RoutingDialog from '../freemodels/RoutingDialog.vue'
-import SmartTiers from '../freemodels/SmartTiers.vue'
 import { useStatus } from '../freemodels/useStatus'
 import CardCarousel from '../ui/CardCarousel.vue'
 import Icon from '../ui/Icon.vue'
@@ -24,7 +23,7 @@ const { data, error, restart } = usePoll(async (signal) => {
 
 const dialog = ref<InstanceType<typeof RoutingDialog>>()
 const status = useStatus(api)
-const { data: models, error: tierError, loading: tierLoading, reload } = status
+const { data: models, error: tierError, loading: tierLoading } = status
 void status.load()
 // The full status is large, so it is read again only when the polled numbers of the tiers change.
 watch(() => JSON.stringify(data.value?.overview.tiers), (_now, before) => { if (before) void status.load() })
@@ -66,8 +65,7 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
     </div>
     <PlaygroundCard />
     <div class="freemodels-card freemodels-status">
-      <HomeModels v-if="narrow" :data="models" :loading="tierLoading" @open="(choice, kind) => dialog?.open(choice, kind)" />
-      <SmartTiers v-else :data="models" :error="tierError" :loading="tierLoading" :reload="reload" @open="dialog?.open($event, 'tier')" />
+      <HomeModels :data="models" :loading="tierLoading" @open="(choice, kind) => dialog?.open(choice, kind)" />
       <p v-if="tierError" class="small error result-note" role="alert">{{ tierError }}</p>
     </div>
     <div class="dash-panels fit-rest">
