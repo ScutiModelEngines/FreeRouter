@@ -17,6 +17,7 @@
   --accent: light-dark(#3b5cf6, #a2bcff);
   --accent-ink: light-dark(#ffffff, #161616);
   --positive: light-dark(#1b6b3a, #a8dba6);
+  --warning: light-dark(#785300, #f2d070);
   --error: light-dark(#b3261e, #f0aaa7);
   --free: light-dark(#dbdbdb, #3a3a3a);
   --accent-hover: light-dark(#0b34f4, #c3d4fd);

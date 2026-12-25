@@ -25,11 +25,15 @@ const emit = defineEmits<{
 const columns: Column<FreeModel>[] = [{ id: 'model', label: 'Model', width: 136, text: tierLabel }]
 const modelId = (row: FreeModel) => row.id
 const tierIcon = (row: FreeModel) => row.tier && TIER_LABELS[row.tier] ? `t-${row.tier}` : 'plug'
+function availability(row: FreeModel) {
+  if (row.available) return 'available'
+  if (row.smart_routes?.some((route) => route.cooled) || row.routes?.some((route) => route.status === 'In cooldown')) return 'limited'
+  return 'unavailable'
+}
 function summary(row: FreeModel) {
-  const availability = row.available ? 'Ready' : 'Unavailable'
   const tier = row.tier ? TIER_LABELS[row.tier] ?? row.tier : 'Unassigned'
   const routes = row.routes?.length ?? 0
-  return `${availability} · ${tier} · ${routes} catalog ${routes === 1 ? 'route' : 'routes'}`
+  return `${tier} · ${routes} catalog ${routes === 1 ? 'route' : 'routes'}`
 }
 const open = (row: FreeModel) => emit('open', row)
 const actions = (row: FreeModel): RowAction[] => [{
@@ -132,7 +136,8 @@ watch(filter, () => show(0))
       :open="open" :actions="actions" :row-draggable="!pinning" @row-drag-start="start" @row-drag-end="emit('drag'); over = false">
       <template #identity="{ row }">
         <BriefRowContent :icon="tierIcon(row)" :data-available="row.available ? '' : undefined">
-          <button class="row-open" type="button" aria-haspopup="dialog" :title="tierLabel(row)" @click="open(row)">{{ tierLabel(row) }}</button>
+          <button class="row-open" type="button" aria-haspopup="dialog" :title="tierLabel(row)"
+            :data-availability="availability(row)" :aria-label="`${tierLabel(row)}: ${availability(row)}`" @click="open(row)">{{ tierLabel(row) }}</button>
           <span class="small muted">{{ summary(row) }}</span>
         </BriefRowContent>
       </template>
@@ -162,7 +167,10 @@ watch(filter, () => show(0))
 .named-table :deep(.data-table .data-actions) { padding: 0; }
 .named-table :deep(.table-empty) { margin: 0; }
 .named-table :deep(.brief-badge .icon) { color: var(--muted); }
-.named-table :deep([data-available] .brief-badge .icon) { color: var(--positive); }
+.named-table :deep([data-available] .brief-badge .icon),
+.named-table :deep(.row-open[data-availability=available]) { color: var(--positive); }
+.named-table :deep(.row-open[data-availability=limited]) { color: var(--warning); }
+.named-table :deep(.row-open[data-availability=unavailable]) { color: var(--muted); }
 .named-group[data-pinned] :deep(.row-actions .icon-button:not(:disabled)) { color: var(--accent); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
 .pager > span { text-align: center; }

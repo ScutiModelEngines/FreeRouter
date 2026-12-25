@@ -25,6 +25,22 @@ test('named models fill in batches, one page at a time', async () => {
   group.unmount()
 })
 
+test('named models distinguish available, limited, and unavailable without visible status labels', () => {
+  const cooled = { router: 'omniroute', model_id: 'demo/model', cooled: true }
+  const models = [
+    { ...choices[0], smart_routes: [cooled] },
+    { ...choices[1], available: false, smart_routes: [cooled] },
+    { ...choices[2], available: false, routes: [{ ...cooled, status: 'In cooldown' }] },
+    { ...choices[3], available: false },
+  ]
+  const group = mount(NamedGroup, { props: { title: 'Other', description: '', empty: '', choices: models, size: 20, loaded: true, loading: false, pinning: '', full: false } })
+  const buttons = group.findAll('.row-open')
+  expect(buttons.map((button) => button.attributes('data-availability'))).toEqual(['available', 'limited', 'limited', 'unavailable'])
+  expect(buttons.map((button) => button.attributes('aria-label'))).toEqual(['Model 0: available', 'Model 1: limited', 'Model 2: limited', 'Model 3: unavailable'])
+  expect(group.get('tbody').text()).not.toMatch(/available|ready|limited/i)
+  group.unmount()
+})
+
 test('search and filters narrow the list, and closing the search shows every model again', async () => {
   const routed = choices.map((item, i) => ({ ...item, tier: i < 3 ? 'heavy' : null, routes: [{ router: i % 2 ? 'openllm' : 'omniroute', model_id: `vendor/route-${i}` }] }) as unknown as FreeModel)
   const group = mount(NamedGroup, { attachTo: document.body, props: { title: 'Other', description: '', empty: '', choices: routed, size: 20, loaded: true, loading: false, pinning: '', full: false } })
@@ -32,7 +48,7 @@ test('search and filters narrow the list, and closing the search shows every mod
   expect(group.get('th .sr-only').text()).toBe('Model')
   const first = group.get('tbody tr:first-child')
   expect(first.get('.brief-badge use').attributes('href')).toBe('#i-t-heavy')
-  expect(first.get('.brief-copy .small').text()).toBe('Ready · Heavy · 1 catalog route')
+  expect(first.get('.brief-copy .small').text()).toBe('Heavy · 1 catalog route')
   await group.get('.row-open').trigger('click')
   expect(group.emitted('open')).toEqual([[routed[0]]])
   await group.get('button[aria-label="Pin: Model 0"]').trigger('click')
