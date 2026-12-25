@@ -92,8 +92,11 @@ class Relay:
 
     async def open_message(self, turn: Turn) -> httpx.Response:
         """Open the first route that answers; a limit or connection failure moves on to the next live route.
+        When none is left, the best route that was only too slow is asked once more, without a limit.
         When every route rejected a request with images, the routes are tried once more without them."""
         remaining = list(turn.candidates)
+        slow: RouteEvidence | None = None
+        waited = False
         first = True
         images = True
         only_rejections = True
@@ -115,6 +118,7 @@ class Relay:
                     try:
                         response, turn.chunks = await asyncio.wait_for(work, limit)
                     except asyncio.TimeoutError:
+                        slow = slow or evidence
                         raise RouterError(
                             502, f"The {evidence.key.router} route did not answer in {int(limit)} s.") from None
                 return await self._gateway.learn_window(evidence, turn.window, response)
@@ -135,6 +139,9 @@ class Relay:
                     # The failure may have cooled routes that share its upstream: drop them.
                     live = {item.key for item in await self._registry.eligible(*turn.tiers)}
                     remaining = [item for item in remaining if item.key in live]
+                if not remaining and slow and not waited:
+                    waited = True
+                    remaining = [slow]
                 if not remaining:
                     if not (images and images_rejected and only_rejections):
                         raise

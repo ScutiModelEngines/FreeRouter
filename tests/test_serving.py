@@ -173,6 +173,23 @@ async def test_a_route_that_connects_but_stays_silent_is_replaced(service, monke
     assert (await service.registry.observations(key))[-1]["kind"] == "timeout"
 
 
+@pytest.mark.parametrize("wakes", [True, False])
+async def test_a_slow_route_is_asked_once_more_when_the_others_are_limited(service, monkeypatch, wakes):
+    monkeypatch.setattr("freerouter.gateway.ATTEMPT_TIMEOUT", 0.2)
+    monkeypatch.setattr("freerouter.gateway.MIN_ATTEMPT_TIMEOUT", 0.2)
+    calls = []
+
+    async def slow(_):
+        calls.append(True)
+        await asyncio.sleep(0.4)  # over the limit that holds while other routes are left
+        return sse({"content": "slow but here"}) if wakes or len(calls) == 1 else httpx.Response(500, json={})
+
+    service.answers = {"omni.invalid": slow, "free.invalid": lambda _: httpx.Response(429, json={})}
+    answer = await asyncio.wait_for(service.ask(stream=False), 5)
+    assert [host for host, _ in service.asked] == ["omni.invalid", "free.invalid", "omni.invalid"]
+    assert ("slow but here" in answer.text) if wakes else answer.status_code == 502
+
+
 async def test_all_routes_limited_gives_the_error_with_its_wait(service):
     limited = lambda _: httpx.Response(429, headers={"retry-after": "300"}, json={})  # noqa: E731
     service.answers = {"omni.invalid": limited, "free.invalid": limited}
