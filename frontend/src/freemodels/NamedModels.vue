@@ -81,7 +81,7 @@ function drop(pinned: boolean) {
   <AppDialog v-model:open="adding" labelledby="evidence-title">
     <div class="evidence-head">
       <h2 id="evidence-title">Add route evidence</h2>
-      <button type="button" class="icon-button" aria-label="Close" title="Close" @click="adding = false"><Icon name="close" /></button>
+      <button type="button" class="icon-button modal-close" aria-label="Close" title="Close" @click="adding = false"><Icon name="close" /></button>
     </div>
     <EvidenceForm :key="opened" @saved="emit('changed')" />
   </AppDialog>

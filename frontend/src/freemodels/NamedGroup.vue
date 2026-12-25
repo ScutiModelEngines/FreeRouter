@@ -5,7 +5,9 @@ import type { Column, RowAction } from '../ui/columns'
 import BriefRowContent from '../ui/BriefRowContent.vue'
 import DataTable from '../ui/DataTable.vue'
 import Icon from '../ui/Icon.vue'
+import PageNav from '../ui/PageNav.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
+import { usePages } from '../ui/usePages'
 import { ROUTER_OPTIONS, TIER_LABELS, TIER_OPTIONS, tierLabel } from './constants'
 import { isFiltering, namedMatches, NO_TIER } from './named-filter'
 
@@ -80,10 +82,8 @@ async function toggleSearch() {
 }
 
 const table = ref<{ toTop: () => void }>()
-const page = ref(0)
-const pages = computed(() => Math.max(1, Math.ceil(found.value.length / props.size)))
-const onPage = computed(() => found.value.slice(page.value * props.size, (page.value + 1) * props.size))
-watch(pages, (count) => { if (page.value >= count) show(count - 1) })
+const { page, offset } = usePages(() => found.value.length, props.size)
+const onPage = computed(() => found.value.slice(offset.value, offset.value + props.size))
 
 // A page fills one batch per frame, so no single frame builds all of it.
 const shown = ref(BATCH)
@@ -99,14 +99,17 @@ function fill() {
 watch(() => onPage.value.length, fill, { immediate: true })
 onUnmounted(() => cancelAnimationFrame(frame))
 
-function show(next: number) {
-  page.value = next
+function restart() {
   shown.value = BATCH
   table.value?.toTop()
   fill()
 }
 
-watch(filter, () => show(0))
+watch(page, restart)
+watch(filter, () => {
+  page.value = 0
+  restart()
+})
 </script>
 
 <template>
@@ -142,11 +145,7 @@ watch(filter, () => show(0))
         </BriefRowContent>
       </template>
     </DataTable>
-    <nav class="pager" :aria-label="`${title} pages`">
-      <button class="secondary" type="button" :disabled="page === 0" @click="show(page - 1)">Previous</button>
-      <span class="small muted" role="status">Page {{ page + 1 }} of {{ pages }} · {{ filtering ? `${found.length} of ${choices.length}` : choices.length }} model{{ choices.length === 1 ? '' : 's' }}</span>
-      <button class="secondary" type="button" :disabled="page >= pages - 1" @click="show(page + 1)">Next</button>
-    </nav>
+    <PageNav v-model:page="page" :total="found.length" :size="size" :aria-label="`${title} pages`" />
   </section>
 </template>
 
@@ -157,9 +156,10 @@ watch(filter, () => show(0))
 }
 .named-group[data-drop] { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .named-group[data-drop=over] { background: var(--accent-soft); }
+.group-head { flex-wrap: nowrap; }
 .group-head > .row { flex: none; }
 .group-filter { flex-wrap: wrap; }
-.group-filter input { min-height: 36px; }
+.group-filter input, .group-filter :deep(.dropdown-button) { min-height: 40px; }
 .group-filter .select-menu { flex: 0 1 180px; min-width: 0; }
 .named-group > .named-table { flex: 1; min-height: 96px; overflow-y: auto; scrollbar-gutter: stable; background: transparent;
   margin-inline: 0 calc(-1 * var(--sb)); }
@@ -171,17 +171,12 @@ watch(filter, () => show(0))
 .named-table :deep([data-availability] :is(.row-open, .brief-badge .icon)) { color: var(--model-tone, var(--muted)); }
 .named-table :deep([data-availability] .row-open) { transition: transform 80ms; }
 .named-group[data-pinned] :deep(.row-actions .icon-button:not(:disabled)) { color: var(--accent); }
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
-.pager > span { text-align: center; }
 @container (max-width: 559px) {
   .group-filter input { flex-basis: 100%; }
   .group-filter .select-menu { flex: 1 1 0; }
 }
-@container (max-width: 270px) {
-  .pager { display: grid; grid-template-columns: 1fr 1fr; }
-  .pager > span { grid-row: 1; grid-column: 1 / -1; }
-}
 @media (max-width: 767px) {
-  .pager button, .group-filter input { min-height: 44px; }
+  .pager :deep(button) { min-height: 44px; }
+  .group-filter input, .group-filter :deep(.dropdown-button) { min-height: 48px; }
 }
 </style>
