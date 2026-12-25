@@ -7,6 +7,7 @@ import BenchmarkRun from '../freemodels/BenchmarkRun.vue'
 import { useStatus } from '../freemodels/useStatus'
 import { useProblem } from '../notifications/problems'
 import Icon from '../ui/Icon.vue'
+import StepNav from '../ui/StepNav.vue'
 import { useSlidingHover } from '../ui/useSlidingHover'
 
 const STEPS = [['setup', 'Setup', '/benchmark', 'gear'], ['plan', 'Plan', '/benchmark/plan', 'plan'], ['results', 'Results', '/benchmark/results', 'pulse']] as const
@@ -29,6 +30,11 @@ watch(() => route.fullPath, (path) => {
   if (route.path.startsWith('/benchmark')) last[history.value ? 'history' : 'benchmark'] = path
 }, { immediate: true })
 
+const sections = computed(() => [
+  { id: 'benchmark', label: 'Benchmark', icon: 'benchmark', to: last.benchmark },
+  { id: 'history', label: 'History', icon: 'clock', to: history.value ? '/benchmark/history' : last.history },
+])
+
 const { bar, enter } = useSlidingHover()
 </script>
 
@@ -36,10 +42,7 @@ const { bar, enter } = useSlidingHover()
   <div class="page freemodels-card" :class="{ 'bench-fill': fill }">
     <h2 class="sr-only">Benchmark</h2>
     <div class="bench-nav">
-      <nav class="segmented" aria-label="Benchmark sections">
-        <RouterLink :to="last.benchmark" title="Benchmark" :aria-current="history ? undefined : 'page'"><Icon name="benchmark" /><span>Benchmark</span></RouterLink>
-        <RouterLink :to="history ? '/benchmark/history' : last.history" title="History" :aria-current="history ? 'page' : undefined"><Icon name="clock" /><span>History</span></RouterLink>
-      </nav>
+      <StepNav label="Benchmark sections" :steps="sections" :current="history ? 'history' : 'benchmark'" />
       <nav v-if="!history" class="steps" v-bind="bar" aria-label="Benchmark steps">
         <RouterLink v-for="[id, label, to, icon] in STEPS" :key="id" :to="to" :title="label" :aria-current="view === id ? 'step' : undefined" @pointerenter="enter">
           <Icon :name="icon" /><span>{{ label }}</span><i v-if="id === 'results' && run?.running" class="spinner" role="img" aria-label="Running" />

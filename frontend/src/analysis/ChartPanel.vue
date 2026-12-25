@@ -4,7 +4,7 @@ import DataTable from '../ui/DataTable.vue'
 import Icon from '../ui/Icon.vue'
 import type { ChartTable, Series } from './format'
 
-defineProps<{ title: string; icon?: string; note?: string; legend?: Series[]; line?: boolean; empty?: boolean; table?: ChartTable }>()
+defineProps<{ title: string; icon?: string; note?: string; legend?: Series[]; line?: boolean; empty?: boolean; table?: ChartTable; panel?: { id: string; 'aria-labelledby': string } }>()
 const asTable = ref(false)
 const columns = (table: ChartTable) => table.head.map((label, at) => ({ id: `c${at}`, label, width: at ? 110 : 130, text: (row: ChartTable['rows'][number]) => row[at] }))
 </script>
@@ -23,7 +23,7 @@ const columns = (table: ChartTable) => table.head.map((label, at) => ({ id: `c${
         <Icon :name="asTable ? 'analysis' : 'table'" />
       </button>
     </header>
-    <div class="chart-main">
+    <div class="chart-main" v-bind="panel && { ...panel, role: 'tabpanel' }">
       <slot name="aside" />
       <div class="chart-column">
         <ul v-if="legend" class="chart-legend small" :class="{ line }">

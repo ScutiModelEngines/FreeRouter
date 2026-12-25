@@ -10,17 +10,17 @@ import TrafficCharts from '../analysis/TrafficCharts.vue'
 import { loadNames } from '../analysis/lists'
 import { RANGES, range } from '../analysis/range'
 import { useApi, usePoll } from '../dashboard/util'
-import Icon from '../ui/Icon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
+import StepNav from '../ui/StepNav.vue'
 import '../dashboard/pages.css'
 import '../analysis/analysis.css'
 import { useProblem } from '../notifications/problems'
 
 const VIEWS = [
-  ['traffic', 'Overview', '/analysis', 'pulse'], ['speed', 'Speed', '/analysis/speed', 'clock'],
-  ['reliability', 'Reliability', '/analysis/reliability', 'check'], ['tokens', 'Tokens', '/analysis/tokens', 'models'],
-  ['benchmarks', 'Benchmarks', '/analysis/benchmarks', 'benchmark'],
-] as const
+  { id: 'traffic', label: 'Overview', to: '/analysis', icon: 'pulse' }, { id: 'speed', label: 'Speed', to: '/analysis/speed', icon: 'clock' },
+  { id: 'reliability', label: 'Reliability', to: '/analysis/reliability', icon: 'check' }, { id: 'tokens', label: 'Tokens', to: '/analysis/tokens', icon: 'models' },
+  { id: 'benchmarks', label: 'Benchmarks', to: '/analysis/benchmarks', icon: 'benchmark' },
+]
 
 const route = useRoute()
 const view = computed(() => String(route.params.view || 'traffic'))
@@ -44,9 +44,7 @@ function pick(next: string) {
   <div class="page dash analysis page-fit">
     <h2 class="sr-only">Analysis</h2>
     <div class="analysis-bar">
-      <nav class="segmented" aria-label="Analysis sections">
-        <RouterLink v-for="[id, label, to, icon] in VIEWS" :key="id" :to="to" :title="label" :aria-current="view === id ? 'page' : undefined"><Icon :name="icon" /><span>{{ label }}</span></RouterLink>
-      </nav>
+      <StepNav label="Analysis sections" :steps="VIEWS" :current="view" />
       <SelectMenu :value="range" label="Time" :options="RANGES" @update:value="pick" />
     </div>
     <p v-if="error && !data" class="muted">Not loaded.</p>

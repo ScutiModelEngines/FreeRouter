@@ -135,9 +135,7 @@
 .freemodels-card .connections-button { min-height: 44px; }
 /* Benchmark page: full-width panels, each with its title left and its actions or totals right. */
 .bench-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
-.bench-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.bench-nav .segmented { flex: 0 1 280px; }
-.bench-nav a .icon { display: none; }
+.bench-nav { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
 .bench-nav .steps { border: 0; }
 .bench-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .bench-panel h3 { font-size: 16px; }
@@ -202,14 +200,13 @@
 }
 /* Phones, upright or on their side: icons only. */
 @media (max-width: 767px), (max-height: 500px) {
-  .bench-nav a .icon { display: block; width: 20px; height: 20px; }
+  .bench-nav .steps a .icon { display: block; width: 20px; height: 20px; }
   .bench-nav a > span, .bench-continue-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .bench-head:has(> .bench-continue) { flex-wrap: nowrap; }
   .bench-head:has(> .bench-continue) > :first-child { flex: 1; }
   .bench-panel .bench-continue { --rest: 6px; flex: none; width: 44px; height: 44px; padding: 0; border-radius: var(--radius); }
   .bench-arrows .icon { width: 14px; height: 14px; }
   .bench-arrows .icon + .icon { margin-inline-start: -7px; }
-  .bench-nav a:has(.spinner) .icon { display: none; }
-  .bench-nav .segmented { flex: none; width: auto; }
-  .bench-nav a { position: relative; justify-content: center; min-width: 48px; min-height: 44px; padding: 0; }
+  .bench-nav .steps a:has(.spinner) .icon { display: none; }
+  .bench-nav .steps a { min-width: 48px; min-height: 44px; padding: 0; }
 }

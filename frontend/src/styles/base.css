@@ -121,20 +121,6 @@ button[data-failed]:not(.icon-button, .primary) { color: var(--error); }
 .copy-tip:popover-open { animation: menu-in 120ms ease-out backwards; }
 .copy-tip:popover-open:not([data-placed]) { visibility: hidden; }
 
-.segmented { --n: 2; --at: 0; position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); justify-self: start; width: min(100%, var(--n) * 140px); padding: 3px; border-radius: var(--radius); background: var(--surface); }
-.segmented:has(> :nth-child(3)) { --n: 3; }
-.segmented:has(> :nth-child(4)) { --n: 4; }
-.segmented:has(> :nth-child(5)) { --n: 5; }
-.segmented:has(> :nth-child(2)[aria-current]) { --at: 1; }
-.segmented:has(> :nth-child(3)[aria-current]) { --at: 2; }
-.segmented:has(> :nth-child(4)[aria-current]) { --at: 3; }
-.segmented:has(> :nth-child(5)[aria-current]) { --at: 4; }
-.segmented::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / var(--n)); border-radius: var(--radius); background: var(--pressed-bg); transform: translateX(calc(var(--at) * 100%)); transition: transform .18s ease; }
-.segmented :is(a, button) { position: relative; display: grid; place-items: center; min-height: 32px; padding: 4px 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
-.segmented :is(a, button):is(:hover, [aria-current]) { color: var(--text); }
-.segmented button { border: 0; }
-.segmented button:is(:hover, :active):not(:disabled) { background: none; transform: none; } /* only the text lights up, as on links */
-
 /* Accordions: one boxed row with a chevron on the right that turns when open. */
 :root { interpolate-size: allow-keywords; }
 details { min-width: 0; border-radius: var(--radius); background: var(--surface); overflow: clip; }

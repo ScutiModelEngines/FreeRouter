@@ -1,8 +1,7 @@
 .analysis { grid-template-columns: minmax(0, 1fr); }
 
 .analysis-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.analysis-bar nav.segmented { width: min(100%, 580px); }
-.analysis-bar nav .icon { display: none; }
+.analysis-bar .steps { flex: 1; min-width: 0; }
 .analysis-bar .dropdown-button { min-width: 148px; justify-content: space-between; white-space: nowrap; }
 /* The stats panel with two donuts beside it, the same height. */
 .analysis-top { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr); gap: var(--gap); min-width: 0; }
@@ -22,8 +21,7 @@
 .chart-main { flex: 1; display: flex; gap: 16px; min-width: 0; }
 .chart-column { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
-.stats header .segmented { flex: none; width: auto; background: var(--panel); }
-.stats header .segmented button { padding-inline: 14px; white-space: nowrap; }
+.stats header .steps { min-width: 0; border: 0; }
 /* The chart fills what the panel leaves, so switching a tab never moves anything. */
 .stats .chart-column { min-height: 300px; }
 .stats .chart-body > * { position: absolute; inset: 0; height: auto; }
@@ -113,15 +111,13 @@
 }
 @media (max-width: 767px) {
   .analysis-bar { flex-wrap: nowrap; }
-  .analysis-bar nav.segmented { flex: 1; width: auto; min-width: 0; }
   .analysis-bar .dropdown-button { min-width: 0; min-height: 44px; }
-  .analysis-bar .segmented a { min-height: 44px; padding: 0; }
-  .analysis-bar nav .icon { display: block; width: 20px; height: 20px; }
+  .analysis-bar .steps a { padding: 0; }
+  .analysis-bar nav.steps .icon { display: block; width: 20px; height: 20px; }
   .analysis-bar nav span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .stats header { flex-wrap: wrap; }
   .chart-title { flex: 1; }
-  .chart-panel.stats header .segmented { order: 3; width: 100%; box-sizing: border-box; }
-  .stats header .segmented button { min-height: 44px; padding-inline: 2px; font-size: 12px; }
+  .chart-panel.stats header .steps { order: 3; width: 100%; border-bottom: 1px solid var(--line); }
   .stats .chart-main { flex-direction: column; }
   /* Room for the change label and the bar, which some numbers do not have. */
   .stat-tiles { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 156px; }

@@ -1,23 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
+import TabList from '../ui/TabList.vue'
 import ChartPanel from './ChartPanel.vue'
 import TimeChart from './TimeChart.vue'
 import { tableOf } from './format'
 import type { StatTab } from './format'
 
 const props = defineProps<{ title: string; icon: string; note?: string; tabs: StatTab[]; names: { ticks: string[]; labels: string[] }; first?: string }>()
-const at = ref(0)
-const tab = computed(() => props.tabs[at.value])
+const id = useId()
+const at = ref('0')
+const tab = computed(() => props.tabs[Number(at.value)] ?? props.tabs[0])
 const several = computed(() => tab.value.series.length > 1)
 </script>
 
 <template>
-  <ChartPanel class="stats" :title="title" :icon="icon" :note="note" :legend="several ? tab.series : undefined" :line="tab.kind === 'lines'" :empty="tab.empty"
+  <ChartPanel class="stats" :panel="tabs.length > 1 ? { id, 'aria-labelledby': `${id}-${at}` } : undefined" :title="title" :icon="icon" :note="note" :legend="several ? tab.series : undefined" :line="tab.kind === 'lines'" :empty="tab.empty"
     :table="tableOf(first ?? 'Time', names.labels, tab.series, tab.format)">
     <template #actions>
-      <div v-if="tabs.length > 1" class="segmented" role="group" :aria-label="`${title}: shown number`">
-        <button v-for="(item, index) in tabs" :key="item.label" type="button" :aria-current="index === at ? 'true' : undefined" @click="at = index">{{ item.label }}</button>
-      </div>
+      <TabList v-if="tabs.length > 1" v-model="at" :label="`${title}: shown number`" :panel="id" :tabs="tabs.map(({ label }, index) => ({ id: String(index), label }))" />
     </template>
     <template #aside>
       <dl class="stat-tiles">

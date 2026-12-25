@@ -17,6 +17,13 @@
   summary { min-height: 52px; }
   .pager button { min-width: 104px; justify-content: center; }
 
+  .steps { overflow-x: auto; scrollbar-width: none; }
+  .steps::-webkit-scrollbar { display: none; }
+  .steps::after { bottom: 0; }
+  .steps > :is(a, button) { flex: 1 0 auto; padding: 0 14px; }
+  .steps > :focus-visible { outline-offset: -2px; }
+  .page > .steps { margin-inline: calc(-1 * var(--page)) calc(var(--sb) - var(--page)); padding-inline: calc(var(--page) - 14px); }
+
   .page { padding-block-start: 8px; }
   .sessions-page, .page > .table-wrap { --gutter: var(--page); }
   .tiers-head > .row > .icon-button:first-child:not(:last-child) { margin-inline-start: var(--icon-edge); }

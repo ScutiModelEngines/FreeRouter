@@ -4,9 +4,12 @@ import { useRoute } from 'vue-router'
 import RouteList from '../dashboard/RouteList.vue'
 import { useApi, usePoll } from '../dashboard/util'
 import PageNav from '../ui/PageNav.vue'
+import StepNav from '../ui/StepNav.vue'
 import { usePages } from '../ui/usePages'
 import '../dashboard/pages.css'
 import { useProblem } from '../notifications/problems'
+
+const LISTS = [{ id: 'recent', label: 'Recently used', to: '/routes' }, { id: 'cooldowns', label: 'Active cooldowns', to: '/routes/cooldowns' }]
 
 const route = useRoute()
 const kind = computed(() => route.params.view === 'cooldowns' ? 'cooldowns' : 'recent')
@@ -23,10 +26,7 @@ watch(kind, () => { page.value = 0 })
 <template>
   <div class="page dash routes-page">
     <h2 class="sr-only">Routes</h2>
-    <nav class="segmented" aria-label="Route lists">
-      <RouterLink to="/routes" :aria-current="kind === 'recent' ? 'page' : undefined">Recently used</RouterLink>
-      <RouterLink to="/routes/cooldowns" :aria-current="kind === 'cooldowns' ? 'page' : undefined">Active cooldowns</RouterLink>
-    </nav>
+    <StepNav label="Route lists" :steps="LISTS" :current="kind" />
     <p class="muted small">
       {{ kind === 'recent' ? 'The last 100 routes used, newest first.' : 'Routes that Smart routing skips until they reset, soonest first.' }}
       <template v-if="data">{{ total }} listed.</template>
@@ -39,8 +39,6 @@ watch(kind, () => { page.value = 0 })
 </template>
 
 <style scoped>
-.segmented { flex: none; width: min(100%, 340px); }
-@media (max-width: 767px) { .segmented { width: 100%; } }
 /* Only the list scrolls. It ends at its last row when everything fits. */
 .routes-page { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 </style>

@@ -74,7 +74,6 @@
   .shell-tabs .shell-tab:active { transform: scale(.97); }
   .shell-tabs .shell-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .icon-button { width: 44px; height: 44px; }
-  .segmented :is(a, button) { min-height: 44px; }
   .primary:not(.icon-button), .secondary:not(.icon-button), button.error:not(.icon-button), .dialog-actions button:not(.icon-button) { min-height: 44px; }
   textarea, select, input:not([type=checkbox], [type=radio], [type=range]) { font-size: 16px; }
 }

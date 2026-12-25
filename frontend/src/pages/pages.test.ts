@@ -233,12 +233,12 @@ test('the connect panel gives the address and header of the chosen API', async (
   const values = () => page.findAll('.connect code').map((code) => code.text())
   expect(values()[1]).toBe('x-api-key')
   const anthropic = values()[0]
-  await page.findAll('.segmented button')[1].trigger('click')
+  await page.findAll('.connect [role=tab]')[1].trigger('click')
   expect(values()).toEqual([`${anthropic}/v1`, 'Authorization: Bearer'])
   await page.find('button[aria-label="Setup examples"]').trigger('click')
   const examples = () => page.findAll('dialog[open] pre').map((block) => JSON.parse(block.text()))
   expect(examples().map((example) => example.provider.freerouter.options.baseURL)).toEqual([`${anthropic}/v1`, `${anthropic}/v1`])
-  await page.findAll('.segmented button')[0].trigger('click')
+  await page.findAll('.connect [role=tab]')[0].trigger('click')
   expect(examples().map((example) => example.env.ANTHROPIC_BASE_URL)).toEqual([anthropic])
 })
 
@@ -559,15 +559,15 @@ test('the dashboard shows every provider and its labels while loading, then five
   expect(page.findAll('.dash-panels section:not(.keys) a.icon-button').map((link) => link.attributes('href'))).toEqual(['/routes', '/routes/cooldowns'])
 })
 
-test('the routes page switches lists with the segmented button', async () => {
+test('the routes page switches lists with its tabs', async () => {
   const overview = await fakeTransport().getOverview()
   const { page, router } = await open('/routes')
   expect(page.findAll('.route-list li')).toHaveLength(50)
   await page.get('.route-list .row-open').trigger('click')
   expect(page.get('dialog').text()).toContain('First token')
-  await router.push(page.findAll('.segmented a')[1].attributes('href')!)
+  await router.push(page.findAll('.routes-page .steps a')[1].attributes('href')!)
   await flushPromises()
-  expect(page.find('.segmented [aria-current]').text()).toBe('Active cooldowns')
+  expect(page.find('.routes-page .steps [aria-current]').text()).toBe('Active cooldowns')
   expect(page.findAll('.route-list li')).toHaveLength(overview.cooldowns.length)
 })
 
@@ -613,7 +613,7 @@ test('the analysis page draws every view, switches a chart to its table and asks
   expect(page.text()).toContain('Deleted key (demo-gone)')
   expect(page.find('.stat-tiles').text()).toMatch(/12% ↑.*per day · busiest day \w+ \d+.*answered · [\d,]+ failed/)
   expect(page.find('.chart-peak').exists()).toBe(true)
-  await page.findAll('.stats .segmented button')[1].trigger('click')
+  await page.findAll('.stats [role=tab]')[1].trigger('click')
   expect(page.find('.stat-tiles').text()).toContain('Failed requests')
   await page.find('[aria-label="Show table: General stats"]').trigger('click')
   expect(page.findAll('.chart-table tbody tr')).toHaveLength(29)
