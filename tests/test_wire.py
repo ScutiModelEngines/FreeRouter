@@ -61,11 +61,8 @@ def test_old_tool_ids_thinking_and_documents_no_longer_fail_a_request():
     assert "hm" not in text
 
 
-@pytest.mark.parametrize("size", [1, 7, 1000])
-def test_value_tags_are_removed_from_tool_inputs(size):
-    tag = "<value#5df1d3bf>"
-    raw = json.dumps({"command": tag + "ls", "list": [tag + "a", "b <value#5df1d3bf>"],
-                      "text": 'x = {"k": "<value#5df1d3bf>"}', "n": 1})
+def tool_input(raw: str, size: int) -> dict:
+    """The input after the stream, sent in fragments of `size`; both forms of the answer must agree."""
     stream = ChatStream("freemodels-standard", new_tool_id=lambda _: "toolu_1")
     events = []
     for start in range(0, len(raw), size):
@@ -75,7 +72,28 @@ def test_value_tags_are_removed_from_tool_inputs(size):
         events += stream.feed({"choices": [{"delta": {"tool_calls": [call]}}]})
     events += stream.feed({"choices": [{"delta": {}, "finish_reason": "tool_calls"}]})
     events += stream.finish()
-    clean = {"command": "ls", "list": ["a", "b <value#5df1d3bf>"], "text": 'x = {"k": "<value#5df1d3bf>"}', "n": 1}
-    assert stream.result()["content"][0]["input"] == clean
+    result = stream.result()["content"][0]["input"]
     sent = "".join(e["delta"]["partial_json"] for e in events if e.get("delta", {}).get("type") == "input_json_delta")
-    assert json.loads(sent) == clean
+    assert json.loads(sent) == result
+    return result
+
+
+@pytest.mark.parametrize("size", [1, 7, 1000])
+def test_value_tags_are_removed_from_tool_inputs(size):
+    tag = "<value#5df1d3bf>"
+    raw = json.dumps({"command": tag + "ls", "list": [tag + "a", "b <value#5df1d3bf>"],
+                      "text": 'x = {"k": "<value#5df1d3bf>"}', "n": 1})
+    clean = {"command": "ls", "list": ["a", "b <value#5df1d3bf>"], "text": 'x = {"k": "<value#5df1d3bf>"}', "n": 1}
+    assert tool_input(raw, size) == clean
+
+
+@pytest.mark.parametrize("size", [1, 2, 7, 1000])
+@pytest.mark.parametrize("given, clean", [
+    ({"n": 1, "path": "\na.py", "old": "\n\n  x", "new": "\n", "edits": [{"old": "\ny"}]},  # one per input, none inside
+     {"n": 1, "path": "a.py", "old": "\n  x", "new": "", "edits": [{"old": "\ny"}]}),
+    ({"path": "\n<value#5df1d3bf>", "old": '"\n: "\\'}, {"path": "<value#5df1d3bf>", "old": '"\n: "\\'}),
+    ({"path": "a.py", "old": "\nx"}, {"path": "a.py", "old": "\nx"}),  # a real newline stays
+    ({"path": "", "old": "\nx", "tab": "\tx"}, {"path": "", "old": "\nx", "tab": "\tx"}),
+    ({"path": "\\n", "old": "\nx"}, {"path": "\\n", "old": "\nx"})])  # a backslash and an n are text
+def test_a_newline_before_every_tool_input_is_removed(size, given, clean):
+    assert tool_input(json.dumps(given), size) == clean

@@ -1,4 +1,4 @@
-"""Finds an answer that is only the input of a tool call, sent as text because the model or provider lost the call."""
+"""Finds an answer that is only a lost tool call: its input as text, or the provider's note that it refused the call."""
 from __future__ import annotations
 
 import json
@@ -13,6 +13,8 @@ from ..errors import RouterError
 
 # shortcut: a longer lost call (a whole file to write) passes as text; raise this if such answers show up.
 MAX_HELD_TEXT = 4000
+# A provider sends this as the answer when it read the model's tool call wrongly.
+REFUSED_CALL = "\u26a0 Could not execute tool(s):"
 _FIRST_KEY = re.compile(r'\{\s*"([^"]*)"')
 _BEFORE_FIRST_KEY = re.compile(r'\{\s*(?:"[^"]*)?\Z')
 
@@ -23,6 +25,11 @@ def tool_schemas(payload: dict) -> list[dict]:
         return []
     schemas = [tool["function"].get("parameters") or {} for tool in payload.get("tools") or []]
     return [schema for schema in schemas if isinstance(schema.get("properties"), dict)]
+
+
+def may_be_lost(text: str, schemas: list[dict]) -> bool:
+    start = text.lstrip()[:len(REFUSED_CALL)]
+    return REFUSED_CALL.startswith(start) or may_be_input(text, schemas)
 
 
 def may_be_input(text: str, schemas: list[dict]) -> bool:
@@ -74,9 +81,9 @@ async def refuse_lost_call(router: str, response: httpx.Response, chunks: AsyncI
         async for chunk in chunks:
             head.append(chunk)
             added = _text_of(chunk)
-            if added is None or not may_be_input(text := text + added, schemas):
+            if added is None or not may_be_lost(text := text + added, schemas):
                 return replay(head, chunks)
-        if is_input(text, schemas):
+        if is_input(text, schemas) or text.lstrip().startswith(REFUSED_CALL):
             raise RouterError(502, f"The {router} route sent a tool call as text.")
         return replay(head, chunks)
     except BaseException as error:

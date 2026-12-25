@@ -106,6 +106,8 @@ READ = {"name": "read", "description": "d", "input_schema": {
 @pytest.mark.parametrize("stream", [True, False])
 @pytest.mark.parametrize("parts, moves", [
     (('{"pa', 'th": "a.txt",', ' "all": false}'), True),
+    (("\n\n", "\u26a0 Could not exec", 'ute tool(s): "count": expected integer, got string'), True),
+    (("\u26a0 Could not find it",), False),
     (('{"path": "a.txt", "other": 1}',), False),  # not an input of the tool
     (('{"all": false}',), False),  # a required field is missing
     (('{"path": "a.txt"} is the input',), False),

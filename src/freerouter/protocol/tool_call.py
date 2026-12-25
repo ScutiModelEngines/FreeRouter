@@ -5,7 +5,7 @@ import json
 from typing import Any
 
 from ..errors import RouterError
-from .tool_arguments import ArgumentCleaner
+from .tool_arguments import ArgumentCleaner, NewlineCleaner
 
 INVALID_ARGUMENTS = "The model stream returned invalid tool arguments."
 
@@ -21,6 +21,7 @@ class ToolCall:
         self.closed = False
         self._arguments: list[str] = []
         self._cleaner = ArgumentCleaner()
+        self._newlines = NewlineCleaner()
 
     def merge(self, item: dict[str, Any]) -> str:
         """Take in one delta and return the argument text it adds."""
@@ -52,12 +53,12 @@ class ToolCall:
             if arguments is not None:
                 if not isinstance(arguments, str):
                     raise RouterError(502, "The model stream sent malformed tool arguments.")
-                return self._add(self._cleaner.feed(arguments))
+                return self._add(self._newlines.feed(self._cleaner.feed(arguments)))
         return ""
 
     def flush(self) -> str:
         """The argument text that was held back until the end."""
-        return self._add(self._cleaner.flush())
+        return self._add(self._newlines.feed(self._cleaner.flush()) + self._newlines.flush())
 
     def arguments(self) -> str:
         return "".join(self._arguments)

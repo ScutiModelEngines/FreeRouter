@@ -1,4 +1,4 @@
-"""Removes the `<value#hex>` tag that some free models put before every tool input string."""
+"""Removes what some free models or providers put before every tool input string: a `<value#hex>` tag or a newline."""
 from __future__ import annotations
 
 import re
@@ -29,3 +29,55 @@ class ArgumentCleaner:
     def flush(self) -> str:
         held, self._held = self._held, ""
         return held
+
+
+class NewlineCleaner:
+    """Removes the newline that a provider leaves before each input when it reads Qwen's `<parameter=...>` lines.
+
+    The first text input decides for the whole call, so an edit that really starts with a newline stays as it is.
+    """
+
+    __slots__ = ("_affected", "_depth", "_in_string", "_escaped", "_after_colon", "_start")
+
+    def __init__(self) -> None:
+        self._affected: bool | None = None  # None until the first text input
+        self._depth = 0
+        self._in_string = self._escaped = self._after_colon = False
+        self._start: str | None = None  # the first characters of an input, until they can be judged
+
+    def feed(self, fragment: str) -> str:
+        if self._affected is False:
+            return fragment
+        return "".join(map(self._next, fragment))
+
+    def flush(self) -> str:
+        held, self._start = self._start or "", None
+        return held
+
+    def _next(self, char: str) -> str:
+        if self._start is not None:
+            self._start += char
+            return "" if self._start == "\\" else self._judge()
+        if self._in_string:
+            if self._escaped:
+                self._escaped = False
+            elif char == "\\":
+                self._escaped = True
+            elif char == '"':
+                self._in_string = self._after_colon = False
+        elif char == '"':
+            self._in_string = True
+            if self._depth == 1 and self._after_colon:
+                self._start = ""
+        elif not char.isspace():
+            self._depth += (char in "{[") - (char in "}]")
+            self._after_colon = char == ":"
+        return char
+
+    def _judge(self) -> str:
+        start = self.flush()
+        newline = start == "\\n"
+        if self._affected is None:
+            self._affected = newline
+        self._in_string = start != '"'
+        return "" if newline and self._affected else start
