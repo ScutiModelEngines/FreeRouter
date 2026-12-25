@@ -64,8 +64,8 @@ def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
     """Order routes for one strategy. ``stats(item)`` returns
     (score, first_token_ms or inf, last_used_at, last_success_at[, plain success_rate[, output tok/s]]); timestamps
     and speed are 0 when never or unknown, and the score stands in for a missing plain rate. Order follows the score;
-    the balanced band compares the plain rate. ``prefer(item)`` marks the route that leads while it is in the band
-    (balanced only)."""
+    the band compares the plain rate. ``prefer(item)`` marks the route that leads while it is in the band: success
+    within 10% of the best and first token within 1.5x (or 2 s) of the first route."""
     def key(item):
         rate, latency, used, ok = stats(item)[:4]
         if strategy == "fastest":
@@ -77,16 +77,21 @@ def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
         return (-rate, latency)
 
     ordered = sorted(items, key=key)
-    if strategy != "balanced" or len(ordered) < 2:
+    if len(ordered) < 2 or (strategy != "balanced" and prefer is None):
         return ordered
 
     def plain(item):
         values = stats(item)
         return values[4] if len(values) > 4 else values[0]
 
-    best_rate, best_latency = plain(ordered[0]), stats(ordered[0])[1]
+    best_rate = plain(ordered[0]) if strategy == "balanced" else max(map(plain, ordered))
+    best_latency = stats(ordered[0])[1]
     limit = max(best_latency * 1.5, best_latency + 2000)
     band = [item for item in ordered if plain(item) >= best_rate - 0.1 and stats(item)[1] <= limit]
+    if strategy != "balanced":
+        steady = {id(item) for item in band if prefer(item)}
+        return sorted(ordered, key=lambda item: id(item) not in steady)
+
     def speed(item):
         values = stats(item)
         return values[5] if len(values) > 5 else 0.0

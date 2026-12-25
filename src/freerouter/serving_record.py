@@ -12,6 +12,7 @@ from .sessionlog import Attempt, SessionLog, TurnRecord
 from .streaming import FrameStream, Opening
 
 CLIENT_LEFT = 499
+SUPERSEDED = "superseded"  # another route asked at the same time answered first; not a failure
 
 
 def elapsed_ms(started: float) -> float:
@@ -42,7 +43,7 @@ class Trace:
         self._at = time.time()
         self._started = time.monotonic()
         self._attempts: list[Attempt] = []
-        self._open: tuple[RouteKey, float] | None = None
+        self._open: dict[RouteKey, float] = {}  # two while a second route is asked next to a slow one
         self._done = False
         self.public_model = ""
         self.request: dict | None = None
@@ -61,22 +62,23 @@ class Trace:
     @property
     def route(self) -> RouteKey | None:
         """The route being tried or answering now."""
-        return self._open[0] if self._open else None
+        return next(iter(self._open), None)
 
     @property
     def ended(self) -> tuple[Attempt, ...]:
-        """The routes tried before `route`."""
-        return tuple(self._attempts)
+        """The routes that failed before `route`."""
+        return tuple(item for item in self._attempts if item.outcome != SUPERSEDED)
 
     def attempt(self, route: RouteKey) -> None:
-        self._open = (route, time.monotonic())
+        self._open[route] = time.monotonic()
         self.reported_model = None
 
-    def attempt_ended(self, outcome: str) -> None:
-        if self._open is None:
+    def attempt_ended(self, outcome: str, route: RouteKey | None = None) -> None:
+        """`route` is needed only while two are open."""
+        route = route or self.route
+        if route not in self._open:
             return
-        route, started = self._open
-        self._open = None
+        started = self._open.pop(route)
         self._attempts.append(Attempt(route.router, route.model_id, route.upstream_id, outcome, elapsed_ms(started)))
 
     def chunk(self, chunk: dict) -> None:

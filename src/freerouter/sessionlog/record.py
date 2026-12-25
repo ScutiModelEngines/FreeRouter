@@ -9,7 +9,7 @@ class Attempt:
     router: str
     model_id: str
     upstream_id: str
-    outcome: str  # answered | timeout | rate_limited | rejected | error
+    outcome: str  # answered | timeout | rate_limited | rejected | error | superseded
     ms: float
 
 

@@ -99,8 +99,10 @@ These calls have the same addresses as in LocalRouter and take the same client k
 ## How Smart routing behaves
 
 - A tier orders its routes by recent success, counted so that a few passes do not beat many, and lets equal routes take turns.
-- A session stays on the route that last answered it while that route is among the best.
 - A limit, error or timeout before the answer starts moves the request to the next route.
+- **Slow start**: after twice its usual start time (at least 5 seconds) a second route is asked too, and the first answer wins. This uses a little more free quota. A request that returns tool results waits for the route that made the call.
+- **Time limits**: all routes together get 120 seconds to start an answer. An answer that then stays silent for 60 seconds ends with an error, and its route rests for a minute.
+- **One route per session**: a session keeps its last route while that route is about as reliable and quick as the best one, so the provider can reuse its prompt cache. This needs a session ID in the request; Claude Code and Codex send one.
 - Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
 - **A stopped benchmark can continue**: press **Continue run** on Results, or the play button of the run under History. A finished run can continue too when routes stayed untested, for example because of a rate limit. It tests only the routes without a final result, also after a restart of the server.
 - **Automatic probes** (Benchmark page, History) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.

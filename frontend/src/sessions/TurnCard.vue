@@ -72,7 +72,7 @@ async function save(button: HTMLElement, label: TurnLabel | null) {
         <ol>
           <li v-for="(attempt, index) in turn.attempts" :key="index">
             {{ providerLabel(attempt.router) }} · {{ attempt.model_id }} ·
-            <span :class="attempt.outcome === 'answered' ? 'positive' : 'error'">{{ attempt.outcome.replace('_', ' ') }}</span>
+            <span :class="{ answered: 'positive', superseded: 'muted' }[attempt.outcome] ?? 'error'">{{ attempt.outcome === 'superseded' ? 'not needed, another route was faster' : attempt.outcome.replace('_', ' ') }}</span>
             · {{ millis(attempt.ms) }}
           </li>
         </ol>

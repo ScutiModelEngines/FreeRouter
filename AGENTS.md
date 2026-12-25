@@ -17,7 +17,7 @@ The FreeModels router (moved out of `../ClaudeBridge`) and its free providers as
 
 Modules in `src/freerouter/`:
 - `app.py` builds everything; `__main__.py` runs uvicorn; `pages.py` serves the UI, its `<base href>` and CSP.
-- `serving.py`, `serving_stream.py` - `/v1` routes, failover and the streamed answer. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over. `lost_call.py` finds a tool call that arrived as text, which fails over too.
+- `serving.py`, `serving_stream.py` - `/v1` routes, the turn and the streamed answer. `hedge.py` finds the route that answers: failover, a second route next to a slow one (its loser is `superseded`, never a failure), at most 120 s to start and 60 s of silence. `answer_start.py` checks that an answer really started, so a provider error inside a 200 also fails over. `lost_call.py` finds a tool call that arrived as text, which fails over too.
 - `wire.py` - what an API format must do; `openai/` - the two OpenAI formats, translated to and from the Anthropic form that routing, pins and records use.
 - `media/` - everything that is not chat (`kinds.py` lists the kinds): free routes, failover, no content kept. `api/media.py` serves the Media and Playground pages; `api/playground.py` is the Playground's chat, which goes through `serving.py` with the admin session in place of a client key. Pages may show an old model list while a new one loads; a request never uses an old list, because a price may have changed.
 - `accounts.py` - each key of a provider is an account: a limit rests only that account for that model (all of it on OpenLLM), and the route cools down when every account rests.
@@ -58,6 +58,8 @@ Modules in `src/freerouter/`:
 - Public IDs are `freemodels-light|standard|heavy|extreme` and named models (`choices.py`). Do not rename them.
 - `Registry` keeps the state in memory after the first read. Code that writes `freemodels_registry.json` itself must set `registry._state = None` (`api/move.py`).
 - A tool ID without a pin is sent upstream unchanged.
+- A session keeps its last route, for tiers and named models, while that route is within 10% success and 1.5x (or 2 s) first-token time of the best. Providers get a hashed session ID in `x-session-id`.
+- A request with tool results of a pinned route gets no second route while that route is asked.
 - A tier drops a route from its first choices when it writes at under half the best measured tok/s (answers of 100+ tokens).
 - State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and first key: changing one drops them. Removing the first account keeps the tiers (`registry.rebind`).

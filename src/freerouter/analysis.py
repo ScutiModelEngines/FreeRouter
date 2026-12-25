@@ -93,12 +93,14 @@ class Analysis:
         self._clients[turn["client"]][result] += 1
         local = int(turn["at"] + self._offset)
         self._hours[(local // DAY + 3) % 7][local % DAY // HOUR] += 1  # 1970-01-01 was a Thursday; Monday is 0
-        attempts = json.loads(turn["attempts"])
+        # A route that only lost to one asked at the same time did not fail.
+        asked = json.loads(turn["attempts"])
+        attempts = [item for item in asked if item["outcome"] != "superseded"]
         self._add_attempts(attempts[:-1] if left and attempts and attempts[-1]["outcome"] == "error" else attempts, bucket)
         if attempts and not left:
             self._failover["none" if result == "failed" else "first" if len(attempts) == 1 else "other"] += 1
         if result == "answered" and turn["model"] not in PUBLIC_IDS:  # a video's minutes say nothing about chat
-            self._add_answer(turn, attempts, bucket)
+            self._add_answer(turn, asked, bucket)
 
     def _add_attempts(self, attempts: list[dict], bucket: int) -> None:
         for attempt in attempts:
@@ -115,9 +117,10 @@ class Analysis:
         route = (attempts[-1]["router"], attempts[-1]["model_id"]) if attempts else None
         if turn["first_ms"] is not None:
             self._first[bucket].append(turn["first_ms"])
-            # The routes that failed first are not this route's time.
-            own = turn["first_ms"] - sum(item["ms"] for item in attempts[:-1])
-            if route and own > 0:
+            # The time before this route was asked is not its own; two routes asked at once overlap.
+            others = sum(item["ms"] for item in attempts[:-1])
+            own = turn["first_ms"] - min(others, max(turn["total_ms"] - attempts[-1]["ms"], 0)) if attempts else 0
+            if own > 0:
                 self._provider_first[route[0]].append(own)
                 self._route_first[route].append(own)
         known = turn["input"] is not None

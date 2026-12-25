@@ -263,7 +263,7 @@ class Serving:
         build = _builder(body, {item_id: record["upstream_tool_id"] for item_id, record in records.items()})
         first_payload = build(candidates[0])
         return Turn(body["model"], scope, candidates, build, first_payload, tiers, size, _has_images(body), trace,
-                    wire)
+                    wire, pinned_to and pinned_to[0])
 
     async def _stream(self, turn: Turn) -> Response:
         translator = turn.translator()

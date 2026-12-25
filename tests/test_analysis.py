@@ -56,6 +56,16 @@ def test_turns_become_series_and_lists(tmp_path):
     assert (result["tokens"]["reported"], result["tokens"]["unreported"]) == (1, 1)
 
 
+def test_a_route_that_lost_to_a_faster_one_did_not_fail(tmp_path):
+    store = SessionStore(tmp_path)
+    # b was asked 500 ms after a, which ran on beside it for 200 ms.
+    store.add(turn(MONDAY + 1, [tried("a", "superseded", 700.0), tried("b", "answered", 400.0)], first=700.0))
+    result = Analysis(MONDAY, MONDAY + HOUR - 1).add_all(store.turn_stats(MONDAY)).result()
+    assert [item["name"] for item in result["reliability"]["providers"]] == ["b"]
+    assert result["reliability"]["failover"] == {"first": 1, "other": 0, "none": 0}
+    assert [(item["name"], item["typical"]) for item in result["speed"]["providers"]] == [("b", 200.0)]
+
+
 def test_buckets_follow_the_viewers_midnight_and_long_lists_are_cut():
     offset = 8 * HOUR
     wide = Analysis(MONDAY, MONDAY + 30 * DAY, offset)

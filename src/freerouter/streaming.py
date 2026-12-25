@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import aclosing
 from typing import Any, AsyncIterator, Coroutine, TypeVar
 
 import anyio
@@ -36,6 +37,20 @@ class Opening:
         await asyncio.wait({self.task})
         if not self.task.cancelled() and not self.task.exception():
             await self.task.result().aclose()
+
+
+async def without_stalls(source: AsyncIterator[Item], limit: float) -> AsyncIterator[Item]:
+    """Pass items through; raise ReadTimeout after `limit` seconds without one."""
+    async with aclosing(source):
+        while True:
+            try:
+                async with asyncio.timeout(limit):
+                    item = await anext(source)
+            except StopAsyncIteration:
+                return
+            except TimeoutError:
+                raise httpx.ReadTimeout("The answer went silent.") from None
+            yield item
 
 
 async def with_idle_ticks(source: AsyncIterator[Item], interval: float) -> AsyncIterator[Item | None]:

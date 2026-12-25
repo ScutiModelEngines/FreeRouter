@@ -1,7 +1,6 @@
 """One accepted turn: find a route that answers, then translate its stream or collect its message."""
 from __future__ import annotations
 
-import asyncio
 import logging
 import secrets
 import time
@@ -14,10 +13,10 @@ import httpx
 from starlette.responses import JSONResponse, Response
 
 from .errors import RouterError
-from .gateway import Gateway, timed_out
+from .gateway import Gateway
+from .hedge import RouteRace, log_failure
 from .limits import cooldown_until, is_exhaustion, rate_error
 from .live import LiveRoutes
-from .lost_call import refuse_lost_call, tool_schemas
 from .pins import PinStore
 from .protocol import ChatStream
 from .registry import Registry, RouteEvidence, RouteKey
@@ -38,10 +37,6 @@ def tokens_per_second(message: dict, first_ms: float | None, total_ms: float) ->
     if first_ms is None or tokens <= 0 or total_ms - first_ms < MIN_SPEED_SPAN_MS:
         return None
     return round(tokens * 1000 / (total_ms - first_ms), 1)
-
-
-def log_failure(error: RouterError) -> None:
-    log.warning("%s %s", error.status, " ".join(error.message.split())[:300])
 
 
 def _log_success(message: dict) -> None:
@@ -65,13 +60,19 @@ class Turn:
     images: bool  # the request holds images
     trace: Trace
     wire: Wire
+    pinned: RouteKey | None = None  # the route whose tool results this request holds
 
     def __post_init__(self) -> None:
         self.started = 0.0  # when the current attempt began
         self.first_ms: float | None = None  # from there to the first chunk of its answer
         self.evidence = self.candidates[0]
-        self.chunks: AsyncIterator[dict]  # the answer of `evidence`, set by Relay.open_message
+        self.chunks: AsyncIterator[dict]  # the answer of `evidence`, set by RouteRace.open
         self.pending: list[tuple[str, str]] = []  # (public, upstream) tool ids not yet saved
+
+    def payload(self, evidence: RouteEvidence, images: bool) -> dict:
+        if images and evidence is self.candidates[0]:
+            return self.first_payload
+        return self.build(evidence, images=images)
 
     def translator(self) -> ChatStream:
         def new_tool_id(upstream_id: str) -> str:
@@ -90,74 +91,11 @@ class Relay:
         self._gateway = gateway
         self._pins = pins
         self._live = live
+        self._race = RouteRace(registry, gateway, live)
         self.ping_interval = ping_interval
 
     async def open_message(self, turn: Turn) -> httpx.Response:
-        """Open the first route that answers; a limit or connection failure moves on to the next live route.
-        So does a tool call that arrives as text, unless it comes from the last route.
-        When none is left, the best route that was only too slow is asked once more, without a limit.
-        When every route rejected a request with images, the routes are tried once more without them."""
-        remaining = list(turn.candidates)
-        slow: RouteEvidence | None = None
-        waited = False
-        first = True
-        images = True
-        only_rejections = True
-        images_rejected = False
-        while remaining:
-            evidence = remaining.pop(0)
-            turn.evidence = evidence
-            turn.started = time.monotonic()
-            turn.first_ms = None
-            turn.trace.attempt(evidence.key)
-            self._registry.note_pick(evidence.key)
-            self._live.note(turn.scope, evidence.key)
-            try:
-                payload = turn.first_payload if first else turn.build(evidence, images=images)
-                work = self._gateway.open_answer(evidence, payload)
-                if not remaining:  # the last route gets all the time it needs
-                    response, turn.chunks = await work
-                    turn.first_ms = elapsed_ms(turn.started)
-                else:
-                    limit = self._gateway.attempt_limit(evidence.key)
-                    try:
-                        response, turn.chunks = await asyncio.wait_for(work, limit)
-                    except asyncio.TimeoutError:
-                        slow = slow or evidence
-                        raise RouterError(
-                            502, f"The {evidence.key.router} route did not answer in {int(limit)} s.") from None
-                    turn.first_ms = elapsed_ms(turn.started)
-                    if schemas := tool_schemas(payload):  # outside the limit: the answer has started
-                        turn.chunks = await refuse_lost_call(evidence.key.router, response, turn.chunks, schemas)
-                return await self._gateway.learn_window(evidence, turn.window, response)
-            except RouterError as error:
-                rejected = getattr(error, "route_rejected", False)
-                context = getattr(error, "context_limit", False)
-                image_rejection = turn.images and images and rejected and not context
-                only_rejections = only_rejections and rejected
-                images_rejected = images_rejected or image_rejection
-                turn.trace.attempt_ended(outcome_of(error, timed_out(error)))
-                await self._gateway.record_failure(evidence.key, error, turn.started,
-                                                   rest_rejected=not image_rejection)
-                if context and turn.window:
-                    await self._gateway.note_window(evidence.key, turn.window, fits=False)
-                if not turn.tiers or (error.status in (400, 404, 413) and not rejected):
-                    raise
-                if remaining:
-                    # The failure may have cooled routes that share its upstream: drop them.
-                    live = {item.key for item in await self._registry.eligible(*turn.tiers)}
-                    remaining = [item for item in remaining if item.key in live]
-                if not remaining and slow and not waited:
-                    waited = True
-                    remaining = [slow]
-                if not remaining:
-                    if not (images and images_rejected and only_rejections):
-                        raise
-                    images = False
-                    remaining = list(turn.candidates)
-                log_failure(error)
-                first = False
-        raise RouterError(503, "No FreeModels route answered.")
+        return await self._race.open(turn)
 
     async def frames(self, turn: Turn, translator: ChatStream, opening: Opening) -> AsyncIterator[bytes]:
         message = {**translator.message, "content": []}
@@ -244,12 +182,12 @@ class Relay:
 
     async def _record_broken(self, turn: Turn, route: RouteKey, error: Exception) -> RouterError:
         """An answer that broke off: a limit rests the route, anything else counts against it."""
-        failure = error if isinstance(error, RouterError) else RouterError(
-            502, f"The {route.router} stream ended early.")
         slow = isinstance(error, httpx.TimeoutException)
+        failure = error if isinstance(error, RouterError) else RouterError(
+            502, f"The {route.router} stream {'went silent' if slow else 'ended early'}.")
         turn.trace.attempt_ended(outcome_of(failure, slow))
         if slow:
-            await self._gateway.record_timeout(route, elapsed_ms(turn.started))
+            await self._gateway.record_stall(route, elapsed_ms(turn.started))
         elif getattr(failure, "cooldown_until", None) is not None:
             await self._gateway.record_failure(route, failure, None)
         else:

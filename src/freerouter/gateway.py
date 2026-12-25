@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from importlib.metadata import version
@@ -22,9 +23,16 @@ from .streaming import parse_json, read_limited
 TRANSIENT_COOLDOWN = 60.0  # seconds a route rests after a dropped connection
 ATTEMPT_TIMEOUT = 30.0  # seconds a route may take to start its answer while other routes are left
 MIN_ATTEMPT_TIMEOUT = 10.0  # floor of the timeout learned from a route's own first-token time
+HEDGE_DELAY = 10.0  # seconds before a second route is asked next to one with no known first-token time
+MIN_HEDGE_DELAY = 5.0
 _USER_AGENT = f"freerouter/{version('freerouter')}"
 
 T = TypeVar("T")
+
+
+def _session_header(scope: str) -> dict[str, str]:
+    """An opaque ID, so a provider that keeps a session on one model or account can do so."""
+    return {"x-session-id": hashlib.sha256(scope.encode()).hexdigest()[:32]} if scope else {}
 
 
 def timed_out(error: BaseException) -> bool:
@@ -55,15 +63,15 @@ class Gateway:
         return await self._open(evidence, payload, timeout, opened)
 
     async def open_answer(self, evidence: RouteEvidence,
-                          payload: dict[str, Any]) -> tuple[httpx.Response, AsyncIterator[dict]]:
+                          payload: dict[str, Any], scope: str = "") -> tuple[httpx.Response, AsyncIterator[dict]]:
         """Like open_chat, but a limit inside a 200 answer also moves on to the next account."""
         async def started(response: httpx.Response) -> tuple[httpx.Response, AsyncIterator[dict]]:
             return response, await started_answer(evidence.key.router, response)
 
-        return await self._open(evidence, payload, None, started)
+        return await self._open(evidence, payload, None, started, _session_header(scope))
 
     async def _open(self, evidence: RouteEvidence, payload: dict[str, Any], timeout: float | None,
-                    check: Callable[[httpx.Response], Awaitable[T]]) -> T:
+                    check: Callable[[httpx.Response], Awaitable[T]], extra: dict[str, str] | None = None) -> T:
         route = evidence.key
         label = route.router
         source = await asyncio.to_thread(self._find_source, route.router)
@@ -76,18 +84,18 @@ class Gateway:
                               final=True)
 
         async def send(key: str) -> T:
-            response = await self._post(source, key, payload, timeout)
+            response = await self._post(source, key, payload, timeout, extra or {})
             response.extensions["account"] = (source, key, route.model_id)  # for a limit in the middle of the answer
             return await check(response)
 
         return await self._accounts.call(source, route.model_id, send)
 
     async def _post(self, source: Source, key: str, payload: dict[str, Any],
-                    timeout: float | None) -> httpx.Response:
+                    timeout: float | None, extra: dict[str, str]) -> httpx.Response:
         label = source.name
         url = f"{_base_url(source.url)}/v1/chat/completions"
         headers = {"authorization": f"Bearer {key}", "accept": "text/event-stream",
-                   "user-agent": _USER_AGENT}
+                   "user-agent": _USER_AGENT, **extra}
         kwargs: dict[str, Any] = {"json": payload, "headers": headers}
         if timeout is not None:
             kwargs["timeout"] = httpx.Timeout(timeout)
@@ -136,6 +144,11 @@ class Gateway:
             return ATTEMPT_TIMEOUT
         return min(ATTEMPT_TIMEOUT, max(MIN_ATTEMPT_TIMEOUT, 3 * hint / 1000))
 
+    def hedge_delay(self, route: RouteKey) -> float:
+        """Seconds without an answer after which a second route is asked too: twice its usual first-token time."""
+        hint = self._registry.first_token_hint(route)
+        return HEDGE_DELAY if hint is None else max(MIN_HEDGE_DELAY, 2 * hint / 1000)
+
     async def record_failure(self, route: RouteKey, error: RouterError, started: float | None,
                              *, rest_rejected: bool = True) -> None:
         """A timeout is counted against the route. A limit or a dropped connection only rests the route for a while;
@@ -178,6 +191,11 @@ class Gateway:
             await self._registry.record_timeout(route, total_ms)
         except Exception:
             pass
+
+    async def record_stall(self, route: RouteKey, total_ms: float) -> None:
+        """A started answer that went silent: a timeout, and a short rest."""
+        await self.record_timeout(route, total_ms)
+        await self._apply_cooldown(route, time.time() + TRANSIENT_COOLDOWN)
 
     async def note_window(self, route: RouteKey, tokens: int, *, fits: bool) -> None:
         try:

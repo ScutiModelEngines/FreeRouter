@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from freerouter.errors import RouterError
-from freerouter.gateway import ATTEMPT_TIMEOUT, MIN_ATTEMPT_TIMEOUT, Gateway
+from freerouter.gateway import ATTEMPT_TIMEOUT, MIN_ATTEMPT_TIMEOUT, MIN_HEDGE_DELAY, Gateway
 from freerouter.limits import rate_error
 from freerouter.live import MAX_ROUTE_SESSIONS, LiveRoutes
 from freerouter.pins import PinStore
@@ -104,6 +104,7 @@ def test_attempt_limit_follows_the_usual_first_token_time():
     assert gateway.attempt_limit(KEY) == 15
     registry.hint = 100
     assert gateway.attempt_limit(KEY) == MIN_ATTEMPT_TIMEOUT
+    assert gateway.hedge_delay(KEY) == MIN_HEDGE_DELAY
 
 
 async def test_pins_stay_apart_and_expire(tmp_path):
