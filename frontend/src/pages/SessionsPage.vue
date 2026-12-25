@@ -3,6 +3,7 @@ import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { SessionRow, TurnLabel } from '../api/api'
 import { errorText, useApi } from '../dashboard/util'
+import { useProblem } from '../notifications/problems'
 import { ROUTER_OPTIONS } from '../freemodels/constants'
 import { byDay, clock, LABELS, turnCount } from '../sessions/format'
 import RecordSettings from '../sessions/RecordSettings.vue'
@@ -47,13 +48,13 @@ async function load(cursor?: string) {
   controller?.abort()
   const own = controller = new AbortController()
   loading.value = true
-  error.value = ''
   if (!cursor) rows.value = undefined
   try {
     const page = await api.listSessions({ cursor, label: label.value, provider: provider.value }, own.signal)
     if (own.signal.aborted) return
     rows.value = [...(cursor ? rows.value ?? [] : []), ...page.sessions]
     next.value = page.next
+    error.value = ''
   } catch (failure) {
     if (!own.signal.aborted) error.value = errorText(failure)
   } finally {
@@ -61,6 +62,7 @@ async function load(cursor?: string) {
   }
 }
 watch([label, provider], () => void load(), { immediate: true })
+useProblem(error, async () => { await load(); return !error.value }, () => !!rows.value)
 onUnmounted(() => controller?.abort())
 
 function relabel(id: string, labels: Record<TurnLabel, number>) {
@@ -91,7 +93,7 @@ function deleted(id: string) {
         <SelectMenu v-model:value="provider" label="Provider" :options="providerOptions" />
       </div>
       <div class="scroll">
-        <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="load()">Retry</button></p>
+        <p v-if="error && !rows && !loading" class="muted empty">Not loaded.</p>
         <template v-if="rows?.length">
           <section v-for="day in days" :key="day.title" :aria-label="day.title">
             <h4 class="small muted">{{ day.title }}</h4>

@@ -71,6 +71,8 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
 
     listClients: (signal) => get('clients', signal),
     createClient: (fields) => post('clients', fields),
+    updateClient: (id, changes) => put('clients/' + part(id), changes),
+    rotateClient: (id) => post(`clients/${part(id)}/rotate`),
     deleteClient: (id) => remove('clients/' + part(id)),
 
     listConnections: (signal) => get('connections', signal),

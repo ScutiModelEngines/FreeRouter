@@ -8,7 +8,9 @@ export interface AuthState { setup: boolean; signed_in: boolean }
 
 /** Times are Unix seconds. */
 export interface Client { id: string; name: string; created: number; last_used: number | null; rate?: number; expires?: number }
-export interface ClientFields { name: string; rate?: number; expires_days?: number }
+/** null: no limit, or never. */
+export interface ClientChanges { name?: string; rate?: number | null; expires_days?: number | null }
+export type ClientFields = ClientChanges & { name: string }
 /** `token` is the key itself, only in the answer that creates it. */
 export interface NewClient extends Client { token: string }
 
@@ -201,6 +203,10 @@ export interface Transport {
 
   listClients(signal?: AbortSignal): Promise<Client[]>
   createClient(fields: ClientFields): Promise<NewClient>
+  /** Changes only the fields that are given. */
+  updateClient(id: string, changes: ClientChanges): Promise<Client>
+  /** The old key stops at once. */
+  rotateClient(id: string): Promise<NewClient>
   deleteClient(id: string): Promise<void>
 
   listConnections(signal?: AbortSignal): Promise<Connection[]>

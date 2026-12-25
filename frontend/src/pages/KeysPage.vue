@@ -1,21 +1,26 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { Client } from '../api/api'
+import type { Client, NewClient } from '../api/api'
 import ConfirmDialog from '../dashboard/ConfirmDialog.vue'
 import KeyCard from '../dashboard/KeyCard.vue'
-import NewKeyDialog from '../dashboard/NewKeyDialog.vue'
+import KeyFormDialog from '../dashboard/KeyFormDialog.vue'
+import KeyTokenDialog from '../dashboard/KeyTokenDialog.vue'
 import SetupDialog from '../dashboard/SetupDialog.vue'
 import { useApi, usePoll } from '../dashboard/util'
 import CopyButton from '../ui/CopyButton.vue'
 import Icon from '../ui/Icon.vue'
 import '../dashboard/pages.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const api = useApi()
 const { data: clients, error, restart } = usePoll((signal) => api.listClients(signal))
-const creating = ref(false)
+useProblem(error, restart, () => !!clients.value)
+const editing = ref(false)
+const rotating = ref(false)
 const revoking = ref(false)
 const target = ref<Client>()
+/** A new key, held only until its dialog closes. */
+const token = ref('')
 // The page's own address, so it also holds behind a proxy path.
 const root = new URL('.', document.baseURI).href.replace(/\/$/, '')
 const openai = ref(false)
@@ -23,9 +28,24 @@ const examples = ref(false)
 const address = computed(() => openai.value ? `${root}/v1` : root)
 const header = computed(() => openai.value ? 'Authorization: Bearer' : 'x-api-key')
 
-function ask(client: Client) {
+function edit(client?: Client) {
+  target.value = client
+  editing.value = true
+}
+function askRotate(client: Client) {
+  target.value = client
+  rotating.value = true
+}
+function askRevoke(client: Client) {
   target.value = client
   revoking.value = true
+}
+function made(key: NewClient) {
+  token.value = key.token
+  void restart()
+}
+async function rotate() {
+  made(await api.rotateClient(target.value!.id))
 }
 async function revoke() {
   await api.deleteClient(target.value!.id)
@@ -58,24 +78,28 @@ async function revoke() {
       </div>
     </section>
 
-    <p v-if="error" class="dash-notice" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
+    <p v-if="error && !clients" class="muted">Not loaded.</p>
     <div class="cards">
-      <button class="new" type="button" aria-haspopup="dialog" @click="creating = true">
+      <button class="new" type="button" aria-haspopup="dialog" @click="edit()">
         <span class="plus"><Icon name="plus" /></span>
         <strong>New key</strong>
         <span class="small muted">{{ clients && !clients.length ? 'No keys yet. Create the first one.' : 'One key per app, so you can revoke it alone.' }}</span>
       </button>
-      <KeyCard v-for="client in clients" :key="client.id" :client="client" @revoke="ask(client)" />
+      <KeyCard v-for="client in clients" :key="client.id" :client="client" @edit="edit(client)" @rotate="askRotate(client)" @revoke="askRevoke(client)" />
       <template v-if="!clients && !error">
         <div v-for="index in 2" :key="index" class="skeleton" />
         <p class="sr-only" role="status">Loading keys…</p>
       </template>
     </div>
 
-    <NewKeyDialog v-model:open="creating" @created="restart()" />
+    <KeyFormDialog v-model:open="editing" :client="target" @created="made" @saved="restart()" />
+    <ConfirmDialog v-model:open="rotating" title="Rotate this key?" action="Rotate" :work="rotate">
+      “{{ target?.name }}” gets a new key, and the old one stops working at once. Its name, limit and history stay{{ target?.expires ? ', and its lifetime starts again' : '' }}.
+    </ConfirmDialog>
     <ConfirmDialog v-model:open="revoking" title="Revoke this key?" action="Revoke" :work="revoke">
       “{{ target?.name }}” stops working at once. This cannot be undone.
     </ConfirmDialog>
+    <KeyTokenDialog :token="token" @done="token = ''" />
     <SetupDialog v-model:open="examples" :root="root" :openai="openai" />
   </div>
 </template>

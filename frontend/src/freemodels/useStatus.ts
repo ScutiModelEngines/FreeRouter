@@ -27,7 +27,6 @@ export function useStatus(api: Transport) {
     disabledToo = includeDisabled
     controller?.abort()
     const own = controller = new AbortController()
-    error.value = ''
     loading.value = true
     try {
       if (!data.value) {
@@ -38,6 +37,7 @@ export function useStatus(api: Transport) {
       const next = await api.getFreeModels(includeDisabled, own.signal)
       if (own.signal.aborted) return
       data.value = next
+      error.value = ''
       save(next)
     } catch (failure) {
       if (!own.signal.aborted) error.value = errorText(failure)
@@ -52,6 +52,11 @@ export function useStatus(api: Transport) {
     if (error.value) throw new Error(error.value)
   }
 
+  async function retry() {
+    await load()
+    return !error.value
+  }
+
   onUnmounted(() => controller?.abort())
-  return { data, error, loading, load, reload }
+  return { data, error, loading, load, reload, retry }
 }

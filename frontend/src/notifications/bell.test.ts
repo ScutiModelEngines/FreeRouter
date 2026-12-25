@@ -1,9 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { effectScope, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { transportKey } from '../api/api'
 import { fakeTransport } from '../api/fake'
+import { narrow } from '../ui/narrow'
 import NotificationBell from './NotificationBell.vue'
+import ProblemToasts from './ProblemToasts.vue'
+import { useProblem } from './problems'
+
+afterEach(() => { narrow.value = false; document.body.innerHTML = '' })
 
 test('the bell counts new notifications, marks them read when opened and clears them', async () => {
   HTMLElement.prototype.showPopover = HTMLElement.prototype.hidePopover = () => {} // jsdom has none
@@ -33,4 +39,37 @@ test('the bell counts new notifications, marks them read when opened and clears 
   await vi.waitFor(() => expect(page.text()).toContain('No notifications.'))
   expect(put).toHaveBeenLastCalledWith(newest, true)
   page.unmount()
+})
+
+test('the same error shows once, stays under the bell after closing, and leaves when a retry works', async () => {
+  narrow.value = true
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)*', component: { template: '<i />' } }] })
+  const provide = { [transportKey as symbol]: { ...fakeTransport(), getNotifications: async () => ({ notifications: [] }) } }
+  const bell = mount(NotificationBell, { attachTo: document.body, global: { plugins: [router], provide } })
+  const toasts = mount(ProblemToasts, { attachTo: document.body })
+  const [one, two] = [ref('Offline.'), ref('Offline.')]
+  const scope = effectScope()
+  scope.run(() => [one, two].forEach((error) => useProblem(error, async () => { error.value = ''; return true })))
+  await flushPromises()
+  expect(toasts.findAll('.toast')).toHaveLength(1)
+  await toasts.get('[aria-label="Close message"]').trigger('click')
+  expect(toasts.findAll('.toast')).toHaveLength(0)
+
+  await bell.get('.bell').trigger('click')
+  const sheet = bell.get('dialog[open]')
+  expect(sheet.text()).toContain('Offline.')
+  await sheet.get('li button').trigger('click')
+  await flushPromises()
+  expect([one.value, two.value]).toEqual(['', ''])
+  expect(sheet.text()).toContain('No notifications.')
+  one.value = 'Offline.'
+  await flushPromises()
+  expect(toasts.findAll('.toast')).toHaveLength(1)
+  scope.stop()
+  await flushPromises()
+  expect(toasts.findAll('.toast')).toHaveLength(0)
+  bell.unmount()
+  toasts.unmount()
 })

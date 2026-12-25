@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -23,6 +24,13 @@ def _number(body: dict, name: str, limit: int) -> int | None:
     if type(value) is not int or not 1 <= value <= limit:
         raise RouterError(400, f"{name} must be a whole number from 1 to {limit}.")
     return value
+
+
+def _name(body: dict) -> str:
+    name = body["name"].strip() if isinstance(body["name"], str) else ""
+    if not (name and len(name) <= MAX_NAME and name.isprintable()):
+        raise RouterError(400, f"Enter a name of 1 to {MAX_NAME} characters.")
+    return name
 
 
 def routes(auth: Auth) -> list[Route]:
@@ -66,12 +74,36 @@ def routes(auth: Auth) -> list[Route]:
         require_ui(request)
         await auth.require_admin(request)
         body = await body_fields(request, {"name", "rate", "expires_days"}, {"name"})
-        name = body["name"].strip() if isinstance(body["name"], str) else ""
-        if not (name and len(name) <= MAX_NAME and name.isprintable()):
-            raise RouterError(400, f"Enter a name of 1 to {MAX_NAME} characters.")
+        name = _name(body)
         rate = _number(body, "rate", MAX_RATE)
         expires_days = _number(body, "expires_days", MAX_EXPIRES_DAYS)
         row = await asyncio.to_thread(auth.clients.create, name, rate, expires_days)
+        return JSONResponse(row, headers={"cache-control": "no-store"})
+
+    async def edit_client(request: Request) -> Response:
+        """Changes only the fields that are sent; null removes the limit or the expiry."""
+        require_ui(request)
+        await auth.require_admin(request)
+        body = await body_fields(request, {"name", "rate", "expires_days"})
+        changes: dict = {}
+        if "name" in body:
+            changes["name"] = _name(body)
+        if "rate" in body:
+            changes["rate"] = _number(body, "rate", MAX_RATE)
+        if "expires_days" in body:
+            days = _number(body, "expires_days", MAX_EXPIRES_DAYS)
+            changes["expires"] = days and int(time.time()) + days * 86400
+        row = await asyncio.to_thread(auth.clients.edit, request.path_params["client_id"], changes)
+        if row is None:
+            raise RouterError(404, "Unknown client key.")
+        return JSONResponse(row)
+
+    async def rotate_client(request: Request) -> Response:
+        require_ui(request)
+        await auth.require_admin(request)
+        row = await asyncio.to_thread(auth.clients.rotate, request.path_params["client_id"])
+        if row is None:
+            raise RouterError(404, "Unknown client key.")
         return JSONResponse(row, headers={"cache-control": "no-store"})
 
     async def delete_client(request: Request) -> Response:
@@ -88,5 +120,7 @@ def routes(auth: Auth) -> list[Route]:
         Route("/api/auth/logout", logout, methods=["POST"]),
         Route("/api/clients", list_clients, methods=["GET"]),
         Route("/api/clients", create_client, methods=["POST"]),
+        Route("/api/clients/{client_id}", edit_client, methods=["PUT"]),
+        Route("/api/clients/{client_id}/rotate", rotate_client, methods=["POST"]),
         Route("/api/clients/{client_id}", delete_client, methods=["DELETE"]),
     ]

@@ -6,7 +6,7 @@ import '../dashboard/pages.css'
 import DataTable from '../ui/DataTable.vue'
 import type { Column } from '../ui/columns'
 import type { AutoProbeStatus } from '../api/types'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 type Row = AutoProbeStatus['results'][number]
 const outcome = (row: Row) => row.passed ? 'Passed' : row.error || 'Failed'
@@ -20,6 +20,7 @@ const COLUMNS: Column<Row>[] = [
 
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getAutoProbe(signal), 30_000)
+useProblem(error, restart, () => !!data.value)
 const enabled = ref(false)
 const budget = ref<number | ''>('')
 const dirty = ref(false)
@@ -63,7 +64,6 @@ async function save() {
         <template v-else-if="!error"><span class="spinner inline" /> Loading…</template>
       </p>
     </header>
-    <p v-if="error" class="small error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
     <form class="bench-checks" novalidate @submit.prevent="save" @input="dirty = true">
       <label class="bench-check"><input v-model="enabled" type="checkbox" role="switch" :disabled="!data"> Run automatic probes</label>
       <label class="row">Daily request budget

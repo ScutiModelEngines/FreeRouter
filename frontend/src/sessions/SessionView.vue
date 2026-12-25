@@ -3,6 +3,7 @@ import { onUnmounted, ref, shallowRef } from 'vue'
 import type { SessionDetail, TurnLabel } from '../api/api'
 import ConfirmDialog from '../dashboard/ConfirmDialog.vue'
 import { errorText, useApi, when } from '../dashboard/util'
+import { useProblem } from '../notifications/problems'
 import Icon from '../ui/Icon.vue'
 import { LABELS, turnCount } from './format'
 import TurnCard from './TurnCard.vue'
@@ -19,15 +20,17 @@ const controller = new AbortController()
 onUnmounted(() => controller.abort())
 
 async function load() {
-  error.value = ''
   try {
     const next = await api.getSession(props.id, controller.signal)
-    if (!controller.signal.aborted) session.value = next
+    if (controller.signal.aborted) return
+    session.value = next
+    error.value = ''
   } catch (failure) {
     if (!controller.signal.aborted) error.value = errorText(failure)
   }
 }
 void load()
+useProblem(error, async () => { await load(); return !error.value })
 
 function labelled(turnId: string, label: TurnLabel | null, note: string | null) {
   const current = session.value!
@@ -59,7 +62,7 @@ async function remove() {
     </button>
   </header>
   <div class="turns">
-    <p v-if="error" class="dash-notice" role="alert">{{ error }} <button class="secondary" type="button" @click="load">Retry</button></p>
+    <p v-if="error" class="muted">Not loaded.</p>
     <TurnCard v-for="turn in session?.items" :key="turn.id" :turn="turn" @labelled="(label, note) => labelled(turn.id, label, note)" />
     <div v-if="!session && !error" role="status" aria-label="Loading session" class="skeletons">
       <div class="skeleton mine" /><div class="skeleton" /><div class="skeleton mine" /><div class="skeleton" />

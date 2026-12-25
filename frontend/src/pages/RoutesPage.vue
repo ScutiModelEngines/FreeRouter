@@ -6,12 +6,13 @@ import { useApi, usePoll } from '../dashboard/util'
 import PageNav from '../ui/PageNav.vue'
 import { usePages } from '../ui/usePages'
 import '../dashboard/pages.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const route = useRoute()
 const kind = computed(() => route.params.view === 'cooldowns' ? 'cooldowns' : 'recent')
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getOverview(signal), 15_000)
+useProblem(error, restart, () => !!data.value)
 
 const PAGE_SIZE = 50
 const total = computed(() => (kind.value === 'recent' ? data.value?.recent_routes : data.value?.cooldowns)?.length ?? 0)
@@ -30,10 +31,7 @@ watch(kind, () => { page.value = 0 })
       {{ kind === 'recent' ? 'The last 100 routes used, newest first.' : 'Routes that Smart routing skips until they reset, soonest first.' }}
       <template v-if="data">{{ total }} listed.</template>
     </p>
-    <p v-if="error" class="dash-notice" role="alert">
-      {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <RetryButton v-if="!data" :retry="restart" />
-    </p>
+    <p v-if="error && !data" class="muted">Not loaded.</p>
     <RouteList v-if="data || !error" :key="`${kind} ${page}`" :kind="kind" :overview="data" :limit="PAGE_SIZE" :offset="offset" />
     <PageNav v-model:page="page" :total="total" :size="PAGE_SIZE" />
     <p v-if="!data && !error" class="sr-only" role="status">Loading routes…</p>

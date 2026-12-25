@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Client } from '../api/api'
-import Icon from '../ui/Icon.vue'
+import RowActions from '../ui/RowActions.vue'
 import { keyState, relative, when } from './util'
 
 const props = defineProps<{ client: Client }>()
-const emit = defineEmits<{ revoke: [] }>()
+const emit = defineEmits<{ edit: []; rotate: []; revoke: [] }>()
+const actions = [
+  { id: 'edit', label: 'Edit', icon: 'edit', run: () => emit('edit') },
+  { id: 'rotate', label: 'Rotate', icon: 'refresh', hint: 'Rotate: replace the key with a new one', run: () => emit('rotate') },
+  { id: 'revoke', label: 'Revoke', icon: 'trash', danger: true, run: () => emit('revoke') },
+]
 
 const now = Date.now() / 1000
 const state = computed(() => keyState(props.client, now))
@@ -24,7 +29,7 @@ const left = computed(() => {
         <h3 :title="client.name">{{ client.name }}</h3>
         <p class="small state"><span class="dot" />{{ state.text }}</p>
       </div>
-      <button class="icon-button error" type="button" :aria-label="`Revoke ${client.name}`" title="Revoke" @click="emit('revoke')"><Icon name="trash" /></button>
+      <RowActions class="actions" :name="client.name" :actions="actions" />
     </header>
     <dl>
       <div><dt>Last used</dt><dd :title="when(client.last_used, 'Never')">{{ client.last_used ? relative(client.last_used, now) : 'Never' }}</dd></div>
@@ -52,7 +57,7 @@ header { display: flex; align-items: center; gap: 12px; min-width: 0; }
 h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .state { display: flex; align-items: center; gap: 6px; color: var(--tone); }
 .dot { width: 6px; height: 6px; background: var(--tone); }
-.icon-button { align-self: start; margin: -6px -6px 0 0; }
+.actions { align-self: start; margin: -6px -6px 0 0; }
 dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
 dt { color: var(--muted); font-size: 12px; }
 dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -60,5 +65,5 @@ footer { display: grid; gap: 8px; }
 footer .row { flex-wrap: wrap; gap: 2px 12px; }
 .life { height: 4px; border-radius: var(--radius); background: var(--hover); overflow: hidden; }
 .life span { display: block; height: 100%; border-radius: var(--radius); background: var(--tone); }
-@media (max-width: 767px) { .badge { display: none; } .icon-button { margin: -12px var(--icon-edge) 0 0; } }
+@media (max-width: 767px) { .badge { display: none; } .actions { margin: -12px var(--icon-edge) 0 0; } }
 </style>

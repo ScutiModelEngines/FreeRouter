@@ -154,7 +154,7 @@ async def test_every_other_route_needs_a_session_and_the_ui_header(site):
                 site.client.cookies.update(cookies)
                 answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
                 assert answer.status_code == 403, (method, path)
-    assert checked == 18
+    assert checked == 20
 
 
 async def test_first_password_then_sign_in_and_out(site):
@@ -181,6 +181,31 @@ async def test_client_key_is_shown_once_and_can_be_revoked(site):
     assert "hash" not in listed.text and made["token"] not in listed.text
     assert (await site.client.delete(f"/api/clients/{made['id']}")).status_code == 204
     assert (await site.client.delete(f"/api/clients/{made['id']}")).status_code == 404
+
+
+async def test_client_key_can_be_edited_and_rotated(site):
+    await site.sign_in()
+    made = (await site.client.post("/api/clients", json={"name": "bridge", "rate": 5, "expires_days": 10})).json()
+    path = f"/api/clients/{made['id']}"
+    for bad in ({"name": " "}, {"name": None}, {"rate": 0}, {"expires_days": 1.5}, {"hash": "x"}):
+        assert (await site.client.put(path, json=bad)).status_code == 400, bad
+    renamed = (await site.client.put(path, json={"name": "laptop"})).json()
+    assert renamed == {**{name: made[name] for name in made if name != "token"}, "name": "laptop"}
+    assert (await site.client.put(path, json={"rate": 9, "expires_days": 30})).json()["rate"] == 9
+
+    turned = await site.client.post(f"{path}/rotate")
+    key = turned.json()
+    assert (key["id"], key["name"], key["rate"]) == (made["id"], "laptop", 9) and "hash" not in key
+    assert key["token"] != made["token"] and turned.headers["cache-control"] == "no-store"
+    assert abs(key["expires"] - key["created"] - 30 * 86400) <= 2
+    assert site.auth.clients.lookup(made["token"]) is None
+    assert site.auth.clients.lookup(key["token"])["id"] == made["id"]
+    assert key["token"] not in (await site.client.get("/api/clients")).text
+
+    open_ended = (await site.client.put(path, json={"rate": None, "expires_days": None})).json()
+    assert "rate" not in open_ended and "expires" not in open_ended
+    for method, unknown in (("PUT", "/api/clients/x"), ("POST", "/api/clients/x/rotate")):
+        assert (await site.client.request(method, unknown, json={})).status_code == 404
 
 
 async def test_connection_is_saved_tested_and_never_shows_its_key(site):

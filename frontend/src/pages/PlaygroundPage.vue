@@ -8,12 +8,14 @@ import KindTest from '../media/KindTest.vue'
 import ModelDialog from '../media/ModelDialog.vue'
 import { stateOf } from '../media/state'
 import '../dashboard/pages.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const route = useRoute()
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getMedia(signal), 15_000)
 const { data: choices, error: choicesError, restart: reloadChoices } = usePoll((signal) => api.getFreeModelsChoices(signal))
+useProblem(error, restart, () => !!data.value)
+useProblem(choicesError, reloadChoices, () => !!choices.value)
 const chatting = computed(() => !route.params.kind || route.params.kind === 'chat')
 const kind = computed(() => data.value?.kinds.find((item) => item.id === route.params.kind))
 const tabs = computed(() => [
@@ -26,13 +28,10 @@ const choosing = ref(false)
 <template>
   <div class="page dash playground">
     <h2 class="sr-only">Playground</h2>
-    <p v-if="error" class="dash-notice" role="alert">
-      {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <RetryButton v-if="!data" :retry="restart" />
-    </p>
+    <p v-if="error && !data" class="muted">Not loaded.</p>
     <!-- Kept alive, so each kind keeps its input and answer, and a running test goes on. -->
     <KeepAlive>
-      <ChatTest v-if="chatting || (data && !kind)" key="chat" :models="choices?.models" :failed="choicesError" @retry="reloadChoices()"><KindNav :kinds="tabs" current="chat" /></ChatTest>
+      <ChatTest v-if="chatting || (data && !kind)" key="chat" :models="choices?.models" :failed="choicesError"><KindNav :kinds="tabs" current="chat" /></ChatTest>
       <KindTest v-else-if="kind" :key="kind.id" :kind="kind" @tested="restart()" @choose="choosing = true"><KindNav :kinds="tabs" :current="kind.id" /></KindTest>
     </KeepAlive>
     <div v-if="!chatting && !data && !error" class="ghost"><p class="sr-only" role="status">Loading kinds…</p></div>

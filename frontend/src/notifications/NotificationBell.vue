@@ -1,27 +1,28 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { errorText, relative, useApi, usePoll, when } from '../dashboard/util'
+import { useApi, usePoll } from '../dashboard/util'
+import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
-import RetryButton from '../ui/RetryButton.vue'
-import { press } from '../ui/usePress'
-import { shown } from './text'
+import { narrow } from '../ui/narrow'
+import NotificationList from './NotificationList.vue'
+import { problems } from './problems'
 
 const api = useApi()
 const id = useId()
 const panel = ref<HTMLElement>()
-const trash = ref<HTMLButtonElement>()
 const open = ref(false)
 const shakes = ref(0)
 const readTo = ref(0)
-const clearError = ref('')
 const { data, error, restart } = usePoll((signal) => api.getNotifications(signal), 60_000)
 
-const items = computed(() => data.value?.notifications ?? [])
-const newest = computed(() => items.value[0]?.at ?? 0)
-const unread = computed(() => items.value.filter((item) => item.unread && item.at > readTo.value).length)
-const label = computed(() => unread.value ? `Notifications, ${unread.value} new` : 'Notifications')
+const items = computed(() => data.value?.notifications)
+const newest = computed(() => items.value?.[0]?.at ?? 0)
+const unread = computed(() => items.value?.filter((item) => item.unread && item.at > readTo.value).length ?? 0)
+const waiting = computed(() => unread.value + problems.value.length)
+const label = computed(() => waiting.value ? `Notifications, ${waiting.value} new` : 'Notifications')
 
-watch(unread, (count, before) => { if (count > before) shakes.value++ })
+watch(waiting, (count, before) => { if (count > before) shakes.value++ })
+watch(narrow, () => { open.value = false })
 watch([open, newest], async () => {
   if (!open.value || !unread.value) return
   const before = readTo.value
@@ -30,40 +31,24 @@ watch([open, newest], async () => {
   await api.putNotifications(newest.value, false).catch(() => { readTo.value = before })
 })
 
-async function clear() {
-  clearError.value = ''
-  const result = await press(trash.value!, () => api.putNotifications(newest.value, true), { lazy: true, tip: 'Cleared' })
-  if (!result) return
-  if (result.ok) await restart()
-  else clearError.value = errorText(result.error)
+function show() {
+  shakes.value++
+  if (narrow.value) open.value = true
 }
 </script>
 
 <template>
   <div>
-    <button type="button" class="icon-button bell" :popovertarget="id" :aria-expanded="open" :aria-label="label" title="Notifications" @click="shakes++">
+    <button type="button" class="icon-button bell" :popovertarget="narrow ? undefined : id" :aria-haspopup="narrow ? 'dialog' : undefined" :aria-expanded="open" :aria-label="label" title="Notifications" @click="show">
       <!-- A new key mounts the icon again, which plays the shake. -->
       <Icon :key="shakes" name="bell" :class="{ shake: shakes }" />
-      <span v-if="unread" class="badge" aria-hidden="true">{{ unread > 9 ? '9+' : unread }}</span>
+      <span v-if="waiting" class="badge" aria-hidden="true">{{ waiting > 9 ? '9+' : waiting }}</span>
     </button>
-    <div :id="id" ref="panel" class="notifications" popover role="region" aria-label="Notifications" @toggle="open = ($event as ToggleEvent).newState === 'open'">
-      <div class="head">
-        <h2>Notifications</h2>
-        <button ref="trash" type="button" class="icon-button" aria-label="Clear all" title="Clear all" :disabled="!items.length" @click="clear"><Icon name="trash" /></button>
-      </div>
-      <p v-if="clearError" class="note error" role="alert">{{ clearError }}</p>
-      <p v-if="!data && error" class="note error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
-      <p v-else-if="!data" class="note row muted" role="status"><span class="spinner" /> Loading…</p>
-      <p v-else-if="!items.length" class="note muted">No notifications.</p>
-      <ul v-else>
-        <li v-for="{ item, look } in items.map((item) => ({ item, look: shown(item) }))" :key="item.kind + item.at">
-          <RouterLink :to="look.to" @click="panel?.hidePopover()">
-            <Icon :name="look.icon" :class="look.tone" />
-            <span class="copy"><strong>{{ look.title }}</strong><span class="small muted">{{ look.detail }} · <span :title="when(item.at)">{{ relative(item.at) }}</span></span></span>
-            <span v-if="item.unread" class="new" role="img" aria-label="New" />
-          </RouterLink>
-        </li>
-      </ul>
+    <AppDialog v-if="narrow" v-model:open="open" label="Notifications">
+      <NotificationList :items="items" :error="error" :restart="restart" @leave="open = false" />
+    </AppDialog>
+    <div v-else :id="id" ref="panel" class="notifications" popover role="region" aria-label="Notifications" @toggle="open = ($event as ToggleEvent).newState === 'open'">
+      <NotificationList :items="items" :error="error" :restart="restart" @leave="panel?.hidePopover()" />
     </div>
   </div>
 </template>
@@ -79,7 +64,7 @@ async function clear() {
   60% { transform: rotate(-9deg); }
   75% { transform: rotate(5deg); }
 }
-/* The bell pulls the panel in, as in ClaudeBridge: --pull (styles/shell.css) runs from 0 (at rest) to 1 (gone). */
+/* On PC. The bell pulls the panel in, as in ClaudeBridge: --pull (styles/shell.css) runs from 0 (at rest) to 1 (gone). */
 .notifications {
   --pull: 1; --rest: calc(1 - var(--pull)); --bell-x: calc(100% - 16px); --bell-y: -24px;
   position: fixed; inset: calc(48px + env(safe-area-inset-top)) 8px auto auto; width: min(360px, calc(100vw - 16px));
@@ -92,18 +77,5 @@ async function clear() {
 .notifications:not(:popover-open) { pointer-events: none; }
 .notifications:popover-open { --pull: 0; transition-timing-function: cubic-bezier(.2, .6, .5, 1); }
 @starting-style { .notifications:popover-open { --pull: 1; } }
-.head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 6px 6px var(--gutter); border-bottom: 1px solid var(--line); }
-.note { padding: 16px var(--gutter); }
-ul { max-height: min(420px, 60vh); margin: 0; padding: 4px 0; overflow-y: auto; scrollbar-gutter: stable; list-style: none; }
-li + li { border-top: 1px solid var(--line); }
-a { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px calc(var(--gutter) - var(--sb)) 10px var(--gutter); border-radius: 0; color: var(--text); text-decoration: none; }
-a:hover { background: var(--hover); }
-a:active { background: var(--pressed-bg); }
-a:focus-visible { outline-offset: -2px; }
-a > .icon { margin-block-start: 2px; color: var(--muted); }
-a > .icon.bad { color: var(--error); }
-a > .icon.good { color: var(--positive); }
-.copy { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.new { width: 8px; height: 8px; flex: none; margin-block-start: 7px; border-radius: 50%; background: var(--accent); }
-@media (max-width: 767px) { .badge { top: 6px; right: 6px; } .notifications { --bell-x: calc(100% - 27px); --bell-y: -20px; } }
+@media (max-width: 767px) { .badge { top: 6px; right: 6px; } dialog { padding-inline: 0; } }
 </style>

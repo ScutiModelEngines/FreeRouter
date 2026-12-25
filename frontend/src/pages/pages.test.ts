@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { ApiError, transportKey } from '../api/api'
 import type { Overview, SessionRow, Transport } from '../api/api'
 import { fakeTransport } from '../api/fake'
+import { problems } from '../notifications/problems'
 import { narrow } from '../ui/narrow'
 import { keyState, when } from '../dashboard/util'
 import { byDay } from '../sessions/format'
@@ -153,7 +154,7 @@ test('dashboard tiles link to their provider, unknown numbers are words, a faile
   await vi.advanceTimersByTimeAsync(15_000)
   await flushPromises()
   expect(calls).toBe(2)
-  expect(page.text()).toContain('Refresh failed, showing older data. gone')
+  expect(problems.value).toMatchObject([{ text: 'gone', stale: true }])
   expect(page.findAll('a.tile')).toHaveLength(overview.providers.length)
   page.unmount()
   await vi.advanceTimersByTimeAsync(60_000)
@@ -246,10 +247,10 @@ test('a new key shows once, cannot be dismissed by accident, and is gone after D
     createClient: async ({ name }) => ({ id: 'x', name, created: 1, last_used: null, token: 'fr_mock' }),
   })
   await page.findAll('button').find((button) => button.text().startsWith('New key'))!.trigger('click')
-  const dialog = page.find('dialog')
-  await dialog.find('input').setValue('bridge')
-  await dialog.find('form').trigger('submit')
+  await page.find('dialog[open] input').setValue('bridge')
+  await page.find('dialog[open] form').trigger('submit')
   await flushPromises()
+  const dialog = page.find('dialog[open]')
   expect((dialog.find('input').element as HTMLInputElement).value).toBe('fr_mock')
   await dialog.trigger('cancel')
   expect((dialog.element as HTMLDialogElement).open).toBe(true)
@@ -257,6 +258,30 @@ test('a new key shows once, cannot be dismissed by accident, and is gone after D
   await flushPromises()
   expect((dialog.element as HTMLDialogElement).open).toBe(false)
   expect(page.html()).not.toContain('fr_mock')
+})
+
+test('editing a key sends its expiry only when it changed, and rotating shows the new key once', async () => {
+  const { page, api } = await open('/keys')
+  const update = vi.spyOn(api, 'updateClient')
+  const fields = () => page.findAll('dialog[open] input')
+  await page.find('button[aria-label="Edit: Demo script"]').trigger('click')
+  await flushPromises()
+  expect(fields().map((field) => (field.element as HTMLInputElement).value)).toEqual(['Demo script', '30', '29'])
+  await fields()[0].setValue('Laptop')
+  await fields()[1].setValue('')
+  await page.find('dialog[open] form').trigger('submit')
+  await flushPromises()
+  expect(update).toHaveBeenLastCalledWith('demo0002', { name: 'Laptop', rate: null })
+  expect(page.find('dialog[open]').exists()).toBe(false)
+  expect(page.text()).toContain('Laptop')
+
+  await page.find('button[aria-label="Rotate: Laptop"]').trigger('click')
+  await page.find('dialog[open] button.error').trigger('click')
+  await flushPromises()
+  expect(page.findAll('dialog[open]')).toHaveLength(1)
+  expect((fields()[0].element as HTMLInputElement).value).toContain('ROTATED')
+  await page.find('dialog[open] button.primary').trigger('click')
+  expect(page.html()).not.toContain('ROTATED')
 })
 
 test('a key card says when its key expires', () => {

@@ -8,7 +8,7 @@ import DataTable from '../ui/DataTable.vue'
 import type { Column, RowAction } from '../ui/columns'
 import AutoProbe from './AutoProbe.vue'
 import RunResults from './RunResults.vue'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const STATES: Record<string, string> = { completed: 'Completed', cancelled: 'Cancelled', failed: 'Stopped by an error' }
 
@@ -20,6 +20,7 @@ const continueButton = ref<HTMLButtonElement>()
 const continueLabel = ref<HTMLSpanElement>()
 const route = useRoute()
 const { data: runs, error, restart } = usePoll((signal) => api.listFreeModelsBenchmarks(signal), 30_000)
+useProblem(error, restart, () => !!runs.value)
 
 const selected = computed(() => String(route.query.run ?? ''))
 const snapshot = shallowRef<BenchmarkSnapshot | null>(null)
@@ -94,7 +95,7 @@ function duration(run: BenchmarkSummary): string {
         </div>
       </header>
       <p v-if="runError" class="small error" role="alert">{{ runError }}</p>
-      <p v-if="error" class="small error" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
+      <p v-if="error && !runs" class="small muted">Not loaded.</p>
       <p v-else-if="!runs" class="row small muted" role="status"><span class="spinner" /> Loading…</p>
       <p v-if="runs && !runs.length" class="small muted">No finished benchmark yet.</p>
       <DataTable v-else-if="runs" class="bench-table small" label="Past benchmarks" :columns="COLUMNS" :rows="runs" :row-key="(run) => run.id" :actions="actions">

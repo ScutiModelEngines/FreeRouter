@@ -14,7 +14,7 @@ import SelectMenu from '../ui/SelectMenu.vue'
 import { usePages } from '../ui/usePages'
 import '../dashboard/pages.css'
 import '../analysis/analysis.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const props = defineProps<{ kind: ListKind }>()
 const PAGE_SIZE = 50
@@ -26,6 +26,7 @@ const { data, error, restart } = usePoll(async (signal) => {
   const [analysis, names] = await Promise.all([api.getAnalysis(asked, signal, true), loadNames(api, signal)])
   return { range: asked, complete: analysis.complete, bars: barsOf(props.kind, analysis, names) }
 }, 60_000)
+useProblem(error, restart, () => !!data.value)
 const busy = computed(() => !error.value && data.value?.range !== range.value)
 const total = computed(() => data.value?.bars.length ?? 0)
 const { page, offset } = usePages(() => total.value, PAGE_SIZE)
@@ -51,10 +52,7 @@ watch(page, () => { if (list.value) list.value.scrollTop = 0 })
       </div>
       <SelectMenu :value="range" label="Time" :options="RANGES" @update:value="pick" />
     </div>
-    <p v-if="error" class="dash-notice" role="alert">
-      {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <RetryButton :retry="restart" />
-    </p>
+    <p v-if="error && !data" class="muted">Not loaded.</p>
     <p v-if="data && !data.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
     <p v-if="data && !total" class="muted">Nothing recorded in this time</p>
     <div v-else-if="data" ref="list" class="list-scroll" :class="{ busy }" tabindex="0" role="region" :aria-label="info.title" :aria-busy="busy">

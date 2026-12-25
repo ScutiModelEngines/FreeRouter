@@ -7,11 +7,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from scuti_tool_common.admin_auth import AdminAuth, AttemptGate, AuthError
-from scuti_tool_common.tokens import TokenStore
 from starlette.requests import Request
 from starlette.responses import Response
 
 from .admin_sessions import AdminSessions
+from .client_keys import ClientKeys
 from .errors import RouterError
 from .web_request import same_origin
 
@@ -27,7 +27,7 @@ def set_cookie(response: Response, request: Request, token: str) -> None:
 class Auth:
     def __init__(self, data_dir: Path | str) -> None:
         self.admin = AdminAuth(Path(data_dir))
-        self.clients = TokenStore(Path(data_dir) / "tokens.json", "fr_")
+        self.clients = ClientKeys(Path(data_dir) / "tokens.json", "fr_")
         self._gate = AttemptGate()
         self._sessions = AdminSessions(data_dir, SESSION_TTL)
 

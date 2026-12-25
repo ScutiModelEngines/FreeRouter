@@ -9,12 +9,13 @@ import LoginCard from '../dashboard/LoginCard.vue'
 import { errorText, PROVIDER_IDS, useApi, usePoll } from '../dashboard/util'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const api = useApi()
 const { data: connections, error, restart } = usePoll((signal) => api.listConnections(signal))
 // Health and route counts are extras: the page works without them.
 const { data: overview, error: overviewError } = usePoll((signal) => api.getOverview(signal), 15_000)
+useProblem(error, restart, () => !!connections.value)
 
 const tests = reactive<Record<string, LinkTest>>({})
 const aborter = new AbortController()
@@ -75,7 +76,7 @@ function saved() {
       <button ref="allButton" class="primary" type="button" :disabled="!testable.length" @click="runAll">Test all</button>
     </section>
 
-    <p v-if="error" class="dash-notice" role="alert">{{ error }} <RetryButton :retry="restart" /></p>
+    <p v-if="error && !connections" class="muted">Not loaded.</p>
     <div class="links">
       <div class="cards">
         <ConnectionCard v-for="link in links" :key="link.connection.id" v-bind="link" :run="() => run(link.connection.id)" @edit="edit(link.connection)" />

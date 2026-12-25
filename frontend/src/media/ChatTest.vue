@@ -8,7 +8,6 @@ import ModelPicker from './ModelPicker.vue'
 import './playground.css'
 
 const props = defineProps<{ models?: FreeModel[]; failed: string }>()
-const emit = defineEmits<{ retry: [] }>()
 
 const api = useApi()
 const GROUPS = ['Smart tiers', 'Pinned models', 'Other models']
@@ -98,7 +97,6 @@ function enter(event: KeyboardEvent) {
     <header class="play-bar">
       <slot />
       <ModelPicker v-model="model" :groups="groups" :missing="missing" />
-      <button v-if="failed && !models" class="secondary" type="button" @click="emit('retry')">Retry</button>
       <button v-if="thread.length" class="icon-button" type="button" aria-label="New chat" title="New chat" @click="clear"><Icon name="plus" /></button>
     </header>
     <div ref="list" class="play-view thread" tabindex="0" role="log" aria-label="Messages" :aria-busy="!!running">

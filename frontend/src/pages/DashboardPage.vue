@@ -13,18 +13,20 @@ import Icon from '../ui/Icon.vue'
 import { narrow } from '../ui/narrow'
 import { portrait } from '../ui/portrait'
 import '../dashboard/pages.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const api = useApi()
 const { data, error, restart } = usePoll(async (signal) => {
   const [overview, clients] = await Promise.all([api.getOverview(signal), api.listClients(signal)])
   return { overview, clients }
 }, 15_000)
+useProblem(error, restart, () => !!data.value)
 
 const dialog = ref<InstanceType<typeof RoutingDialog>>()
 const status = useStatus(api)
 const { data: models, error: tierError, loading: tierLoading } = status
 void status.load()
+useProblem(tierError, status.retry, () => !!models.value)
 // The full status is large, so it is read again only when the polled numbers of the tiers change.
 watch(() => JSON.stringify(data.value?.overview.tiers), (_now, before) => { if (before) void status.load() })
 
@@ -48,12 +50,7 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
 <template>
   <div class="page dash page-fit">
     <h2 class="sr-only">Providers</h2>
-    <!-- Out of the flow, so a failed refresh moves nothing. -->
-    <p class="dash-notice float small" role="status">
-      <template v-if="error">{{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}</template>
-      <span v-else-if="loading" class="sr-only">Loading the dashboard…</span>
-    </p>
-    <div v-if="error && !data"><RetryButton :retry="restart" /></div>
+    <p v-if="loading" class="sr-only" role="status">Loading the dashboard…</p>
     <DownWarning v-if="down.length" :providers="down" />
     <CardCarousel v-if="narrow" class="dash-carousel" label="Providers" :items="ids" :waiting="loading">
       <template #default="{ item }"><ProviderTile :id="item" :loading="loading" :provider="provider(item)" /></template>
@@ -66,7 +63,6 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
     <PlaygroundCard />
     <div class="freemodels-card freemodels-status">
       <HomeModels :data="models" :loading="tierLoading" @open="(choice, kind) => dialog?.open(choice, kind)" />
-      <p v-if="tierError" class="small error result-note" role="alert">{{ tierError }}</p>
     </div>
     <div class="dash-panels fit-rest">
       <section v-for="list in lists" :key="list.to" class="connections-card">

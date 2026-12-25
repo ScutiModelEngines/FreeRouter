@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { transportKey } from './api/api'
 import { isProviderId, providerLabel } from './dashboard/util'
 import NotificationBell from './notifications/NotificationBell.vue'
+import ProblemToasts from './notifications/ProblemToasts.vue'
 import { failed, signOut } from './router'
 import AppShell from './shell/AppShell.vue'
 import AppDialog from './ui/AppDialog.vue'
@@ -50,6 +51,7 @@ async function retry() {
       <template #tools><NotificationBell /></template>
       <RouterView />
     </AppShell>
+    <ProblemToasts v-if="!route.meta.bare" />
   </template>
   <AppDialog :open="!!signOutError" title="Sign out failed" label="Sign out failed" @update:open="signOutError = ''">
     <p role="alert">{{ signOutError }}</p>

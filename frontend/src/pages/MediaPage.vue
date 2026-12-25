@@ -5,10 +5,11 @@ import { useApi, usePoll } from '../dashboard/util'
 import MediaCards from '../media/MediaCards.vue'
 import ModelDialog from '../media/ModelDialog.vue'
 import '../dashboard/pages.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getMedia(signal), 15_000)
+useProblem(error, restart, () => !!data.value)
 
 const target = ref<MediaKindId>()
 const kind = computed(() => data.value?.kinds.find((item) => item.id === target.value))
@@ -22,10 +23,7 @@ function choose(id: MediaKindId) {
 <template>
   <div class="page dash">
     <h2 class="sr-only">Media</h2>
-    <p v-if="error" class="dash-notice" role="alert">
-      {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <RetryButton v-if="!data" :retry="restart" />
-    </p>
+    <p v-if="error && !data" class="muted">Not loaded.</p>
     <MediaCards v-if="data || !error" :kinds="data?.kinds" @choose="choose" />
     <p v-if="!data && !error" class="sr-only" role="status">Loading kinds…</p>
     <ModelDialog v-model:open="choosing" :kind="kind" @saved="restart()" />

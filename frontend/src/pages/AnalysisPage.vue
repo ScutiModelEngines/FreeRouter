@@ -14,7 +14,7 @@ import Icon from '../ui/Icon.vue'
 import SelectMenu from '../ui/SelectMenu.vue'
 import '../dashboard/pages.css'
 import '../analysis/analysis.css'
-import RetryButton from '../ui/RetryButton.vue'
+import { useProblem } from '../notifications/problems'
 
 const VIEWS = [
   ['traffic', 'Overview', '/analysis', 'pulse'], ['speed', 'Speed', '/analysis/speed', 'clock'],
@@ -31,6 +31,7 @@ const { data, error, restart } = usePoll(async (signal) => {
   const [analysis, names, runs] = await Promise.all([api.getAnalysis(asked, signal), loadNames(api, signal), api.listFreeModelsBenchmarks(signal)])
   return { range: asked, analysis, names, runs }
 }, 60_000)
+useProblem(error, restart, () => !!data.value)
 const busy = computed(() => !error.value && data.value?.range !== range.value)
 
 function pick(next: string) {
@@ -48,10 +49,7 @@ function pick(next: string) {
       </nav>
       <SelectMenu :value="range" label="Time" :options="RANGES" @update:value="pick" />
     </div>
-    <p v-if="error" class="dash-notice" role="alert">
-      {{ data ? 'Refresh failed, showing older data.' : '' }} {{ error }}
-      <RetryButton :retry="restart" />
-    </p>
+    <p v-if="error && !data" class="muted">Not loaded.</p>
     <p v-if="data && !data.analysis.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
     <div v-if="data" class="analysis-charts" :class="`view-${view}`" :aria-busy="busy">
       <TrafficCharts v-if="view === 'traffic'" :data="data.analysis" :names="data.names" />

@@ -5,6 +5,7 @@ import type { FreeModel } from '../api/api'
 import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
 import { pressOnly } from '../ui/usePress'
+import { useProblem } from '../notifications/problems'
 import { errorText } from './constants'
 import EvidenceForm from './EvidenceForm.vue'
 import NamedGroup from './NamedGroup.vue'
@@ -17,6 +18,7 @@ const pinning = ref('')
 const adding = ref(false)
 const opened = ref(0) // a new key gives every opening an empty form
 const error = ref('')
+useProblem(error)
 
 const MAX_PINNED = 20 // the server enforces it, see pinned.py
 // A move shows at once, before the server answers; fresh data replaces it.
@@ -69,7 +71,6 @@ function drop(pinned: boolean) {
 </script>
 
 <template>
-  <p v-if="error" class="small error result-note" role="alert">{{ error }}</p>
   <div class="named-grid">
     <NamedGroup v-for="group in groups" :key="group.title" v-bind="group" :loaded="loaded" :loading="loading" :pinning="pinning" :full="full"
       :droppable="accepts(group.pinned)" @open="emit('open', $event)" @pin="togglePin" @drag="dragged = $event" @drop-model="drop(group.pinned)">

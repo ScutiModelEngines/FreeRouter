@@ -5,9 +5,11 @@ import NamedModels from '../freemodels/NamedModels.vue'
 import RoutingDialog from '../freemodels/RoutingDialog.vue'
 import SmartTiers from '../freemodels/SmartTiers.vue'
 import { useStatus } from '../freemodels/useStatus'
+import { useProblem } from '../notifications/problems'
 
 const api = inject(transportKey)!
-const { data, error, loading, load, reload } = useStatus(api)
+const { data, error, loading, load, reload, retry } = useStatus(api)
+useProblem(error, retry, () => !!data.value)
 void load()
 
 const dialog = ref<InstanceType<typeof RoutingDialog>>()
@@ -18,7 +20,6 @@ const named = computed(() => data.value?.named_models ?? [])
 <template>
   <div class="page freemodels-card freemodels-status page-fit">
     <h2 class="sr-only">Models</h2>
-    <p v-if="error" class="small error" role="alert">{{ error }}</p>
 
     <SmartTiers :data="data" :error="error" :loading="loading" :reload="reload" @open="dialog?.open($event, 'tier')" />
 

@@ -5,13 +5,15 @@ import { transportKey } from '../api/api'
 import BenchmarkHistory from '../freemodels/BenchmarkHistory.vue'
 import BenchmarkRun from '../freemodels/BenchmarkRun.vue'
 import { useStatus } from '../freemodels/useStatus'
+import { useProblem } from '../notifications/problems'
 import Icon from '../ui/Icon.vue'
 
 const STEPS = [['setup', 'Setup', '/benchmark', 'gear'], ['plan', 'Plan', '/benchmark/plan', 'plan'], ['results', 'Results', '/benchmark/results', 'pulse']] as const
 
 const api = inject(transportKey)!
 const route = useRoute()
-const { data, error, loading, load, reload } = useStatus(api)
+const { data, error, loading, load, reload, retry } = useStatus(api)
+useProblem(error, retry, () => !!data.value)
 void load(true) // disabled routes too
 
 const view = computed(() => String(route.params.view || 'setup'))
@@ -50,7 +52,6 @@ function hoverStep(event: PointerEvent) {
         </RouterLink>
       </nav>
     </div>
-    <p v-if="error" class="small error" role="alert">{{ error }}</p>
     <!-- Hidden, not removed: the choices, the plan and a live run stay while History is open. -->
     <BenchmarkRun ref="run" :hidden="history" :step="view" :data="data" :loading="loading" :reload="reload" />
     <BenchmarkHistory v-if="history" :running="run?.running ?? false" :resume="(id) => run!.resume(id)" />

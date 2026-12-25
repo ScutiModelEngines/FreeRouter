@@ -45,4 +45,3 @@ dialog[open][data-closing]::backdrop { animation: backdrop-off 300ms ease-in bot
 .fields label { display: grid; gap: 3px; }
 .fields input { width: 100%; padding: 6px 10px; }
 .fields .row input { flex: 1; min-width: 0; }
-.result-note { margin-top: 8px; color: var(--muted); }

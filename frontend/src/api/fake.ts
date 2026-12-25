@@ -88,11 +88,27 @@ export function fakeTransport(): Transport {
     async createClient(fields) {
       const created = Math.floor(Date.now() / 1000)
       const client = {
-        id: `demo-new-${++count}`, name: fields.name, created, last_used: null, rate: fields.rate,
+        id: `demo-new-${++count}`, name: fields.name, created, last_used: null, rate: fields.rate ?? undefined,
         expires: fields.expires_days ? created + fields.expires_days * 86400 : undefined,
       }
       clients = [...clients, client]
       return { ...client, token: 'fr_DEMO-NOT-A-REAL-KEY' }
+    },
+    async updateClient(id, { name, rate, expires_days }) {
+      const old = clients.find((client) => client.id === id)!
+      const client = {
+        ...old, name: name ?? old.name, rate: rate === undefined ? old.rate : rate ?? undefined,
+        expires: expires_days === undefined ? old.expires : expires_days ? Math.floor(Date.now() / 1000) + expires_days * 86400 : undefined,
+      }
+      clients = clients.map((item) => item.id === id ? client : item)
+      return copy(client)
+    },
+    async rotateClient(id) {
+      const old = clients.find((client) => client.id === id)!
+      const created = Math.floor(Date.now() / 1000)
+      const client = { ...old, created, last_used: null, expires: old.expires && created + old.expires - old.created }
+      clients = clients.map((item) => item.id === id ? client : item)
+      return { ...client, token: 'fr_DEMO-NOT-A-REAL-KEY-ROTATED' }
     },
     async deleteClient(id) { clients = clients.filter((client) => client.id !== id) },
 

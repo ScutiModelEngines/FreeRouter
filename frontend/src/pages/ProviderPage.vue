@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import OpenLlmDetails from '../dashboard/OpenLlmDetails.vue'
 import { health, isProviderId, providerLabel, useApi, usePoll } from '../dashboard/util'
+import { useProblem } from '../notifications/problems'
 import PhoneHead from '../shell/PhoneHead.vue'
 import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
@@ -15,6 +16,7 @@ const id = computed(() => String(route.params.id ?? ''))
 const known = computed(() => isProviderId(id.value))
 // Not polled: a passing health failure must not throw away an open frame.
 const { data: overview, error, restart } = usePoll((signal) => api.getOverview(signal))
+useProblem(error, restart, () => !!overview.value)
 watch(id, () => { if (known.value) void restart() })
 
 const provider = computed(() => overview.value?.providers.find((item) => item.id === id.value))
@@ -48,7 +50,7 @@ const retry = () => press(retryButton.value!, async () => {
 
     <p v-if="!provider && !error" class="state muted" role="status">Loading…</p>
     <div v-else-if="!provider || provider.healthy === false" class="state">
-      <p role="alert">{{ error || (provider ? `${provider.label} is not answering.` : 'No data for this provider.') }}</p>
+      <p role="alert">{{ provider ? `${provider.label} is not answering.` : 'No data for this provider.' }}</p>
       <div><button ref="retryButton" class="secondary" type="button" @click="retry">Retry</button></div>
     </div>
     <OpenLlmDetails v-else-if="provider.dashboard === 'link'" :provider="provider" />
