@@ -16,7 +16,7 @@ const named = computed(() => data.value?.named_models ?? [])
 </script>
 
 <template>
-  <div class="page freemodels-card freemodels-status">
+  <div class="page freemodels-card freemodels-status page-fit">
     <h2 class="sr-only">Models</h2>
     <p v-if="error" class="small error" role="alert">{{ error }}</p>
 
@@ -31,4 +31,5 @@ const named = computed(() => data.value?.named_models ?? [])
 <style scoped>
 /* .page is a grid with its own gap, so the panel's block margins would double it. */
 .page > :deep(.named-grid) { margin: 0; }
+@media (min-width: 768px) { .page > :deep(.named-grid) { flex: 1 0 auto; } }
 </style>

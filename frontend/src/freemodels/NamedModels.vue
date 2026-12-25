@@ -89,4 +89,9 @@ function drop(pinned: boolean) {
 <style scoped>
 .evidence-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
 .evidence-head h2 { margin: 0; }
+@media (min-width: 768px) {
+  .named-grid { display: flex; flex-direction: column; align-items: stretch; }
+  .named-grid > :last-child { display: flex; flex-direction: column; flex: 1 1 320px; min-height: 320px; contain: size; }
+  .named-grid > :last-child :deep(.freemodels-named-models) { flex: 1; min-height: 0; align-content: start; overflow-y: auto; scrollbar-gutter: stable; }
+}
 </style>

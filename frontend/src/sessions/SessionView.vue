@@ -80,7 +80,7 @@ async function remove() {
 .skeletons { display: grid; gap: 16px; padding-block: 20px; }
 .skeleton { width: 70%; height: 96px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .skeleton.mine { width: 45%; height: 48px; justify-self: end; }
-@media (max-width: 899px) {
+@media (max-width: 899px) and (orientation: landscape), (max-width: 767px) {
   .head { padding-inline-start: 8px; }
   .back { display: inline-grid; }
 }

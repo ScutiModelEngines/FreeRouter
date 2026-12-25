@@ -43,6 +43,12 @@
 .shell-mhead { display: none; }
 .shell-tabs { display: none; }
 
+/* A tall PC window keeps the icon rail only (ui/portrait.ts). */
+@media (min-width: 768px) and (orientation: portrait) {
+  .shell-head { padding-inline-start: 20px; }
+  .shell-toggle { display: none; }
+}
+
 @media (max-width: 767px) {
   .shell { grid-template-rows: minmax(0, 1fr) auto; padding-block-start: env(safe-area-inset-top); }
   .shell-head, .shell-rail { display: none; }

@@ -1,0 +1,7 @@
+/* PC, both shapes: a page as high as its view, never lower than its content. */
+@media (min-width: 768px) {
+  .page.page-fit { display: flex; flex-direction: column; flex: 1 1 0; }
+  .page-fit > * { flex: none; }
+  /* Takes the free height and scrolls inside; its content does not push the page. */
+  .page-fit > .fit-rest { flex: 1 1 240px; min-height: 240px; contain: size; }
+}

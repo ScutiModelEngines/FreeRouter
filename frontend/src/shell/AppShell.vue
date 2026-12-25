@@ -3,6 +3,7 @@ import {computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, wat
 import {loadRouteLocation, useRoute, useRouter} from "vue-router"
 import {APP, HOME, NAV} from "../app.config"
 import Icon from "../ui/Icon.vue"
+import {portrait} from "../ui/portrait"
 import {BAR_PAGES, MORE, phoneHead, signOutKey} from "./phone"
 import ShellSidebar from "./ShellSidebar.vue"
 import ShellTabs from "./ShellTabs.vue"
@@ -19,6 +20,7 @@ const order = useNavOrder(NAV)
 const {items} = order
 const {activeIndex, barItems, path, placeOf, pressed, pressedIndex, tab} = useNavPlace(items)
 const collapsed = ref(localStorage.getItem(`${APP.key}.sidebar`) === "collapsed")
+const slim = computed(() => collapsed.value || portrait.value)
 
 const view = ref<HTMLElement>()
 usePageSlide(view, pressed, placeOf)
@@ -54,7 +56,7 @@ async function toggle() {
 </script>
 
 <template>
-  <div class="shell" :class="{collapsed}">
+  <div class="shell" :class="{collapsed: slim}">
     <header class="shell-head">
       <button class="shell-toggle" type="button" :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'" :aria-expanded="!collapsed" @click="toggle">
         <Icon name="sidebar" />
@@ -66,7 +68,7 @@ async function toggle() {
     </header>
 
     <div class="shell-body">
-      <ShellSidebar :order="order" :active-index="pressedIndex" :path="path" :collapsed="collapsed" :leaving="leaving" @sign-out="emit('signOut')" />
+      <ShellSidebar :order="order" :active-index="pressedIndex" :path="path" :collapsed="slim" :leaving="leaving" @sign-out="emit('signOut')" />
 
       <main ref="main" class="shell-main">
         <header class="shell-mhead">

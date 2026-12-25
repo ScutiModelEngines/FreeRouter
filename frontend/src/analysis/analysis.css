@@ -132,3 +132,21 @@
   .heat-cells { gap: 1px; }
   .heat-foot .heat-cells span:nth-child(even) { visibility: hidden; }
 }
+/* PC: the charts fill the window (styles/orientation.css). */
+@media (min-width: 768px) {
+  .page-fit > .analysis-charts { flex: 1 0 auto; }
+  .chart-panel.timed .chart-body { display: flex; flex-direction: column; }
+  .chart-panel.timed .time-chart { flex: 1; height: auto; min-height: 220px; }
+  /* Overview: the two lists scroll inside their panels. */
+  .analysis-charts.view-traffic { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto minmax(260px, 1fr); }
+  .view-traffic > .analysis-top { grid-column: 1 / -1; }
+  .view-traffic > .chart-panel:not(.wide) { contain: size; }
+  .view-traffic > .chart-panel .chart-main { min-height: 0; }
+  .view-traffic > .chart-panel:not(.wide) .chart-body { overflow-y: auto; scrollbar-gutter: stable; }
+  .view-traffic .heat { --heat-name: 36px; }
+}
+@media (min-width: 768px) and (orientation: portrait) {
+  .analysis-charts.view-traffic { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(260px, 1fr) auto; }
+  .view-traffic > .chart-panel.wide { grid-column: 1 / -1; }
+  .view-traffic .heat { --heat-name: 104px; }
+}

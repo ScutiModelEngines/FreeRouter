@@ -144,9 +144,12 @@ ul a[aria-current=page] { background: var(--accent-soft); }
 .skeleton { height: 78px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .pick { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
 .pick .icon { width: 28px; height: 28px; }
-@media (max-width: 899px) {
+@media (max-width: 899px) and (orientation: landscape), (max-width: 767px) {
   .sessions-page { grid-template-columns: minmax(0, 1fr); }
   .sessions-page:not(.open) .detail, .sessions-page.open .list { display: none; }
+}
+@media (min-width: 768px) and (orientation: portrait) {
+  .sessions-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
 }
 @media (max-width: 767px) {
   .sessions-page { padding: 0; }

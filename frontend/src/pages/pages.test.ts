@@ -521,10 +521,10 @@ test('the dashboard shows every provider and its labels while loading, then five
   expect(page.find('a.tile .dash-value').exists()).toBe(true)
   answer(overview)
   await vi.waitFor(() => expect(page.find('.dash-value').exists()).toBe(false))
-  expect(page.findAll('.dash-panels .brief-list').map((list) => list.findAll('li').length)).toEqual([5, 5])
+  expect(page.findAll('.dash-panels section:not(.keys) .brief-list').map((list) => list.findAll('li').length)).toEqual([5, 5])
   expect(page.get('.dash-panels .brief-list li').element.textContent).toBe(overview.recent_routes[0].model + when(overview.recent_routes[0].last_used_at))
   expect(page.text()).toContain('Smart tiers')
-  expect(page.findAll('.dash-panels a.icon-button').map((link) => link.attributes('href'))).toEqual(['/routes', '/routes/cooldowns'])
+  expect(page.findAll('.dash-panels section:not(.keys) a.icon-button').map((link) => link.attributes('href'))).toEqual(['/routes', '/routes/cooldowns'])
 })
 
 test('the routes page switches lists with the segmented button', async () => {

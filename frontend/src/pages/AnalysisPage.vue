@@ -40,7 +40,7 @@ function pick(next: string) {
 </script>
 
 <template>
-  <div class="page dash analysis">
+  <div class="page dash analysis page-fit">
     <h2 class="sr-only">Analysis</h2>
     <div class="analysis-bar">
       <nav class="segmented" aria-label="Analysis sections">
@@ -53,7 +53,7 @@ function pick(next: string) {
       <RetryButton :retry="restart" />
     </p>
     <p v-if="data && !data.analysis.complete" class="muted small" role="status">Older requests are still being counted, so these numbers will grow.</p>
-    <div v-if="data" class="analysis-charts" :aria-busy="busy">
+    <div v-if="data" class="analysis-charts" :class="`view-${view}`" :aria-busy="busy">
       <TrafficCharts v-if="view === 'traffic'" :data="data.analysis" :names="data.names" />
       <SpeedCharts v-else-if="view === 'speed'" :data="data.analysis" :names="data.names" />
       <ReliabilityCharts v-else-if="view === 'reliability'" :data="data.analysis" :names="data.names" />
