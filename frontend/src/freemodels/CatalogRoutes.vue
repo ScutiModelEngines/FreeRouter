@@ -55,7 +55,11 @@ function test(list: RouteCandidate[], event: Event) {
     <ul v-if="routes.length" class="routing-catalog" role="list">
       <li v-for="route in routes" :key="`${route.router} ${route.model_id}`">
         <div class="routing-route-name"><span class="routing-label">{{ routerLabel(route.router) }}</span><strong>{{ route.model_id }}</strong>
-          <span v-if="tests?.testOf(route)" class="route-test" :data-state="tests.testOf(route)!.state" role="status">{{ tests.testOf(route)!.text }}</span>
+          <span v-if="tests?.testOf(route)" class="route-test" :data-state="tests.testOf(route)!.state" role="status">{{ tests.testOf(route)!.text }}{{ tests.testOf(route)!.needsTier && !route.tier ? ' Set a tier above to use it in Smart.' : '' }}</span>
+          <span v-if="tests && route.upstream_id && route.pricing === 'unknown'" class="route-free">
+            <button type="button" class="secondary" :disabled="!route.tier || tests.testOf(route)?.state === 'waiting'" @click="tests.test([route], true)">Test as free</button>
+            <span class="route-test">{{ route.tier ? 'A pass lets Smart use it. If the provider charges for it, you pay.' : 'Set a tier above first.' }}</span>
+          </span>
         </div>
         <span class="routing-label">{{ route.moved ? `Moved here · ${route.status}` : route.status }}</span>
         <span v-if="move" class="catalog-actions">
@@ -75,6 +79,7 @@ function test(list: RouteCandidate[], event: Event) {
 .routing-route-name { flex: 1; }
 .routing-catalog li > .routing-label { flex: 0 1 auto; text-align: end; }
 .catalog-actions { display: flex; flex: none; }
+.route-free { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; }
 .route-test { color: var(--muted); font-size: 12px; }
 .route-test[data-state=passed] { color: var(--positive); }
 .route-test[data-state=failed] { color: var(--error); }

@@ -34,7 +34,7 @@ async function choose(tier: string) {
   <section class="routing-section tier-field" :aria-labelledby="`${id}-title`" :aria-busy="pending !== null">
     <div>
       <h3 :id="`${id}-title`">Tier</h3>
-      <p class="routing-description">Used for every route of this model. A route still needs a free price and a passed test before the tier uses it.</p>
+      <p class="routing-description">Used for every route of this model. A route also needs a free price and a passed test.</p>
     </div>
     <div class="tier-control">
       <span class="tier-busy"><span v-if="pending !== null" class="spinner" /></span>

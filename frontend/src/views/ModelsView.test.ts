@@ -150,3 +150,19 @@ test('a route that may not be tested says why', async () => {
   await page.get('button[aria-label="Test this route: demo/alpha-70b"]').trigger('click')
   await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Not tested: Route is paid.'))
 })
+
+test('a route with an unknown price is tested as free only after a tier and the word of the user', async () => {
+  const api = fakeTransport()
+  const previewFreeModelsBenchmark = vi.fn(api.previewFreeModelsBenchmark)
+  const { getFreeModels, putFreeModelsTier, startFreeModelsBenchmark, getFreeModelsBenchmark } = api
+  const { page } = await open('/models', { getFreeModels, putFreeModelsTier, previewFreeModelsBenchmark, startFreeModelsBenchmark, getFreeModelsBenchmark })
+  await page.findAll('.row-open').find((item) => item.text() === 'Demo Beta')!.trigger('click')
+  const button = () => page.get<HTMLButtonElement>('.route-free button')
+  expect(button().element.disabled).toBe(true)
+  await page.get('.tier-field').findAll('.menu button').find((item) => item.text() === 'Heavy')!.trigger('click')
+  await vi.waitFor(() => expect(button().element.disabled).toBe(false))
+  await button().trigger('click')
+  await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Test passed in 1.3 s.'))
+  const route = { router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo' }
+  expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: true, allow_assumed_smart: true })
+})

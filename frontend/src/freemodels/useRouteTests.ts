@@ -1,11 +1,12 @@
 import { onUnmounted, reactive } from 'vue'
-import type { BenchmarkResult, BenchmarkRoute, RouteCandidate, Transport } from '../api/api'
+import type { BenchmarkOptions, BenchmarkResult, BenchmarkRoute, RouteCandidate, Transport } from '../api/api'
 import { errorText } from '../dashboard/util'
 
 const POLL_MS = 1000
 const TIMEOUT_S = 60
 
-export interface RouteTest { state: 'waiting' | 'passed' | 'failed'; text: string }
+/** `needsTier`: the route has no tier, so Smart cannot use it yet. */
+export interface RouteTest { state: 'waiting' | 'passed' | 'failed'; text: string; needsTier?: boolean }
 
 const keyOf = ({ router, model_id }: RouteCandidate) => `${router} ${model_id}`
 
@@ -22,15 +23,13 @@ export function useRouteTests(api: Transport, reload: () => Promise<void>) {
       tests.set(keyOf(route), { state: 'failed', text: `Test failed: ${result.error ?? 'no reason given.'}` })
     } else {
       const time = result.total_ms == null ? '' : ` in ${(result.total_ms / 1000).toFixed(1)} s`
-      const next = result.benchmark_only ? ' Set a tier, then test again to use it in Smart.' : ''
-      tests.set(keyOf(route), { state: 'passed', text: `Test passed${time}.${next}` })
+      tests.set(keyOf(route), { state: 'passed', text: `Test passed${time}.`, needsTier: result.benchmark_only })
     }
   }
 
-  async function run(routes: RouteCandidate[], assumed: boolean) {
+  async function run(routes: RouteCandidate[], options: BenchmarkOptions) {
     const asked: BenchmarkRoute[] = routes.map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id: upstream_id! }))
-    // Assumed-free routes may cost money: only those Smart already uses are tested here.
-    const plan = await api.previewFreeModelsBenchmark(asked, null, TIMEOUT_S, { include_assumed: assumed })
+    const plan = await api.previewFreeModelsBenchmark(asked, null, TIMEOUT_S, options)
     for (const item of plan.excluded) {
       if (routes.some((route) => keyOf(route) === keyOf(item))) tests.set(keyOf(item), { state: 'failed', text: `Not tested: ${item.reason}` })
     }
@@ -45,15 +44,19 @@ export function useRouteTests(api: Transport, reload: () => Promise<void>) {
     }
   }
 
-  /** Resolves to whether every route passed. */
-  function test(routes: RouteCandidate[]): Promise<boolean> {
+  /**
+   * Resolves to whether every route passed. An assumed-free route may cost money: only those Smart already uses are
+   * tested, unless `free` says that the user knows the routes are free. Smart may then use the ones that pass.
+   */
+  function test(routes: RouteCandidate[], free = false): Promise<boolean> {
     const asked = routes.filter((route) => tests.get(keyOf(route))?.state !== 'waiting')
     for (const route of asked) tests.set(keyOf(route), { state: 'waiting', text: 'Testing…' })
     const work = queue.then(async () => {
       try {
-        for (const assumed of [false, true]) {
+        if (free) await run(asked, { include_assumed: true, allow_assumed_smart: true })
+        else for (const assumed of [false, true]) {
           const group = asked.filter((route) => !!route.assumed === assumed)
-          if (group.length && !disposed) await run(group, assumed)
+          if (group.length && !disposed) await run(group, { include_assumed: assumed })
         }
       } catch (caught) {
         fail(asked, `Not tested: ${errorText(caught)}`)

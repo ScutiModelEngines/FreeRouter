@@ -265,3 +265,34 @@ async def test_a_run_leaves_moved_routes_where_the_admin_put_them(bench, tmp_pat
     assert await places() == before
     assert (tmp_path / "freemodels_names.json").read_bytes() == saved
     assert RouteNames(tmp_path).merged() == {"gemini-4-neon": ["alpha"]}
+
+
+async def omni_route(bench):
+    model = MODEL["omni.invalid"]
+    upstream = (await bench.registry.catalog.discover()).routes["omniroute", model].upstream_id
+    return {"router": "omniroute", "model_id": model, "upstream_id": upstream}
+
+
+async def test_a_pass_from_before_the_admin_chose_a_tier_counts(bench):
+    registry, names = bench.registry, bench.registry.names
+    own = names.shown("omniroute", MODEL["omni.invalid"], None)
+    bench.answers = {"omni.invalid": passes}
+    await finished(bench, await start(bench, routes=[await omni_route(bench)]))
+    assert not any(row["smart_eligible"] for row in await registry.list_candidates())
+    await names.set_tier(own, "heavy")
+    assert [item.key.model_id for item in await registry.eligible("heavy")] == [MODEL["omni.invalid"]]
+    await names.set_tier(own, None)
+    assert not await registry.eligible("heavy")
+
+
+async def test_an_unknown_price_needs_the_word_of_the_admin_and_a_pass(bench, monkeypatch):
+    monkeypatch.delitem(CATALOG["omni.invalid"], "free")
+    registry, route = bench.registry, await omni_route(bench)
+    await registry.names.set_tier(registry.names.shown("omniroute", route["model_id"], None), "heavy")
+    bench.answers = {"omni.invalid": passes}
+    refused = (await preview(bench, routes=[route], include_assumed=False)).json()
+    assert not refused["eligible"] and refused["excluded"][0]["reason"] == "Pricing unverified."
+    await finished(bench, await start(bench, routes=[route]))
+    assert not await registry.eligible("heavy")  # tested, but not let into Smart
+    await finished(bench, await start(bench, routes=[route], allow_assumed_smart=True))
+    assert [item.key.model_id for item in await registry.eligible("heavy")] == [route["model_id"]]

@@ -95,6 +95,8 @@ class RouteJudge:
         assignment_expired = bool(evidence is not None and expired and not renewed and fingerprint_ok
                                   and not contradicted and route.available and price != "no" and approval is None)
         history = state["local"].get(key_id, []) if key_id is not None else []
+        if chosen_tier:  # the admin's tier makes a pass from before it count
+            history = [{**item, "kind": "probe"} if item["kind"] == "learning" else item for item in history]
         works = recent_success(history, now)
         cooldown_until = _cooldown_until(state, route)
         cooled = cooldown_until > now

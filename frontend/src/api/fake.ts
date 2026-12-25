@@ -162,6 +162,10 @@ export function fakeTransport(): Transport {
       const model = find(named.find((item) => item.id === id), 'Choose a named FreeModels model.')
       if (!ownTiers.has(id)) ownTiers.set(id, model.tier)
       Object.assign(model, { chosen_tier: tier, tier: tier ?? ownTiers.get(id) })
+      for (const route of model.routes ?? []) {
+        route.tier = model.tier
+        if (route.pricing === 'unknown') route.status = tier ? 'Price not confirmed' : 'Needs a tier'
+      }
       return choices()
     },
     async putFreeModelsEvidence(evidence) {

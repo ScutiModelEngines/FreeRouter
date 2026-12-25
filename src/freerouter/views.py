@@ -114,6 +114,15 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
                                    await asyncio.to_thread(sources.load), registry.names)
 
 
+def _missing(row: dict) -> str:
+    """What keeps an exact, available route out of Smart."""
+    if row["pricing"] == "paid":
+        return "Paid"
+    if row["benchmark_tier"] is None:
+        return "Needs a tier"
+    return "Price not confirmed" if row["pricing"] == "unknown" else "Needs a passed test"
+
+
 def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sources: list[Source],
            names: RouteNames) -> dict:
     models = models_from_rows(rows, pinned)
@@ -141,9 +150,10 @@ def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sour
         elif row["cooled"]:
             status = "In cooldown"
         else:
-            status = "Not qualified for Smart"
+            status = _missing(row)
         named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status,
                                         "upstream_id": row["upstream_id"], "assumed": row["assumed"],
+                                        "tier": row["benchmark_tier"], "pricing": row["pricing"],
                                         "moved": names.is_moved(router, model_id)})
     tiers = tiers_from_rows(rows)
     for tier in tiers:
