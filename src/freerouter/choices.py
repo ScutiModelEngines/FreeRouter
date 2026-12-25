@@ -2,10 +2,14 @@
 import re
 from functools import lru_cache
 
+from .spellings import plain_slug
+
 TIERS = {"light": "Light", "standard": "Standard", "heavy": "Heavy", "extreme": "Extreme"}
 # Maintain current releases independently of router availability. Only exact spellings are aliases.
 NAMED = {
-    "deepseek-v4-1-flash-1214": ("DeepSeek Flash V4.1 1214", "deepseek-v4.1-flash-1214", "deepseek-flash-v4.1-1214", "deepseek-v4-1-flash-1214-261214"),
+    # DeepSeek points `deepseek-flash` at its newest Flash release: move the two undated names when a newer one is out.
+    "deepseek-v4-1-flash-1214": ("DeepSeek Flash V4.1 1214", "deepseek-v4.1-flash-1214", "deepseek-flash-v4.1-1214", "deepseek-v4-1-flash-1214-261214",
+                                 "deepseek-flash", "deepseek-flash-latest"),
     "minimax-m4": ("MiniMax-M4",),
     "qwen4": ("Qwen4",),
     "qwen4-max": ("Qwen4 Max",),
@@ -121,7 +125,9 @@ def choice_of_public(model: object) -> str | None:
     if not isinstance(model, str) or not model.startswith("freemodels-"):
         return None
     choice = model[len("freemodels-"):]
-    return choice if choice in TIERS or _SLUG.match(choice) else None
+    if choice in TIERS:
+        return choice
+    return catalog_name_choice(choice) if _SLUG.match(choice) else None  # an old spelling keeps working
 
 
 @lru_cache(maxsize=65536)
@@ -129,13 +135,13 @@ def catalog_name_choice(model_id: str) -> str | None:
     """Map a catalog spelling to a named-model slug without asserting route identity.
 
     Spellings that differ only by provider prefix, ``custom:``, ``#`` suffix, ``:free``/``-free``,
-    case, dots or underscores share one slug, so they combine into one named model.
+    case, dots, underscores or a decoration share one slug, so they combine into one named model.
     """
     slug = model_id.casefold().removeprefix("custom:").partition("#")[0].rsplit("/", 1)[-1].removesuffix(":free")
     known = ALIASES.get(slug)
     if known:
         return known
-    slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-").removesuffix("-free")
+    slug = plain_slug(re.sub(r"[^a-z0-9]+", "-", slug).strip("-"))
     known = ALIASES.get(slug)
     if known:
         return known
@@ -179,15 +185,12 @@ def named_tier(model_id: str, catalog_name: str | None = None) -> str | None:
     return None
 
 
-def matches(choice: str, router: str, model_id: str, tier: str | None,
-            *, allow_flat: bool = False, catalog_name: str | None = None) -> bool:
-    """Match a tier or model slug; flat FreeLLMAPI aliases need imported route evidence."""
-    if choice in TIERS:
-        return choice == tier
+def exact_names(router: str, model_id: str, catalog_name: str | None = None, *, allow_flat: bool = False) -> set[str]:
+    """The named models a route may answer for; flat FreeLLMAPI aliases need imported route evidence."""
     model = model_id.casefold()
     if (router == "freellmapi" and not model.startswith("custom:") and "/" not in model
             and not allow_flat):
         # Flat catalog names are not evidence of a pinned upstream model.
-        return False
-    return choice in {catalog_name_choice(model_id),
-                      catalog_name_choice(catalog_name) if catalog_name else None}
+        return set()
+    names = {catalog_name_choice(model_id), catalog_name_choice(catalog_name) if catalog_name else None}
+    return {name for name in names if name}

@@ -8,7 +8,7 @@
   .small, .field-error, .connections-label, .connections-hint, .fields label { font-size: 13px; }
 
   .primary:not(.icon-button, .bench-continue), .secondary:not(.icon-button), button.error:not(.icon-button) { padding-inline: 16px; }
-  .fields input, .connections-field input:not([type=checkbox], [type=range]), .freemodels-filter input, .dropdown-button { min-height: 48px; }
+  .fields input, .connections-field input:not([type=checkbox], [type=range]), .freemodels-filter input, .picker input, .dropdown-button { min-height: 48px; }
   .freemodels-filter .icon-button { width: 44px; height: 44px; }
   .bench-check input { width: 48px; height: 28px; }
   .bench-check input::before { width: 20px; height: 20px; }

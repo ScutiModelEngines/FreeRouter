@@ -1,0 +1,14 @@
+/* A dialog that searches a list and picks one row. */
+.picker { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.picker input { width: 100%; padding: 6px 10px; }
+.picker .scroll { flex: 1; display: grid; min-height: 0; margin-inline-end: calc(-1 * var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
+.picker .list { min-width: 0; margin: 0; padding: 0; overflow: clip; list-style: none; border-radius: var(--radius); background: var(--surface); }
+.picker .list li + li { border-top: 1px solid var(--line); }
+.picker .option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 0; background: none; text-align: start; }
+.picker .option:hover { background: var(--hover); }
+.picker .option[aria-pressed=true] { background: var(--accent-soft); }
+.picker .option:focus-visible { outline-offset: -2px; }
+.picker .option .grow { display: grid; min-width: 0; }
+.picker .option strong { overflow-wrap: anywhere; }
+.picker .empty { padding: 16px; }
+.picker .field-error { min-height: 1lh; margin: 0; }

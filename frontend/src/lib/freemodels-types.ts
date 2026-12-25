@@ -56,6 +56,8 @@ export interface RouteCandidate {
   imported?: boolean;
   assignment_expired?: boolean;
   catalog_name?: string | null;
+  /** The user moved the route to this model. */
+  moved?: boolean;
 }
 
 export interface FreeModel {
@@ -68,4 +70,9 @@ export interface FreeModel {
   routes?: RouteCandidate[];
   smart_routes?: RouteCandidate[];
   strategy?: string[];
+  /** Models whose routes the user moved here. */
+  merged?: { id: string; label: string }[];
 }
+
+/** One route, or every route of a named model. */
+export type Movable = { id: string } | { router: string; model_id: string }

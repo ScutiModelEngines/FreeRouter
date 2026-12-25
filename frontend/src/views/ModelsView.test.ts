@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { expect, test, vi } from 'vitest'
 import { fakeTransport } from '../api/fake'
-import { open } from './testing'
+import { open, refuse } from './testing'
 
 test('the add button of the other named models opens the evidence form, which saves', async () => {
   const putFreeModelsEvidence = vi.fn(fakeTransport().putFreeModelsEvidence)
@@ -56,4 +56,47 @@ test('models: a first visit starts with the last list of the server, a later one
   expect(later.page.findAll('.smart-tier-list .model-card')).toHaveLength(4)
   expect(getFreeModels.mock.calls.map((call) => call[2])).toEqual([undefined])
   later.page.unmount()
+})
+
+test('a route or a whole model moves to another named model, and back', async () => {
+  const api = fakeTransport()
+  const moveFreeModels = vi.fn(api.moveFreeModels)
+  const { page } = await open('/models', { getFreeModels: api.getFreeModels, moveFreeModels })
+  const settle = async () => { for (let i = 0; i < 4; i++) await flushPromises() }
+  const press = async (label: string) => { await page.get(`button[aria-label="${label}"]`).trigger('click'); await settle() }
+  const row = (name: string) => page.findAll('.row-open').find((item) => item.text() === name)
+  const [routing, picker] = [() => page.get('.freemodels-routing-dialog'), () => page.findAll('dialog').find((item) => item.text().includes('will answer for the model'))!]
+  const pick = async (name: string) => { await picker().findAll('.option').find((item) => item.text().includes(name))!.trigger('click'); await settle() }
+
+  await row('Demo Alpha')!.trigger('click')
+  await press('Move to another model: demo/alpha-70b')
+  expect(picker().element.open).toBe(true)
+  expect(picker().findAll('.option')).toHaveLength(1) // not the model it is in
+  await pick('Demo Beta')
+  expect(moveFreeModels).toHaveBeenLastCalledWith({ router: 'freellmapi', model_id: 'demo/alpha-70b' }, 'freemodels-demo-beta')
+  expect(picker().element.open).toBe(false)
+  expect(routing().text()).toContain('Not listed in available catalogs.')
+
+  await row('Demo Beta')!.trigger('click')
+  expect(routing().text()).toContain('Moved here')
+  await press('Undo the move: demo/alpha-70b')
+  expect(moveFreeModels).toHaveBeenLastCalledWith({ router: 'freellmapi', model_id: 'demo/alpha-70b' }, null)
+  expect(routing().text()).not.toContain('Moved here')
+
+  await press('Move all routes of Demo Beta')
+  await pick('Demo Alpha')
+  expect(moveFreeModels).toHaveBeenLastCalledWith({ id: 'freemodels-demo-beta' }, 'freemodels-demo-alpha')
+  expect(routing().element).toHaveProperty('open', false) // the model is gone
+  await row('Demo Alpha')!.trigger('click')
+  await press('Undo the merge: Demo Beta')
+  expect(row('Demo Beta')).toBeDefined()
+})
+
+test('a refused move keeps the picker open with the reason', async () => {
+  const { page } = await open('/models', { moveFreeModels: refuse(400, 'Choose a different model.') })
+  await page.findAll('.row-open').find((item) => item.text() === 'Demo Alpha')!.trigger('click')
+  await page.get('button[aria-label="Move to another model: demo/alpha-70b"]').trigger('click')
+  await page.get('.picker .option').trigger('click')
+  await flushPromises()
+  expect(page.get('.picker').text()).toContain('Choose a different model.')
 })

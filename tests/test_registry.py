@@ -5,7 +5,8 @@ import httpx
 import pytest
 from seed import give_tier
 
-from freerouter.choices import NAMED, matches, named_tier, order_by_strategy
+from freerouter.choices import NAMED, catalog_name_choice, choice_of_public, exact_names, named_tier, order_by_strategy
+from freerouter.pinned import PinnedModels
 from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey
 from freerouter.registry.catalog import _parse_catalog
 from freerouter.settings_db import SecretKeyError
@@ -124,8 +125,9 @@ def test_catalog_rules_per_provider():
 
 
 def test_named_models_and_strategies():
-    assert matches("claude-opus-5-5", "omniroute", "gateway/anthropic/claude-opus-5.5:free", "heavy")
-    assert not matches("claude-opus-5-5", "omniroute", "gateway/anthropic/claude-opus-5", "heavy")
+    assert exact_names("omniroute", "gateway/anthropic/claude-opus-5.5:free") == {"claude-opus-5-5"}
+    assert exact_names("omniroute", "gateway/anthropic/claude-opus-5") == {"claude-opus-5"}
+    assert not exact_names("freellmapi", "claude-opus-5.5")
     assert named_tier("googlegemini-4-neon", "google/gemini-4-neon") == "extreme" and "gemini-4-neon" in NAMED
     data = {"steady": (1.0, 900.0, 300.0, 300.0), "quick": (0.8, 200.0, 100.0, 100.0),
             "twin": (0.95, 1000.0, 50.0, 40.0), "slow": (1.0, 9000.0, 10.0, 10.0)}
@@ -133,6 +135,44 @@ def test_named_models_and_strategies():
     assert order("reliable") == ["steady", "slow", "twin", "quick"]
     assert order("fastest")[0] == "quick"
     assert order("balanced")[:2] == ["twin", "steady"]
+
+
+@pytest.mark.parametrize("spelling, choice", [
+    ("deepseek/deepseek-v4.1-flash-261214", "deepseek-v4-1-flash-1214"),
+    ("deepseek-v4p1-flash-1214", "deepseek-v4-1-flash-1214"),
+    ("deepseek-flash", "deepseek-v4-1-flash-1214"),
+    ("deepseekdeepseek-v4-flash-0731", "deepseek-v4-flash-0731"),
+    ("deepseek-v4-flash-0731free", "deepseek-v4-flash-0731"),
+    ("deepseekdeepseek-v4-flash-20260423", "deepseek-v4-flash-0423"),
+    ("minimax-minimax-m2", "minimax-m2"),
+    ("openaigpt-oss-20bfree", "gpt-oss-20b"),
+    ("openai-gpt-oss-20b", "gpt-oss-20b"),
+    ("z-aiglm-5.3", "glm-5-3"),
+    ("meta-llamallama-3.3-70b-instruct", "llama-3-3-70b-instruct"),
+    ("meta-llama-3.1-8b-instruct", "llama-3-1-8b-instruct"),
+    ("gemma4-31b", "gemma-4-31b"),
+    ("qwen-3-8-27b", "qwen3-8-27b"),
+    ("0g-deepseek-v4-flash", "deepseek-v4-flash"),
+    # not the same model, or not known to be
+    ("openllm/deepseek/deepseek-v4.1-flash", "deepseek-v4-1-flash"),
+    ("deepseek-v4.1-flash-1214-fast", "deepseek-v4-1-flash-1214-fast"),
+    ("deepseek-v4.1-flash-1017", "deepseek-v4-1-flash-1017"),
+    ("gpt-4o-2024-05-13", "gpt-4o-2024-05-13"),
+    ("video-1080p", "video-1080p"),
+    ("openrouter/free", "free"),
+    ("qwen-72b", "qwen-72b"),
+    ("freepik-mystic", "freepik-mystic"),
+])
+def test_spellings_of_one_release_share_a_name(spelling, choice):
+    assert catalog_name_choice(spelling) == choice == choice_of_public(f"freemodels-{choice}")
+    slug = spelling.rsplit("/", 1)[-1].replace(".", "-")
+    assert choice_of_public(f"freemodels-{slug}") == choice
+
+
+async def test_a_pin_under_an_old_spelling_moves(tmp_path):
+    (tmp_path / "freemodels_pinned.json").write_text(
+        '{"pinned": ["deepseek-flash", "qwen4", "deepseek-v4-1-flash-1214"]}', encoding="utf-8")
+    assert await PinnedModels(tmp_path).get() == ["deepseek-v4-1-flash-1214", "qwen4"]
 
 
 async def test_few_passes_rank_below_many_and_a_timeout_keeps_the_route(tmp_path):

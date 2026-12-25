@@ -11,6 +11,7 @@ from freerouter.provider_checks.history import ProviderHistory
 from freerouter.provider_checks.watch import ProviderWatch
 from freerouter.providers import PROVIDER_IDS
 from freerouter.registry import RouteEvidence, RouteKey
+from freerouter.route_names import RouteNames
 
 
 @pytest.mark.parametrize("up", [True, False])
@@ -71,7 +72,7 @@ async def test_every_other_route_needs_a_session_and_the_ui_header(site):
                 site.client.cookies.update(cookies)
                 answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
                 assert answer.status_code == 403, (method, path)
-    assert checked == 20
+    assert checked == 21
 
 
 async def test_first_password_then_sign_in_and_out(site):
@@ -224,6 +225,43 @@ async def test_the_models_page_can_start_with_the_last_list(site):
     assert (await site.client.get("/api/freemodels?cached=1", headers={"accept-encoding": "identity"})).json() == fresh
     site.client.cookies.clear()
     assert (await site.client.get("/api/freemodels?cached=1")).status_code == 401
+
+
+async def test_a_route_and_a_whole_model_can_move(site):
+    await site.sign_in()
+    await site.client.put("/api/connections/omniroute", json={"url": "http://omniroute:20128", "key": "mock-key"})
+    await give_tier(site.registry, "omniroute", GEMINI)
+    route, own = {"router": "omniroute", "model_id": GEMINI}, "freemodels-gemini-4-neon"
+
+    async def move(**body):
+        answer = await site.client.put("/api/freemodels/name", json=body)
+        return answer.status_code
+
+    async def where():
+        """The models that list the route, and those it answers for."""
+        named = (await site.client.get("/api/freemodels")).json()["named_models"]
+        return [[model["id"][11:] for model in named if model[kind]] for kind in ("routes", "smart_routes")]
+
+    assert await where() == [["gemini-4-neon"], ["gemini-4-neon"]]
+    assert await move(**route, to="freemodels-qwen4") == 200
+    assert await where() == [["qwen4"], ["qwen4"]]
+    assert len(await site.registry.eligible("qwen4")) == 1 and not await site.registry.eligible("gemini-4-neon")
+    assert RouteNames(site.folder).is_moved("omniroute", GEMINI)  # saved
+    assert await move(**route, to=None) == 200
+    assert await where() == [["gemini-4-neon"], ["gemini-4-neon"]]
+
+    assert await move(id=own, to="freemodels-qwen4") == 200
+    assert await move(id="freemodels-qwen4", to="freemodels-qwen4-max") == 200  # both move on
+    assert await where() == [["qwen4-max"], ["qwen4-max"]]
+    assert site.registry.names.resolve("gemini-4-neon") == "qwen4-max"
+    models = (await site.client.get("/api/freemodels")).json()["models"]
+    assert [model["pinned"] for model in models if model["id"] == "freemodels-qwen4-max"] == [True]
+    assert own not in [model["id"] for model in models]
+    assert await move(id=own, to=None) == 200
+    assert await where() == [["gemini-4-neon"], ["gemini-4-neon"]]
+
+    assert [await move(id=own, to=own), await move(id=own, to="freemodels-light"), await move(to=own),
+            await move(**{**route, "router": "nobody"}, to=own)] == [400] * 4
 
 
 async def test_pins_and_the_freellmapi_switch(site):

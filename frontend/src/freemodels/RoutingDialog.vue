@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
-import type { FreeModel, RouteCandidate } from '../api/api'
+import { computed, inject, ref, useId, watch } from 'vue'
+import { transportKey } from '../api/api'
+import type { FreeModel, Movable, RouteCandidate } from '../api/api'
 import { routingDetails } from '../lib/freemodels-ui'
 import AppDialog from '../ui/AppDialog.vue'
 import Icon from '../ui/Icon.vue'
+import CatalogRoutes from './CatalogRoutes.vue'
 import { routerLabel, tierLabel } from './constants'
+import MoveRouteDialog from './MoveRouteDialog.vue'
 
-const props = defineProps<{ tiers: FreeModel[]; named: FreeModel[]; strategy: string[]; namedStrategy: string[] }>()
+const props = defineProps<{ tiers: FreeModel[]; named: FreeModel[]; strategy: string[]; namedStrategy: string[]
+  /** Loads the models again after a move; without it no route can be moved. */ reload?: () => Promise<void> }>()
 
 const titleId = useId()
 const shown = ref(false)
@@ -23,12 +27,28 @@ const groups = computed(() => [
   ...(details.value.cooling.length
     ? [{ title: 'Cooling down', description: 'Temporarily skipped by Smart routing.', routes: details.value.cooling, cooling: true }] : []),
 ])
-const catalog = computed<RouteCandidate[]>(() => (kind.value === 'named' ? choice.value?.routes ?? [] : []))
+
+const api = inject(transportKey)!
+const moving = ref(false)
+const what = ref<Movable | null>(null)
+const error = ref('')
+
+async function move(target: Movable, to: string | null) {
+  await api.moveFreeModels(target, to)
+  await props.reload!()
+}
+
+function choose(target: Movable) {
+  what.value = target
+  error.value = ''
+  moving.value = true
+}
 
 watch([() => props.tiers, () => props.named], () => {
   const list = kind.value === 'tier' ? props.tiers : props.named
   const updated = list.find((item) => item.id === choice.value?.id)
   if (updated) choice.value = updated
+  else if (kind.value === 'named') shown.value = false // its last route moved away
 })
 
 function latencyText(ms?: number | null): string {
@@ -43,6 +63,7 @@ function coolingText(route: RouteCandidate): string {
 function open(next: FreeModel, nextKind: 'tier' | 'named') {
   choice.value = next
   kind.value = nextKind
+  error.value = ''
   if (strategyDetails.value) strategyDetails.value.open = false
   shown.value = true
   requestAnimationFrame(() => { if (body.value) body.value.scrollTop = 0 })
@@ -83,16 +104,8 @@ defineExpose({ open })
         </ol>
         <p v-else class="routing-description">No active Smart-qualified routes for this {{ kind === 'tier' ? 'tier' : 'named model' }} right now.</p>
       </section>
-      <section v-if="kind === 'named'" class="routing-section">
-        <div><h3>Catalog routes</h3><p class="routing-description">Model IDs reported by connected providers.</p></div>
-        <ul v-if="catalog.length" class="routing-catalog" role="list">
-          <li v-for="(route, index) in catalog" :key="index">
-            <div class="routing-route-name"><span class="routing-label">{{ routerLabel(route.router) }}</span><strong>{{ route.model_id }}</strong></div>
-            <span class="routing-label">{{ route.status }}</span>
-          </li>
-        </ul>
-        <p v-else class="routing-description">Not listed in available catalogs.</p>
-      </section>
+      <p v-if="error" class="small error" role="alert">{{ error }}</p>
+      <CatalogRoutes v-if="kind === 'named' && choice" :choice="choice" :move="reload && move" @choose="choose" @failed="error = $event" />
       <details v-if="strategyLines.length" ref="strategyDetails" class="routing-strategy">
         <summary>
           Routing strategy
@@ -106,4 +119,5 @@ defineExpose({ open })
       <span class="connections-badge routing-ready small" :data-ready="choice?.available ? '' : undefined">{{ choice?.available ? 'Ready' : 'Unavailable' }}</span>
     </div>
   </AppDialog>
+  <MoveRouteDialog v-if="reload" v-model:open="moving" :what="what" :from="choice" :models="named" :move="move" />
 </template>

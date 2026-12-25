@@ -103,6 +103,32 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         await pinned.set(choice, body["pinned"])
         return JSONResponse(await views.choices(registry, pinned), headers=NO_STORE)
 
+    def named_choice(value: object) -> str:
+        choice = choice_of_public(value)
+        if choice is None or choice in TIERS:
+            raise RouterError(400, "Choose a named FreeModels model.")
+        return choice
+
+    async def put_name(request: Request) -> Response:
+        """Moves one route ({router, model_id}) or every route of a model ({id}) to `to`; null undoes the move."""
+        await auth.require_admin(request)
+        require_ui(request)
+        body = await body_fields(request, {"id", "router", "model_id", "to"}, {"to"})
+        to = None if body["to"] is None else named_choice(body["to"])
+        if set(body) == {"id", "to"}:
+            source = named_choice(body["id"])
+            await registry.names.move_model(source, to)
+            if to is not None and source in await pinned.get():  # the pin follows its routes
+                await pinned.set(source, False)
+                await pinned.set(registry.names.resolve(source), True)
+        elif set(body) == {"router", "model_id", "to"}:
+            if body["router"] not in PROVIDER_IDS or not _valid_key_value(body["model_id"]):
+                raise RouterError(400, "Invalid route identity.")
+            await registry.names.move_route(body["router"], body["model_id"], to)
+        else:
+            raise RouterError(400, "Send the id of a model, or the router and model_id of a route.")
+        return JSONResponse(await views.choices(registry, pinned), headers=NO_STORE)
+
     async def put_evidence(request: Request) -> Response:
         await auth.require_admin(request)
         require_ui(request)
@@ -168,6 +194,7 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         Route("/api/freemodels/admin", put_admin, methods=["PUT"]),
         Route("/api/freemodels/enable", enable_route, methods=["POST"]),
         Route("/api/freemodels/pinned", put_pinned, methods=["PUT"]),
+        Route("/api/freemodels/name", put_name, methods=["PUT"]),
         Route("/api/freemodels/evidence", put_evidence, methods=["PUT"]),
         Route("/api/freemodels/evidence/renew", renew_evidence, methods=["POST"]),
     ]

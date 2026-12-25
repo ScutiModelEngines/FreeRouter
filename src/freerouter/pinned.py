@@ -8,7 +8,7 @@ from pathlib import Path
 import anyio
 
 from .atomic_file import write_atomic
-from .choices import DEFAULT_PINNED, TIERS, _SLUG
+from .choices import DEFAULT_PINNED, TIERS, _SLUG, catalog_name_choice
 from .errors import RouterError
 
 MAX_PINNED = 20
@@ -29,7 +29,9 @@ class PinnedModels:
             return list(DEFAULT_PINNED)
         if not isinstance(items, list):
             return list(DEFAULT_PINNED)
-        return [item for item in dict.fromkeys(items) if isinstance(item, str) and _SLUG.match(item)]
+        # A pin saved under an old spelling moves to the model that spelling now belongs to.
+        choices = (catalog_name_choice(item) for item in items if isinstance(item, str) and _SLUG.match(item))
+        return [choice for choice in dict.fromkeys(choices) if choice]
 
     def _write_sync(self, items: list[str]) -> None:
         write_atomic(self._path, json.dumps({"pinned": items}, separators=(",", ":")).encode())

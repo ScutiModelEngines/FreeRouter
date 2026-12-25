@@ -102,19 +102,6 @@ async function choose(model: MediaModel | null) {
 </template>
 
 <style scoped>
-.picker { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.picker input { width: 100%; padding: 6px 10px; }
-.scroll { flex: 1; display: grid; min-height: 0; margin-inline-end: calc(-1 * var(--sb)); overflow-y: auto; scrollbar-gutter: stable; }
-.list { min-width: 0; margin: 0; padding: 0; overflow: clip; list-style: none; border-radius: var(--radius); background: var(--surface); }
-.list li + li { border-top: 1px solid var(--line); }
-.option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 0; background: none; text-align: start; }
-.option:hover { background: var(--hover); }
-.option[aria-pressed=true] { background: var(--accent-soft); }
-.option:focus-visible { outline-offset: -2px; }
-.option .grow { display: grid; min-width: 0; }
-.option strong { overflow-wrap: anywhere; }
 .unknown { color: var(--error); text-align: end; }
 .ghost { height: 52px; background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-.empty { padding: 16px; }
-.field-error { min-height: 1lh; margin: 0; }
 </style>

@@ -25,6 +25,7 @@ class Site:
 
     def __init__(self, folder):
         self.calls = []
+        self.folder = folder
         self.openllm_up = True
         self.auth = Auth(folder)
         self.sources = SourceStore(SettingsDb(folder))

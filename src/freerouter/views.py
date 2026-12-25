@@ -5,9 +5,10 @@ import asyncio
 import math
 import time
 
-from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, catalog_name_choice, choice_label,
-                      choice_of_public, matches, order_by_strategy, order_models, public_id, row_choice, strategy_of)
+from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label,
+                      choice_of_public, order_by_strategy, order_models, public_id, strategy_of)
 from .pinned import PinnedModels
+from .route_names import RouteNames
 from .registry import TIERS, Registry, RouteKey, public_model_id
 from .registry.history import score
 from .sources import Source, SourceStore
@@ -45,13 +46,11 @@ def models_from_rows(rows: list[dict], pinned: list[str] | None = None) -> list[
     pinned = set(DEFAULT_PINNED if pinned is None else pinned)
     found: dict[str, dict] = {}
     for row in rows:
-        choice = row_choice(row["model_id"], row.get("catalog_name"))
-        if choice is None or choice in TIERS:
+        choice = row["choice"]
+        if choice is None:
             continue
         item = found.setdefault(choice, {"available": False, "tier": None})
-        if row["smart_eligible"] and matches(choice, row["router"], row["model_id"], row["tier"],
-                                             allow_flat=row.get("imported", False),
-                                             catalog_name=row.get("catalog_name")):
+        if row["smart_eligible"] and choice in row["names"]:
             item["available"] = True
         if TIER_RANK.get(row.get("tier"), 4) < TIER_RANK.get(item["tier"], 4):
             item["tier"] = row.get("tier")
@@ -112,10 +111,11 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
     """The whole models page, apart from the saved dashboard login."""
     rows = await registry.list_candidates(cached=cached, include_unavailable=include_unavailable)
     return await asyncio.to_thread(_state, rows, await pinned.get(), await _scores(registry, rows),
-                                   await asyncio.to_thread(sources.load))
+                                   await asyncio.to_thread(sources.load), registry.names)
 
 
-def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sources: list[Source]) -> dict:
+def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sources: list[Source],
+           names: RouteNames) -> dict:
     models = models_from_rows(rows, pinned)
     named = {choice_of_public(model["id"]): {**model, "routes": [], "smart_routes": []}
              for model in models if choice_of_public(model["id"]) not in TIERS}
@@ -125,18 +125,13 @@ def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sour
             smart_route = {name: row[name] for name in _SMART_FIELDS}
             if row["tier"] in tier_routes:
                 tier_routes[row["tier"]].append(smart_route)
-            # The only names it can match; asking every named model is thousands of times slower.
-            for choice in {catalog_name_choice(row["model_id"]),
-                           catalog_name_choice(row.get("catalog_name") or "")} & named.keys():
-                if matches(choice, row["router"], row["model_id"], row["tier"],
-                           allow_flat=row.get("imported", False), catalog_name=row.get("catalog_name")):
-                    named[choice]["smart_routes"].append({**smart_route})
+            for choice in named.keys() & set(row["names"]):
+                named[choice]["smart_routes"].append({**smart_route})
         model_id, router = row["model_id"], row["router"]
-        choice = row_choice(model_id, row.get("catalog_name"))
+        choice = row["choice"]
         if choice is None or choice not in named:
             continue
-        exact = matches(choice, router, model_id, row["tier"], allow_flat=row.get("imported", False),
-                        catalog_name=row.get("catalog_name"))
+        exact = choice in row["names"]
         if exact and row["smart_eligible"]:
             status = "Ready"
         elif not row["available"]:
@@ -147,13 +142,16 @@ def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sour
             status = "In cooldown"
         else:
             status = "Not qualified for Smart"
-        named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status})
+        named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status,
+                                        "moved": names.is_moved(router, model_id)})
     tiers = tiers_from_rows(rows)
     for tier in tiers:
         choice = choice_of_public(tier["id"])
         tier["routes"] = _sorted_routes(tier_routes[choice], choice, scores)
+    merged = names.merged()
     for choice, model in named.items():
         model["smart_routes"] = _sorted_routes(model["smart_routes"], choice, scores)
+        model["merged"] = [{"id": public_id(name), "label": choice_label(name)} for name in merged.get(choice, [])]
         model["strategy"] = [STRATEGY_TEXT[strategy_of(choice)]]
     counts = {source.name: [0, 0] for source in sources}
     for row in rows:

@@ -23,6 +23,7 @@ Everything is in the data folder: `data/` on the server, `.data/` in development
 | `provider_health.db` | Provider checks |
 | `freemodels_registry.json` | Evidence, observations, cooldowns and context windows of the routes |
 | `freemodels_pins.json`, `freemodels_pinned.json` | Tool-call pins, and the pinned named models |
+| `freemodels_names.json` | Routes and models moved to another named model |
 
 ## Update the server
 

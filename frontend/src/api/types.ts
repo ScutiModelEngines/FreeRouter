@@ -1,7 +1,7 @@
 // The /api contract of FreeRouter. FreeModels shapes follow the Python handlers.
-import type { BenchmarkSnapshot, FreeModel, RouteCandidate } from '../lib/freemodels-types'
+import type { BenchmarkSnapshot, FreeModel, Movable, RouteCandidate } from '../lib/freemodels-types'
 
-export type { BenchmarkResult, BenchmarkSnapshot, FreeModel, RouteCandidate } from '../lib/freemodels-types'
+export type { BenchmarkResult, BenchmarkSnapshot, FreeModel, Movable, RouteCandidate } from '../lib/freemodels-types'
 
 /** `setup`: the first admin password still has to be set. */
 export interface AuthState { setup: boolean; signed_in: boolean }
@@ -228,6 +228,8 @@ export interface Transport {
   putFreeModelsAdmin(email: string, password: string): Promise<{ admin_login: boolean }>
   enableFreeModelsRoute(router: string, modelId: string): Promise<{ result: 'enabled' | 'already enabled' }>
   putFreeModelsPinned(id: string, pinned: boolean): Promise<FreeModelsChoices>
+  /** `to` is the ID of a named model; null undoes the move. */
+  moveFreeModels(what: Movable, to: string | null): Promise<FreeModelsChoices>
   putFreeModelsEvidence(evidence: RouteEvidence): Promise<RouteCandidate>
   renewFreeModelsEvidence(): Promise<{ renewed: number }>
   /** `maxRequests` null tests every route (full sweep). */

@@ -9,7 +9,8 @@ from pathlib import Path
 
 import httpx
 
-from ..choices import choice_of_public, matches, order_by_strategy, strategy_of
+from ..choices import choice_of_public, order_by_strategy, strategy_of
+from ..route_names import RouteNames
 from ..sources import Source
 from .discovery import Catalog
 from .history import first_token_median, rank_key, recent_stats, speed_median
@@ -32,6 +33,7 @@ class Registry:
         self.catalog = Catalog(load_sources, transport)
         self.records = RouteRecords(self.state_file, self.catalog)
         self.use = RouteUse()
+        self.names = RouteNames(data_dir)
         self._prices = PublicPrices(transport)
         self._judge = RouteJudge(self._prices)
         self._tasks: set[asyncio.Task] = set()
@@ -97,6 +99,9 @@ class Registry:
                 "tier": evaluated["tier"] or (imported_tier(state, key) if key else None),
                 "benchmark_tier": evaluated["tier"], "exact": route.exact, "direct": route.direct,
                 "catalog_name": route.catalog_name, "imported": smart_imported,
+                "choice": self.names.shown(route.router, route.model_id, route.catalog_name),
+                "names": sorted(self.names.exact(route.router, route.model_id, route.catalog_name,
+                                                 allow_flat=smart_imported)),
                 "available": route.available, "free_verified": evaluated["free_verified"],
                 "smart_eligible": evaluated["smart_eligible"], "qualified": evaluated["qualified"],
                 "pricing": evaluated["pricing"],
@@ -137,6 +142,7 @@ class Registry:
         now = time.time()
         found: dict[str, list[tuple[tuple, RouteEvidence]]] = {tier: [] for tier in tiers}
         stats: dict[RouteKey, tuple] = {}
+        named = any(tier not in TIERS for tier in tiers)
         for route in discovery.routes.values():
             if not route.available or route.upstream_id is None:
                 continue
@@ -146,9 +152,9 @@ class Registry:
                 continue
             if not for_probe and not evaluated["recent_success"]:
                 continue
-            fitting = [tier for tier in found if matches(tier, route.router, route.model_id, approval.tier,
-                                                         allow_flat=approval.imported,
-                                                         catalog_name=route.catalog_name)]
+            names = {approval.tier} | (self.names.exact(
+                route.router, route.model_id, route.catalog_name, allow_flat=approval.imported) if named else set())
+            fitting = [tier for tier in found if tier in names]
             if not fitting:
                 continue
             rank = rank_key(approval.key, evaluated["history"], now)

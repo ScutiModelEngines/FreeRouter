@@ -1,7 +1,7 @@
 """Which routes a benchmark may test, and in what order."""
 from __future__ import annotations
 
-from ..choices import LABELS, catalog_name_choice, matches
+from ..choices import LABELS
 from ..providers import PROVIDER_IDS
 from ..registry import TIERS, Registry, RouteEvidence, RouteKey
 from ..registry.model import _COMBO_ID, _valid_key_value
@@ -74,9 +74,7 @@ def routing_plan(rows: list[dict], eligible: list[dict], excluded: list[dict], *
     def identity(row: dict) -> tuple:
         return row["router"], row["model_id"], row["upstream_id"]
 
-    choices = {identity(row): {choice for choice in LABELS if matches(
-        choice, row["router"], row["model_id"], row["benchmark_tier"],
-        allow_flat=row.get("imported", False), catalog_name=row.get("catalog_name"))} for row in rows}
+    choices = {identity(row): {row["benchmark_tier"], *row["names"]} & LABELS.keys() for row in rows}
     ready = {choice for row in rows if row["smart_eligible"] for choice in choices[identity(row)]}
 
     def can_prepare(row: dict) -> bool:
@@ -102,7 +100,7 @@ def routing_plan(rows: list[dict], eligible: list[dict], excluded: list[dict], *
     # Display catalog spellings separately from strict matches used for routing and priorities.
     unverified_names = {}
     for row in rows:
-        name = catalog_name_choice(row["model_id"])
+        name = row["choice"]
         key = identity(row)
         if name in LABELS and name not in choices[key]:
             unverified_names[key] = name

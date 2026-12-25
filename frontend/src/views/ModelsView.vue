@@ -25,6 +25,6 @@ const named = computed(() => data.value?.named_models ?? [])
 
     <NamedModels :models="named" :loaded="!!data" :loading="loading" @open="dialog?.open($event, 'named')" @changed="load()" />
 
-    <RoutingDialog ref="dialog" :tiers="tiers" :named="named" :strategy="data?.strategy ?? []" :named-strategy="data?.named_strategy ?? []" />
+    <RoutingDialog ref="dialog" :tiers="tiers" :named="named" :strategy="data?.strategy ?? []" :named-strategy="data?.named_strategy ?? []" :reload="reload" />
   </div>
 </template>

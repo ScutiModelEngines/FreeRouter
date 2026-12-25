@@ -69,6 +69,7 @@ class TurnPlanner:
         tier = choice_of_public(body.get("model"))
         if tier is None:
             raise RouterError(400, "Unknown FreeModels selection.", final=True)
+        tier = self._registry.names.resolve(tier)
         # An ID without a pin goes upstream unchanged.
         records = await self._pins.get_many(scope, tool_ids(body))
         pinned_to = _pinned_route([records[item_id] for item_id in _trailing_ids(body) if item_id in records])

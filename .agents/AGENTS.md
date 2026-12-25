@@ -33,7 +33,7 @@ Modules in `src/freerouter/`, a folder for each part of the work:
 - `notifications.py` builds the bell's list from the saved provider checks and benchmark runs; only the times of the last read and clear are stored (`settings.db`).
 - `providers.py`, `sources.py`, `settings_db.py` - provider list, saved connections, encrypted settings. `atomic_file.py` writes a JSON file whole or not at all.
 - `auth.py`, `client_keys.py`, `web_request.py` - admin session, client keys, request checks. `admin_sessions.py` saves session digests so a restart keeps the sign-in.
-- `choices.py`, `pinned.py`, `views.py` - tiers and named models, the pinned ones, what the Models page shows.
+- `choices.py`, `pinned.py`, `views.py` - tiers and named models, the pinned ones, what the Models page shows. `spellings.py` gives the spellings of one model one name; `route_names.py` holds the routes and models that the admin moved to another named model (`Registry.names`), and only it decides which named models a route answers for.
 - A loop over every route (about 9,000) runs in `asyncio.to_thread`, never on the event loop: there it stops every request, chats included.
 - `stalls.py` - logs requests that start after 2 s (not model calls) and event loop freezes over 1 s with their code place; `/api/stalls` shows the last 100 since the start.
 - `fcc_admin.py` - `/admin/*` proxy to FreeClaudeCode; `freellmapi_admin.py` - FreeLLMAPI dashboard login.
@@ -63,7 +63,7 @@ Modules in `src/freerouter/`, a folder for each part of the work:
 - A session keeps its last route, for tiers and named models, while that route is within 10% success and 1.5x (or 2 s) first-token time of the best. Providers get a hashed session ID in `x-session-id`.
 - A request with tool results of a pinned route gets no second route while that route is asked.
 - A tier drops a route from its first choices when it writes at under half the best measured tok/s (answers of 100+ tokens).
-- State stays in `freemodels_registry.json`, `freemodels_pins.json` and `freemodels_pinned.json` in the data folder.
+- State stays in `freemodels_registry.json`, `freemodels_pins.json`, `freemodels_pinned.json` and `freemodels_names.json` in the data folder.
 - Tier evidence and tool-call pins are tied to a fingerprint of source name, URL and first key: changing one drops them. Removing the first account keeps the tiers (`registry.records.rebind`).
 - Media: embeddings never switch model; an OmniRoute model answers unasked only with `:free` in its ID (its zero token price hides image, audio and per-request prices), any other only when the user chose it; a priced one is never listed. `/v1/models` stays chat only unless `?kind=` asks, because ClaudeBridge offers every row as a chat model.
 - Pins and live routes are per client key and session.
