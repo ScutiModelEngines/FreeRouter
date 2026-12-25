@@ -35,7 +35,7 @@ test('named models distinguish available, limited, and unavailable without visib
   ]
   const group = mount(NamedGroup, { props: { title: 'Other', description: '', empty: '', choices: models, size: 20, loaded: true, loading: false, pinning: '', full: false } })
   const buttons = group.findAll('.row-open')
-  expect(buttons.map((button) => button.attributes('data-availability'))).toEqual(['available', 'limited', 'limited', 'unavailable'])
+  expect(group.findAll('.brief-content').map((row) => row.attributes('data-availability'))).toEqual(['available', 'limited', 'limited', 'unavailable'])
   expect(buttons.map((button) => button.attributes('aria-label'))).toEqual(['Model 0: available', 'Model 1: limited', 'Model 2: limited', 'Model 3: unavailable'])
   expect(group.get('tbody').text()).not.toMatch(/available|ready|limited/i)
   group.unmount()

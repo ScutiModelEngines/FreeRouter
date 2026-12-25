@@ -135,9 +135,9 @@ watch(filter, () => show(0))
       :pending-rows="Math.max(0, onPage.length - shown)" :empty="loaded ? (choices.length ? 'No model matches.' : empty) : undefined"
       :open="open" :actions="actions" :row-draggable="!pinning" @row-drag-start="start" @row-drag-end="emit('drag'); over = false">
       <template #identity="{ row }">
-        <BriefRowContent :icon="tierIcon(row)" :data-available="row.available ? '' : undefined">
+        <BriefRowContent :icon="tierIcon(row)" :data-availability="availability(row)">
           <button class="row-open" type="button" aria-haspopup="dialog" :title="tierLabel(row)"
-            :data-availability="availability(row)" :aria-label="`${tierLabel(row)}: ${availability(row)}`" @click="open(row)">{{ tierLabel(row) }}</button>
+            :aria-label="`${tierLabel(row)}: ${availability(row)}`" @click="open(row)">{{ tierLabel(row) }}</button>
           <span class="small muted">{{ summary(row) }}</span>
         </BriefRowContent>
       </template>
@@ -166,11 +166,10 @@ watch(filter, () => show(0))
 .named-table :deep(tbody td) { height: 56px; padding: 10px 0; }
 .named-table :deep(.data-table .data-actions) { padding: 0; }
 .named-table :deep(.table-empty) { margin: 0; }
-.named-table :deep(.brief-badge .icon) { color: var(--muted); }
-.named-table :deep([data-available] .brief-badge .icon),
-.named-table :deep(.row-open[data-availability=available]) { color: var(--positive); }
-.named-table :deep(.row-open[data-availability=limited]) { color: var(--warning); }
-.named-table :deep(.row-open[data-availability=unavailable]) { color: var(--muted); }
+.named-table :deep([data-availability=available]) { --model-tone: var(--positive); }
+.named-table :deep([data-availability=limited]) { --model-tone: var(--warning); }
+.named-table :deep([data-availability] :is(.row-open, .brief-badge .icon)) { color: var(--model-tone, var(--muted)); }
+.named-table :deep([data-availability] .row-open) { transition: transform 80ms; }
 .named-group[data-pinned] :deep(.row-actions .icon-button:not(:disabled)) { color: var(--accent); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 0; }
 .pager > span { text-align: center; }
