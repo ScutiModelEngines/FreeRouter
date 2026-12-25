@@ -190,6 +190,38 @@ async def test_a_slow_route_is_asked_once_more_when_the_others_are_limited(servi
     assert ("slow but here" in answer.text) if wakes else answer.status_code == 502
 
 
+READ = {"name": "read", "description": "d", "input_schema": {
+    "type": "object", "properties": {"path": {"type": "string"}, "all": {"type": "boolean"}}, "required": ["path"]}}
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize("parts, moves", [
+    (('{"pa', 'th": "a.txt",', ' "all": false}'), True),
+    (('{"path": "a.txt", "other": 1}',), False),  # not an input of the tool
+    (('{"all": false}',), False),  # a required field is missing
+    (('{"path": "a.txt"} is the input',), False),
+    (("plain ", "answer"), False)])
+async def test_a_tool_call_sent_as_text_moves_to_the_next_route(service, stream, parts, moves):
+    thinking = {"reasoning_content": "I should read it."}
+    service.answers = {"omni.invalid": lambda _: sse(thinking, *({"content": part} for part in parts)),
+                       "free.invalid": lambda _: sse({"content": "from free"})}
+    answer = await service.ask(stream=stream, tools=[READ])
+    if stream:
+        text = "".join(event["delta"].get("text", "") for event in events(answer)
+                       if event["type"] == "content_block_delta")
+    else:
+        text = answer.json()["content"][0]["text"]
+    assert text == ("from free" if moves else "".join(parts))
+    assert len(service.asked) == (2 if moves else 1)
+
+
+async def test_a_tool_call_sent_as_text_by_the_last_route_is_passed_on(service):
+    lost = '{"path": "a.txt"}'
+    service.answers = {host: lambda _: sse({"content": lost}) for host in MODEL}
+    answer = await service.ask(tools=[READ])
+    assert answer.json()["content"][0]["text"] == lost and len(service.asked) == 2
+
+
 async def test_all_routes_limited_gives_the_error_with_its_wait(service):
     limited = lambda _: httpx.Response(429, headers={"retry-after": "300"}, json={})  # noqa: E731
     service.answers = {"omni.invalid": limited, "free.invalid": limited}

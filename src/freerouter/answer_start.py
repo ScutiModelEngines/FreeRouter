@@ -33,7 +33,7 @@ def _failure(router: str, chunk: dict, headers: httpx.Headers) -> RouterError:
     return RouterError(502, f"The {router} connection answered with an error instead of a message.")
 
 
-async def _replay(head: list[dict], rest: AsyncIterator[dict]) -> AsyncIterator[dict]:
+async def replay(head: list[dict], rest: AsyncIterator[dict]) -> AsyncIterator[dict]:
     async with aclosing(rest):
         for chunk in head:
             yield chunk
@@ -54,7 +54,7 @@ async def started_answer(router: str, response: httpx.Response) -> AsyncIterator
             raise RouterError(502, f"The {router} connection sent an empty answer.")
         if head[-1].get("error") is not None:
             raise _failure(router, head[-1], response.headers)
-        return _replay(head, rest)
+        return replay(head, rest)
     except BaseException as error:
         with anyio.CancelScope(shield=True):
             await rest.aclose()
