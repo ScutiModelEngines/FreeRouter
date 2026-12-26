@@ -6,15 +6,19 @@ import type { Slice } from './format'
 
 const props = defineProps<{ title: string; icon: string; slices: Slice[]; /** What the whole counts. */ unit: string }>()
 const GAP = 1.2
+/** A tiny slice still shows. */
+const THIN = 1
 const at = ref<number | null>(null)
 const total = computed(() => sum(props.slices.map((slice) => slice.value)))
-/** Each arc in hundredths of the ring. */
+/** Each arc in hundredths of the ring. Half a gap on both sides: an arc that touches the seam of the circle gets a spike there. */
 const arcs = computed(() => {
   const gap = props.slices.filter((slice) => slice.value).length > 1 ? GAP : 0
+  const shares = props.slices.map(({ value }) => value && Math.max(value / total.value * 100, gap + THIN))
+  const all = sum(shares)
   let from = 0
-  return props.slices.map((slice) => {
-    const size = slice.value / total.value * 100
-    const arc = { color: slice.color, start: from, size: slice.value ? Math.max(size - gap, .5) : 0 }
+  return props.slices.map((slice, index) => {
+    const size = shares[index] / all * 100
+    const arc = { color: slice.color, start: from + gap / 2, size: size && size - gap }
     from += size
     return arc
   })

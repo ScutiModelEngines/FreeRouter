@@ -82,9 +82,9 @@ function saved() {
         <ConnectionCard v-for="link in links" :key="link.connection.id" v-bind="link" :run="() => run(link.connection.id)" @edit="edit(link.connection)" />
         <template v-if="!links && !error">
           <div v-for="id in PROVIDER_IDS" :key="id" class="skeleton" />
-          <p class="sr-only" role="status">Loading connections…</p>
         </template>
       </div>
+      <p v-if="!links && !error" class="sr-only" role="status">Loading connections…</p>
     </div>
     <LoginCard />
 
@@ -99,11 +99,14 @@ function saved() {
 .ready { min-height: 1lh; font-variant-numeric: tabular-nums; }
 .ready strong { font-size: 20px; }
 .primary { min-width: 104px; }
-/* Four, two or one per row, so the four providers never leave a hole. */
+/* Three, two or one per row; a card without a neighbour takes the whole row, so no row leaves a hole. */
 .links { container-type: inline-size; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
-@container (min-width: 560px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (min-width: 1140px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 560px) and (max-width: 899px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container (min-width: 900px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 @media (max-width: 767px) { .ready { flex: 1; } .summary .grow { flex-basis: 100%; } .skeleton { min-height: 326px; } }
 </style>
