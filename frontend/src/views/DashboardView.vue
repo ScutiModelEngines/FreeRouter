@@ -8,7 +8,9 @@ import { PROVIDER_IDS, useApi, usePoll, when } from '../dashboard/util'
 import HomeModels from '../freemodels/HomeModels.vue'
 import RoutingDialog from '../freemodels/RoutingDialog.vue'
 import { useStatus } from '../freemodels/useStatus'
+import CardCarousel from '../ui/CardCarousel.vue'
 import Icon from '../ui/Icon.vue'
+import { narrow } from '../ui/narrow'
 import { portrait } from '../ui/portrait'
 import '../dashboard/pages.css'
 import { useProblem } from '../notifications/problems'
@@ -50,7 +52,10 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
     <h2 class="sr-only">Providers</h2>
     <p v-if="loading" class="sr-only" role="status">Loading the dashboard…</p>
     <DownWarning v-if="down.length" :providers="down" />
-    <div class="dash-tiles">
+    <CardCarousel v-if="narrow" class="dash-carousel" label="Providers" :items="ids" :waiting="loading">
+      <template #default="{ item }"><ProviderTile :id="item" :loading="loading" :provider="provider(item)" /></template>
+    </CardCarousel>
+    <div v-else class="dash-tiles">
       <div class="dash-grid">
         <ProviderTile v-for="id in ids" :id="id" :key="id" :loading="loading" :provider="provider(id)" />
       </div>
