@@ -18,15 +18,25 @@ from freerouter.errors import RouterError
 from freerouter.gateway import Gateway
 from freerouter.previews import Previews
 from freerouter.benchmark.run import BenchmarkRun
+from freerouter.benchmark.tasks import TASKS, question, right_answers
 from freerouter.registry import RouteEvidence, RouteKey
 from freerouter.route_names import RouteNames
 
 BASE = "/api/freemodels/benchmark"
 
 
+def solutions(messages, wrong=0):
+    """The answers to the tasks of whichever tier is asked; empty for any other request."""
+    tier = next((tier for tier in TASKS if messages[-1]["content"] == question(tier)), None)
+    return tier and "I count first.\n" + "\n".join(
+        f"{number}: {'no idea' if number <= wrong else answer}" for number, (_, answer) in enumerate(TASKS[tier], 1))
+
+
 def passes(request):
-    """A model that calls the probe tool, then repeats the tool result."""
+    """A model that calls the probe tool, repeats the tool result, and solves the tasks."""
     messages = json.loads(request.content)["messages"]
+    if solved := solutions(messages):
+        return sse({"content": solved})
     if messages[-1]["role"] == "tool":
         return sse({"content": messages[-1]["content"]})
     return sse({"tool_calls": [{"index": 0, "id": "up_1", "type": "function",
@@ -71,8 +81,8 @@ async def finished(bench, run_id):
 async def test_preview_calls_no_model_and_checks_its_limits(bench):
     made = (await preview(bench)).json()
     assert {row["model_id"] for row in made["eligible"]} == set(MODEL.values())
-    assert made["max_generation_requests"] == 8 and not bench.asked
-    for bad in ({"parallel": 17}, {"parallel": True}, {"max_requests": 1}, {"timeout_seconds": 0},
+    assert made["max_generation_requests"] == 12 and not bench.asked
+    for bad in ({"parallel": 17}, {"parallel": True}, {"max_requests": 2}, {"timeout_seconds": 0},
                 {"routers": ["nobody"]}, {"include_assumed": False, "allow_assumed_smart": True}):
         assert (await preview(bench, **bad)).status_code == 400, bad
 
@@ -142,8 +152,8 @@ async def test_a_disabled_route_is_tested_only_when_asked_and_never_joins_smart(
 
 async def test_request_cap_is_never_passed(bench):
     bench.answers = {"omni.invalid": passes, "free.invalid": passes}
-    state = await finished(bench, await start(bench, max_requests=2))
-    assert state["attempted"] == len(bench.asked) == 2 and len(state["results"]) == 1
+    state = await finished(bench, await start(bench, max_requests=3))
+    assert state["attempted"] <= 3 and len(bench.asked) == state["attempted"] and len(state["results"]) == 1
 
 
 @pytest.mark.parametrize("restart", [False, True])
@@ -296,3 +306,41 @@ async def test_an_unknown_price_needs_the_word_of_the_admin_and_a_pass(bench, mo
     assert not await registry.eligible("heavy")  # tested, but not let into Smart
     await finished(bench, await start(bench, routes=[route], allow_assumed_smart=True))
     assert [item.key.model_id for item in await registry.eligible("heavy")] == [route["model_id"]]
+    key = RouteKey(**route)
+    assert await registry.records.withdraw_free(key) and not await registry.records.withdraw_free(key)
+    registry.catalog.invalidate()
+    assert not await registry.eligible("heavy")
+
+
+def test_answers_to_the_tasks_are_read_leniently_and_the_last_one_counts():
+    assert right_answers("light", "1: 12\nWait.\n**1:** `16`\n2) .PDF\n3. 9") == 3
+    assert right_answers("light", "16, pdf, 9") == 0
+    assert all(right_answers(tier, solutions([{"content": question(tier)}])) == 3 for tier in TASKS)
+
+
+@pytest.mark.parametrize("wrong, chosen, passed", [(1, False, True), (2, False, False), (2, True, True)])
+async def test_a_route_that_fails_the_tasks_of_its_tier_does_not_pass(bench, wrong, chosen, passed):
+    def answer(request):
+        messages = json.loads(request.content)["messages"]
+        solved = solutions(messages, wrong)
+        return sse({"content": solved}) if solved else passes(request)
+
+    model = MODEL["omni.invalid"]
+    await give_tier(bench.registry, "omniroute", model, "heavy", assumed=True)
+    if chosen:
+        await bench.registry.names.set_tier("alpha", "heavy")
+    bench.answers = dict.fromkeys(MODEL, answer)
+    state = await finished(bench, await start(bench, routers=["omniroute"]))
+    [row] = state["results"]
+    assert (row["passed"], row["tasks"], row["attempts"]) == (passed, 3 - wrong, 3)
+    assert row["error"] == (None if passed else "Solved 1 of 3 small tasks for Heavy; 2 are needed.")
+
+
+async def test_a_route_that_gives_no_answer_to_the_tasks_still_passes(bench):
+    def answer(request):
+        return httpx.Response(500) if solutions(json.loads(request.content)["messages"]) else passes(request)
+
+    await give_tier(bench.registry, "omniroute", MODEL["omni.invalid"], "heavy", assumed=True)
+    bench.answers = dict.fromkeys(MODEL, answer)
+    [row] = (await finished(bench, await start(bench, routers=["omniroute"])))["results"]
+    assert row["passed"] and row["tasks"] is None

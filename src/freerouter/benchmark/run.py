@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from ..registry import RouteEvidence, RouteKey
 
 BENCHMARK_PARALLEL = 4
+ROUTE_REQUESTS = 3  # the most one test of a route sends: tool call, tool result, tasks
 _PLAN_FIELDS = ("timeout_seconds", "allow_assumed_smart", "full_sweep", "include_disabled")
 _SAVED_FIELDS = ("id", "state", "attempted", "max_requests", "parallel", "started_at", "finished_at", "paused_s",
                  "results")
@@ -48,7 +49,7 @@ class BenchmarkRun:
                 if (item.key.router, item.key.model_id, item.key.upstream_id) not in settled]
 
     def can_continue(self) -> bool:
-        return (self.state != "running" and (self.full_sweep or self.max_requests - self.attempted >= 2)
+        return (self.state != "running" and (self.full_sweep or self.max_requests - self.attempted >= ROUTE_REQUESTS)
                 and bool(self.remaining()))
 
     def saved(self) -> dict:

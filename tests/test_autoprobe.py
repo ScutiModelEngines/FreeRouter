@@ -1,4 +1,4 @@
-"""Automatic probes: only due, verified-free routes, inside the daily budget."""
+"""Automatic probes: only due routes, inside the daily budget."""
 import asyncio
 
 import httpx
@@ -51,6 +51,27 @@ async def test_only_a_failed_verified_route_is_probed_until_the_budget_ends(tmp_
     assert status["used_today"] == 2 and status["results"][0]["model_id"] == VERIFIED
     await probes.configure(False, 100)
     assert await probes.run_once() is None
+
+
+async def test_a_route_free_by_the_users_word_is_probed_only_to_bring_it_back(tmp_path, monkeypatch):
+    registry = Registry(tmp_path, lambda: SOURCES, httpx.MockTransport(upstream))
+    await give_tier(registry, "freellmapi", ASSUMED, assumed=True)
+    probed = []
+
+    async def probe(registry, gateway, run, evidence):
+        probed.append(evidence.key.model_id)
+        return {"model_id": evidence.key.model_id, "passed": True}
+
+    monkeypatch.setattr(autoprobe, "probe_route", probe)
+    for name in ("STALE_AGE", "FAILED_AGE"):
+        monkeypatch.setattr(autoprobe, name, -1)
+    probes = autoprobe.AutoProbe(registry, None, SettingsDb(tmp_path), lambda: False)
+    assert await probes.run_once() is None  # it works, however old its pass is
+    [evidence] = await registry.eligible("light")
+    await registry.records.record_probe(evidence.key, passed=False, first_ms=None, total_ms=1)
+    assert await probes.run_once() is None  # once a day is enough
+    monkeypatch.setattr(autoprobe, "USER_FREE_AGE", -1)
+    assert await probes.run_once() and probed == [ASSUMED]
 
 
 async def test_a_manual_benchmark_stops_a_running_probe(tmp_path, monkeypatch):

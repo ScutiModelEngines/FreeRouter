@@ -57,6 +57,7 @@ const COLUMNS: Column<BenchmarkResult>[] = [
   { id: 'requests', label: 'Requests', width: 90, text: (result) => result.attempts ?? 0 },
   { id: 'call', label: 'Tool call', width: 90, text: (result) => result.tool_call ? 'Yes' : 'No' },
   { id: 'answer', label: 'Tool result', width: 100, text: (result) => result.tool_result ? 'Yes' : 'No' },
+  { id: 'tasks', label: 'Tasks', width: 80, text: (result) => result.tasks == null ? 'None' : `${result.tasks} of 3` },
 ]
 
 defineExpose({ focus: () => statusLine.value?.focus() })
@@ -67,7 +68,7 @@ defineExpose({ focus: () => statusLine.value?.focus() })
     <header class="bench-head">
       <div>
         <h3 :id="id">{{ title }}</h3>
-        <p class="small muted">Each route must make a tool call and use the tool result.</p>
+        <p class="small muted">Each route must make a tool call, use the tool result, and solve 2 of 3 small tasks of its tier.</p>
       </div>
       <slot />
     </header>

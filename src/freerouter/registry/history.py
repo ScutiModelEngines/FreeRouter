@@ -7,15 +7,25 @@ import statistics
 from .model import OBSERVATION_TTL, RouteKey
 
 
+FAILED_TESTS = 3  # failures in a row that make a route useless
+FAILED_TRIES = 10  # the same with timeouts, which may only mean a slow hour
+OLD_RESULTS = 5  # results that rank a route nobody used lately
+
+
 def recent(history: list[dict], now: float) -> list[dict]:
-    return [item for item in history
-            if item["kind"] != "learning" and now - OBSERVATION_TTL <= item.get("at", 0.0) <= now]
+    """The results that rank a route: those of the last days, else its latest ones. Labels of the user always count."""
+    results = [item for item in history if item["kind"] not in ("learning", "label") and item["at"] <= now]
+    fresh = [item for item in results if item["at"] >= now - OBSERVATION_TTL]
+    return [item for item in history if item["kind"] == "label"] + (fresh or results[-OLD_RESULTS:])
 
 
-def recent_success(history: list[dict], now: float) -> bool:
-    # A timeout says the route was slow once, not that it stopped working.
-    seen = [item for item in recent(history, now) if item["kind"] != "timeout"]
-    return bool(seen and seen[-1]["passed"])
+def still_works(history: list[dict]) -> bool:
+    """Only results take a route out, never the age of its last pass."""
+    tries = [item for item in history if item["kind"] not in ("learning", "label")]
+    tests = [item for item in tries if item["kind"] != "timeout"]
+    if len(tries) >= FAILED_TRIES and not any(item["passed"] for item in tries[-FAILED_TRIES:]):
+        return False
+    return any(item["passed"] for item in tests[-FAILED_TESTS:])
 
 
 def recent_stats(history: list[dict], now: float) -> tuple[bool, float, float]:

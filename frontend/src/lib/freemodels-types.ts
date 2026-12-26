@@ -9,6 +9,8 @@ export interface BenchmarkResult {
   passed?: boolean;
   tool_call?: boolean;
   tool_result?: boolean;
+  /** Right answers of 3; null when the tasks were not asked or not answered. */
+  tasks?: number | null;
   attempts?: number;
   first_ms?: number | null;
   total_ms?: number | null;

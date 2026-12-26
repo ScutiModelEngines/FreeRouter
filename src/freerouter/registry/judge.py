@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..choices import named_tier
 from ..providers import PROVIDER_IDS
 from ..route_names import RouteNames
-from .history import recent_success
+from .history import still_works
 from .model import OPENROUTER_PRICING_URL, PRICING_TTL, TIERS, RouteEvidence, RouteKey, _CatalogRoute, _key_id
 from .prices import PublicPrices
 
@@ -97,12 +97,13 @@ class RouteJudge:
         history = state["local"].get(key_id, []) if key_id is not None else []
         if chosen_tier:  # the admin's tier makes a pass from before it count
             history = [{**item, "kind": "probe"} if item["kind"] == "learning" else item for item in history]
-        works = recent_success(history, now)
+        works = still_works(history)
         cooldown_until = _cooldown_until(state, route)
         cooled = cooldown_until > now
         return {
             "approval": approval, "tier": tier, "history": history,
-            "free_verified": bool(route.available and verified), "recent_success": works,
+            "free_verified": bool(route.available and verified), "works": works,
+            "failing": not works and any(item["kind"] != "learning" for item in history),
             "cooled": cooled, "cooldown_until": cooldown_until,
             "qualified": bool(approval and works),
             "smart_eligible": bool(approval and works and not cooled),

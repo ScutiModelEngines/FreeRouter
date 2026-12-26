@@ -79,13 +79,15 @@ class SessionLog:
             await self._drain()
 
     async def _fill(self) -> None:
-        """Count older turns once, in small batches between the normal writes."""
+        """Count and encrypt older turns once, in small batches between the normal writes."""
         after: int | None = 0
         try:
             while after is not None and not self._closing:
                 after = await asyncio.to_thread(self._store.fill_stats, after)
+            while not self._closing and await asyncio.to_thread(self._store.seal_old):
+                pass
         except Exception as error:
-            log.warning("Counting older session records failed: %s", type(error).__name__)
+            log.warning("Updating older session records failed: %s", type(error).__name__)
 
     async def _run(self) -> None:
         await self._prune()

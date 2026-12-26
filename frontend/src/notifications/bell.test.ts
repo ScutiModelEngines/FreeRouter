@@ -19,15 +19,15 @@ test('the bell counts new notifications, marks them read when opened and clears 
   const page = mount(NotificationBell, { attachTo: document.body, global: { plugins: [router], provide: { [transportKey as symbol]: { ...fake, putNotifications: put } } } })
   await flushPromises()
   const bell = page.get('.bell')
-  expect(bell.attributes('aria-label')).toBe('Notifications, 2 new')
-  expect(page.findAll('li a').map((link) => link.attributes('href'))).toEqual(['/dashboard/omniroute', '/benchmark/history?run=bench_demo0', '/dashboard/openllm'])
+  expect(bell.attributes('aria-label')).toBe('Notifications, 3 new')
+  expect(page.findAll('li a').map((link) => link.attributes('href'))).toEqual(['/benchmark', '/dashboard/omniroute', '/benchmark/history?run=bench_demo0', '/dashboard/openllm'])
 
   const newest = (await fake.getNotifications()).notifications[0].at
   const toggled = Object.assign(new Event('toggle'), { newState: 'open' })
   put.mockRejectedValueOnce(new Error('offline'))
   page.get('.notifications').element.dispatchEvent(toggled)
   await flushPromises()
-  expect(bell.attributes('aria-label')).toBe('Notifications, 2 new') // not saved, so still new
+  expect(bell.attributes('aria-label')).toBe('Notifications, 3 new') // not saved, so still new
   page.get('.notifications').element.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }))
   await flushPromises()
   page.get('.notifications').element.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }))

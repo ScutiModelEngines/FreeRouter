@@ -1,13 +1,15 @@
 """A provider's model list as routes."""
 from __future__ import annotations
 
+from ..sources import OPENLLM_FREE_MODELS
 from .catalog_rows import (_alias_targets, _explicit_upstream, _metadata_upstream, _normalise_routes_payload,
                            _not_a_chat_model, _pool_of, _row_available, _service_tier, _source_free_state,
                            _upstream_of)
 from .model import _CatalogRoute, _COMBO_ID, _valid_key_value
 
 
-def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[str, _CatalogRoute]:
+def _parse_catalog(router: str, payload: object, combo_names: set[str],
+                   free_models: frozenset[str] = OPENLLM_FREE_MODELS) -> dict[str, _CatalogRoute]:
     rows = _normalise_routes_payload(payload)
     if rows is None:
         return {}
@@ -37,7 +39,7 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
             continue
         available = _row_available(row)
         tier = _service_tier(row)
-        free_state = _source_free_state(router, model_id, row)
+        free_state = _source_free_state(router, model_id, row, free_models)
         pool = _pool_of(row)
         if is_alias:
             if target is None or target == model_id:

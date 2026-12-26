@@ -13,10 +13,11 @@ from ..registry import Registry, RouteKey
 from ..registry.model import PRICING_TTL
 from .log import BenchmarkLog
 from .plan import routing_plan, validate_routes
-from .run import BenchmarkRun
+from .run import ROUTE_REQUESTS, BenchmarkRun
 from .runner import BenchmarkRunner
 
 MAX_RUNS = 32
+SWEEP_REQUESTS = 2 * ROUTE_REQUESTS  # a limited route is tried once more
 ROUTE_FIELDS = ("router", "model_id", "upstream_id")
 
 
@@ -86,10 +87,10 @@ class Benchmarks:
             include_ready=full_sweep, include_unavailable=True, include_disabled=plan.include_disabled,
             only_routers=plan.only_routers)
         eligible_count = len(eligible)
-        limit = eligible_count if full_sweep else plan.max_requests // 2
+        limit = eligible_count if full_sweep else plan.max_requests // ROUTE_REQUESTS
         eligible, coverage = routing_plan(rows, eligible, excluded, limit=limit,
                                           automatic=automatic, allow_assumed_smart=plan.allow_assumed_smart)
-        request_ceiling = len(eligible) * (4 if full_sweep else 2)
+        request_ceiling = len(eligible) * (SWEEP_REQUESTS if full_sweep else ROUTE_REQUESTS)
         deferred = eligible_count - len(eligible)
         identities = [{key: row[key] for key in ROUTE_FIELDS} for row in eligible]
         keys = [RouteKey(**row) for row in identities]
@@ -155,7 +156,7 @@ class Benchmarks:
             raise RouterError(409, "A FreeModels benchmark is already running.")
         run.routes = [fresh.get(item.key, item) for item in run.routes]
         if run.full_sweep:
-            run.max_requests = run.attempted + 4 * len(remaining)
+            run.max_requests = run.attempted + SWEEP_REQUESTS * len(remaining)
         run.reopen()
         self._launch(run)
         return run.snapshot()

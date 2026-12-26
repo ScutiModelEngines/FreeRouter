@@ -79,6 +79,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     saveConnection: (id, fields) => put('connections/' + part(id), fields),
     addAccount: (id, fields) => post(`connections/${part(id)}/accounts`, fields),
     removeAccount: (id, accountId) => remove(`connections/${part(id)}/accounts/${part(accountId)}`),
+    putOpenLlmFreeModels: (models) => put('connections/openllm/free-models', { models }),
     testConnection: (id, signal) => post(`connections/${part(id)}/test`, undefined, signal),
 
     getOverview: (signal) => get('overview', signal),
@@ -95,6 +96,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     moveFreeModels: (what, to) => put('freemodels/name', { ...what, to }),
     putFreeModelsTier: (id, tier) => put('freemodels/tier', { id, tier }),
     putFreeModelsEvidence: (evidence) => put('freemodels/evidence', evidence),
+    withdrawFreeModelsRoute: (route) => post('freemodels/evidence/withdraw', route),
     renewFreeModelsEvidence: () => post('freemodels/evidence/renew', {}),
     previewFreeModelsBenchmark: (routes, maxRequests, timeoutSeconds, options, signal) =>
       post('freemodels/benchmark/preview', {

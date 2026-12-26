@@ -7,11 +7,14 @@ from seed import give_tier
 from api_site import GEMINI, PASSWORD
 
 from freerouter.api import freemodels
+from freerouter.events import Events
 from freerouter.provider_checks.history import ProviderHistory
 from freerouter.provider_checks.watch import ProviderWatch
 from freerouter.providers import PROVIDER_IDS
 from freerouter.registry import RouteEvidence, RouteKey
 from freerouter.route_names import RouteNames
+from freerouter.settings_db import SettingsDb
+from freerouter.tier_watch import TierWatch
 
 
 @pytest.mark.parametrize("up", [True, False])
@@ -29,8 +32,8 @@ async def test_the_watch_saves_connected_providers_only(site, tmp_path):
     await site.connect_omniroute()
     saved = await site.client.put("/api/connections/freeclaudecode", json={"url": "http://fcc:80", "key": "mock-key"})
     assert saved.status_code == 204
-    history = ProviderHistory(tmp_path)
-    await ProviderWatch(site.registry, site.sources.load, site.http, history).run_once()
+    history, settings = ProviderHistory(tmp_path), SettingsDb(tmp_path)
+    await ProviderWatch(site.registry, site.sources.load, site.http, history, TierWatch(settings, Events(settings))).run_once()
     found = {item["name"]: item for item in history.series(0, 1e12, 1)["providers"]}
     assert set(found) == {"omniroute", "freeclaudecode"}
     assert (found["omniroute"]["healthy"], found["omniroute"]["cooled"]) == ([1], [0])
@@ -72,7 +75,7 @@ async def test_every_other_route_needs_a_session_and_the_ui_header(site):
                 site.client.cookies.update(cookies)
                 answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
                 assert answer.status_code == 403, (method, path)
-    assert checked == 22
+    assert checked == 24
 
 
 async def test_first_password_then_sign_in_and_out(site):
@@ -323,3 +326,24 @@ async def test_pins_and_the_freellmapi_switch(site):
 def test_the_models_page_data_is_the_same_json_when_encoded_row_by_row():
     data = {"candidates": [{"id": "é/\"x", "at": 1.5, "tier": None}, {}], "models": [], "admin_login": False}
     assert json.loads(freemodels._encoded(data)) == data
+
+
+async def test_the_free_list_of_openllm_decides_which_of_its_models_are_free(site):
+    await site.sign_in()
+    assert (await site.client.put("/api/connections/openllm", json={"url": "https://www.openllm.sh", "key": "mock-key"})
+            ).status_code == 204
+    path = "/api/connections/openllm/free-models"
+
+    async def free():
+        routes = (await site.registry.catalog.discover()).routes.values()
+        return [route.free_state for route in routes if route.router == "openllm"]
+
+    assert await free() == [None]
+    assert (await site.client.put(path, json={"models": ["openllm/some-model"]})).status_code == 204
+    assert await free() == ["yes"]
+    row = next(row for row in (await site.client.get("/api/connections")).json() if row["id"] == "openllm")
+    assert row["free_models"] == ["openllm/some-model"]
+    for bad in ("openllm/some-model", [""], [1], ["a "], ["a"] * 201):
+        assert (await site.client.put(path, json={"models": bad})).status_code == 400, bad
+    assert (await site.client.put(path, json={"models": []})).status_code == 204
+    assert await free() == [None]

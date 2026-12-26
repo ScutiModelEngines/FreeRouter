@@ -11,7 +11,7 @@ from ..gateway import Gateway
 from ..registry import NO_EXPIRY, Registry, RouteEvidence
 from .log import BenchmarkLog
 from .probe import probe_route, probe_status
-from .run import BenchmarkRun
+from .run import ROUTE_REQUESTS, BenchmarkRun
 
 BENCHMARK_ROUTE_RETRIES = 1
 
@@ -49,8 +49,8 @@ class _RouteQueue:
     async def _start_probes(self) -> None:
         run, pending = self._run, self._pending
         while len(self._active) < run.parallel and pending and not run.cancelled:
-            # Reserve two requests for every active worker so a capped run never overshoots.
-            if run.max_requests - run.attempted - 2 * len(self._active) < 2:
+            # Reserve the requests of every active worker so a capped run never overshoots.
+            if run.max_requests - run.attempted - ROUTE_REQUESTS * len(self._active) < ROUTE_REQUESTS:
                 return
             index = next((i for i, (evidence, _) in enumerate(pending)
                           if (evidence.key.router, evidence.key.upstream_id) not in self._busy), None)

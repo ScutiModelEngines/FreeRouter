@@ -1,4 +1,4 @@
-"""One benchmark probe: a synthetic streaming tool call and the answer to its result."""
+"""One benchmark probe: a synthetic streaming tool call, the answer to its result, and a few small tasks."""
 from __future__ import annotations
 
 import asyncio
@@ -11,12 +11,14 @@ import anyio
 
 from .. import protocol
 from ..answer_start import says_nothing
+from ..choices import LABELS
 from ..errors import RouterError
 from ..gateway import Gateway
 from ..limits import cooldown_until, is_exhaustion, rate_error
 from ..registry import Registry, RouteEvidence
 from ..streaming import chat_events
 from .run import BenchmarkRun
+from .tasks import NEEDED, TASKS, question, right_answers
 
 PROBE_TOOL = "freemodels_probe"
 
@@ -49,21 +51,23 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
     started = time.monotonic()
     result: dict[str, Any] = {
         "router": route.router, "model_id": route.model_id, "upstream_id": route.upstream_id,
-        "passed": False, "tool_call": False, "tool_result": False, "attempts": 0,
+        "passed": False, "tool_call": False, "tool_result": False, "tasks": None, "attempts": 0,
         "benchmark_only": evidence.benchmark_only,
         "first_ms": None, "total_ms": None, "rate_limited": False, "timed_out": False,
         "requeued": False, "cooldown_until": None, "error": None,
     }
     first_ms: float | None = None
+    tested_ms: float | None = None  # without the tasks, whose length says nothing about the speed of the route
 
     def finish() -> dict:
         result["first_ms"] = first_ms
-        result["total_ms"] = _elapsed_ms(started)
+        result["total_ms"] = tested_ms or _elapsed_ms(started)
         return result
 
     async def record(passed: bool) -> None:
         try:
-            await registry.records.record_probe(route, passed=passed, first_ms=first_ms, total_ms=_elapsed_ms(started),
+            await registry.records.record_probe(route, passed=passed, first_ms=first_ms,
+                                        total_ms=tested_ms or _elapsed_ms(started),
                                         benchmark_only=evidence.benchmark_only)
         except Exception:
             pass
@@ -125,6 +129,17 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
             result["tool_result"] = True
         except (TimeoutError, RouterError) as error:
             return await fail(error)
+        tested_ms = _elapsed_ms(started)
+        if evidence.tier and not run.cancelled and run.attempted < run.max_requests:
+            run.attempted += 1
+            result["attempts"] = 3
+            right = result["tasks"] = await _right_answers(gateway, evidence, timeout)
+            # The tier the admin chose stays: the tasks are then only shown.
+            if right is not None and right < NEEDED and await registry.chosen_tier(route) is None:
+                result["error"] = (f"Solved {right} of {len(TASKS[evidence.tier])} small tasks for "
+                                   f"{LABELS[evidence.tier]}; {NEEDED} are needed.")
+                await record(False)
+                return finish()
         result["passed"] = True
         await record(True)
         return finish()
@@ -134,6 +149,23 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
         result["error"] = "The probe failed."
         await record(False)
         return finish()
+
+
+async def _right_answers(gateway: Gateway, evidence: RouteEvidence, timeout: int) -> int | None:
+    """None when the route gave no complete answer: it did pass the tool test, so that alone does not fail it."""
+    body = {"max_tokens": 4096, "messages": [{"role": "user", "content": question(evidence.tier)}]}
+    try:
+        reply, _ = await _turn(gateway, evidence, protocol.to_chat(
+            body, model_id=evidence.key.model_id, upstream_tool_ids={}), timeout, "toolu_probe_tasks")
+    except TimeoutError:
+        return None
+    except RouterError as error:
+        if error.status == 429:
+            await gateway.record_failure(evidence.key, error, None)
+        return None
+    if reply["stop_reason"] != "end_turn":
+        return None
+    return right_answers(evidence.tier, "".join(block["text"] for block in reply["content"] if block["type"] == "text"))
 
 
 def _elapsed_ms(started: float) -> float:

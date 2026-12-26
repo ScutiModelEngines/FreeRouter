@@ -6,14 +6,14 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from ..auth import Auth
-from ..benchmark.run import BENCHMARK_PARALLEL
+from ..benchmark.run import BENCHMARK_PARALLEL, ROUTE_REQUESTS
 from ..benchmark.service import ROUTE_FIELDS, Benchmarks, PlanRequest
 from ..errors import RouterError
 from ..providers import PROVIDER_IDS
 from ..web_request import NO_STORE, body_fields, require_ui
 
 MAX_BENCH_ROUTES = 200
-MAX_MAX_REQUESTS = 200
+MAX_MAX_REQUESTS = 201
 MAX_TIMEOUT = 600
 MAX_PARALLEL = 16
 
@@ -46,8 +46,8 @@ async def _plan(request: Request) -> PlanRequest:
             raise RouterError(400, "Each route needs router, model_id and upstream_id strings.")
         if item not in parsed_routes:
             parsed_routes.append(item)
-    if not full_sweep and (type(max_requests) is not int or not 2 <= max_requests <= MAX_MAX_REQUESTS):
-        raise RouterError(400, f"max_requests must be null or an integer from 2 to {MAX_MAX_REQUESTS}.")
+    if not full_sweep and (type(max_requests) is not int or not ROUTE_REQUESTS <= max_requests <= MAX_MAX_REQUESTS):
+        raise RouterError(400, f"max_requests must be null or an integer from {ROUTE_REQUESTS} to {MAX_MAX_REQUESTS}.")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= MAX_TIMEOUT:
         raise RouterError(400, f"timeout_seconds must be an integer from 1 to {MAX_TIMEOUT}.")
     only_routers = body.get("routers")

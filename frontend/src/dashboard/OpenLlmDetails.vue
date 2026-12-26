@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { OverviewProvider } from '../api/api'
 import Icon from '../ui/Icon.vue'
+import FreeModelsField from './FreeModelsField.vue'
 import { count, useApi, usePoll } from './util'
 
 const props = defineProps<{ provider: OverviewProvider }>()
@@ -27,6 +28,9 @@ const connection = computed(() => data.value?.find((item) => item.id === props.p
         <a class="secondary" href="https://www.openllm.sh" target="_blank" rel="noopener noreferrer"><Icon name="external" />Open openllm.sh</a>
         <RouterLink to="/connections">Edit the connection</RouterLink>
       </div>
+    </section>
+    <section v-if="connection?.free_models" class="connections-card">
+      <FreeModelsField :models="connection.free_models" :save="api.putOpenLlmFreeModels" />
     </section>
   </div>
 </template>

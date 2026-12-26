@@ -10,9 +10,11 @@ from freerouter.api import notifications as api
 from freerouter.auth import Auth
 from freerouter.benchmark.log import BenchmarkLog
 from freerouter.errors import RouterError
+from freerouter.events import Events
 from freerouter.notifications import Notifications, outages
 from freerouter.provider_checks.history import ProviderHistory
 from freerouter.settings_db import SettingsDb
+from freerouter.tier_watch import TierWatch
 
 START = 100_000.0
 
@@ -43,15 +45,35 @@ def test_a_long_time_without_checks_ends_the_outage_silently():
     assert kinds(outages(checks(at, "xxxx") + checks(at + 9000, "x."), START)) == [("provider_down", at + 900, at)]
 
 
+def test_a_tier_is_told_once_when_it_runs_low_and_once_when_it_recovers(tmp_path):
+    settings = SettingsDb(tmp_path)
+    events = Events(settings)
+
+    def check(watch, *counts):
+        for count in counts:
+            watch.check([{"smart_eligible": index < count, "tier": tier} for tier in ("standard", "heavy", "extreme")
+                         for index in range(5)] + [{"smart_eligible": index < count, "tier": "light"} for index in range(5)])
+        return [(item["kind"], item["left"]) for item in events.list() if item["tier"] == "light"]
+
+    watch = TierWatch(settings, events)
+    assert check(watch, 3, 1, 1, 2, 0, 1) == []  # a short rest is no news
+    assert check(watch, 1) == [("tier_low", 1)]
+    watch = TierWatch(settings, events)  # a restart does not repeat it
+    assert check(watch, 1, 1, 1, 1) == [("tier_low", 1)]
+    assert check(watch, 0, 0, 0) == [("tier_low", 0), ("tier_low", 1)]
+    assert check(watch, 2, 3, 2)[0] == ("tier_ok", 2) and len(check(watch, 3, 3)) == 3
+
+
 async def test_the_list_is_read_and_cleared_up_to_a_time(tmp_path):
     auth, history, runs = Auth(tmp_path), ProviderHistory(tmp_path), BenchmarkLog(tmp_path)
+    settings = SettingsDb(tmp_path)
     now = time.time()
     for at, healthy in checks(now - 7200, ".xxxx."):
         history.add(at, [("omniroute", healthy, 0)])
     for name, state in (("done", "completed"), ("stopped", "cancelled")):
         runs.save({"id": name, "state": state, "started_at": now - 100, "finished_at": now - 50, "attempted": 0,
                    "planned_routes": 0, "results": []})
-    app = Starlette(routes=[*account.routes(auth), *api.routes(auth, Notifications(history, runs, SettingsDb(tmp_path)))],
+    app = Starlette(routes=[*account.routes(auth), *api.routes(auth, Notifications(history, runs, settings, Events(settings)))],
                     exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box:29659") as client:
         assert (await client.get("/api/notifications")).status_code == 401

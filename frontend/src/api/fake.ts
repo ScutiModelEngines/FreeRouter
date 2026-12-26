@@ -26,12 +26,12 @@ export function fakeTransport(): Transport {
   const runs = new Map<string, { snapshot: BenchmarkSnapshot; left: BenchmarkRoute[]; results: BenchmarkResult[] }>()
   const yesterday = Math.floor(Date.now() / 1000) - 86400
   const past: BenchmarkResult[] = candidates.map(({ router, model_id, upstream_id }, index) => ({
-    router, model_id, upstream_id, passed: index > 0, tool_call: true, tool_result: index > 0, attempts: 2,
+    router, model_id, upstream_id, passed: index > 0, tool_call: true, tool_result: index > 0, tasks: index ? 3 : null, attempts: index ? 3 : 2,
     first_ms: 510, total_ms: 1900, error: index ? null : 'Demo: the tool result was not used.',
   }))
   runs.set('bench_demo0', {
     left: [], results: past,
-    snapshot: { id: 'bench_demo0', state: 'completed', attempted: past.length * 2, planned_routes: past.length, started_at: yesterday, finished_at: yesterday + 95, resume_at: null, results: past },
+    snapshot: { id: 'bench_demo0', state: 'completed', attempted: past.reduce((sum, item) => sum + (item.attempts ?? 0), 0), planned_routes: past.length, started_at: yesterday, finished_at: yesterday + 95, resume_at: null, results: past },
   })
 
   const choices = (): FreeModelsChoices => copy({
@@ -130,6 +130,7 @@ export function fakeTransport(): Transport {
       row.accounts = row.accounts.filter((item) => item.id !== accountId)
       row.has_key = row.accounts.length > 0
     },
+    async putOpenLlmFreeModels(models) { connection('openllm').free_models = [...models] },
     async testConnection(id) {
       if (id === 'omniroute') return { ok: false, message: 'Demo: the provider did not answer.' }
       const ok = connection(id).has_key
@@ -173,6 +174,10 @@ export function fakeTransport(): Transport {
       Object.assign(row, { tier: evidence.tier, free_verified: true, free_verified_until: evidence.free_verified_until, assignment_expired: false })
       return copy(row)
     },
+    async withdrawFreeModelsRoute({ router, model_id }) {
+      const route = find(named.flatMap((model) => model.routes ?? []).find((item) => item.router === router && item.model_id === model_id), 'The route was not found.')
+      Object.assign(route, { pricing: 'unknown', assumed: false, status: 'Price not confirmed' })
+    },
     async renewFreeModelsEvidence() {
       const rows = candidates.filter((row) => row.assignment_expired)
       for (const row of rows) Object.assign(row, { free_verified: true, assignment_expired: false })
@@ -183,8 +188,11 @@ export function fakeTransport(): Transport {
       const off = (route: BenchmarkRoute) => !options?.include_disabled
         && candidates.some((row) => row.router === route.router && row.model_id === route.model_id && row.available === false)
       const all = asked.filter((route) => !off(route))
-      const eligible = maxRequests === null ? all : all.slice(0, Math.floor(maxRequests / 2))
+      const eligible = maxRequests === null ? all : all.slice(0, Math.floor(maxRequests / 3))
       const preview = `demo-benchmark-${++count}`
+      if (options?.allow_assumed_smart) for (const model of named) for (const route of model.routes ?? []) {
+        if (route.pricing === 'unknown' && eligible.some((item) => item.router === route.router && item.model_id === route.model_id)) Object.assign(route, { pricing: 'assumed', assumed: true, status: 'Ready' })
+      }
       previews.set(preview, copy(eligible.map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id }))))
       return {
         preview_id: preview,
@@ -195,7 +203,7 @@ export function fakeTransport(): Transport {
         full_sweep: maxRequests === null,
         parallel: options?.parallel ?? 4,
         deferred: all.length - eligible.length,
-        max_generation_requests: eligible.length * (maxRequests === null ? 4 : 2),
+        max_generation_requests: eligible.length * (maxRequests === null ? 6 : 3),
       }
     },
     async startFreeModelsBenchmark(previewId) {
@@ -206,7 +214,7 @@ export function fakeTransport(): Transport {
       const results: BenchmarkResult[] = []
       runs.set(id, {
         left: [...routes], results,
-        snapshot: { id, state: 'running', attempted: 0, max_requests: routes.length * 2, parallel: 4, planned_routes: routes.length, started_at: Math.floor(Date.now() / 1000), finished_at: null, resume_at: null, results },
+        snapshot: { id, state: 'running', attempted: 0, max_requests: routes.length * 3, parallel: 4, planned_routes: routes.length, started_at: Math.floor(Date.now() / 1000), finished_at: null, resume_at: null, results },
       })
       return { id }
     },
@@ -230,10 +238,10 @@ export function fakeTransport(): Transport {
       if (route) {
         const passed = results.length % 3 !== 2
         results.push({
-          ...route, passed, tool_call: passed, tool_result: passed, attempts: 2, first_ms: passed ? 420 : null,
+          ...route, passed, tool_call: passed, tool_result: passed, tasks: passed ? 3 : null, attempts: passed ? 3 : 1, first_ms: passed ? 420 : null,
           total_ms: passed ? 1300 : null, cooldown_until: null, error: passed ? null : 'Demo: no tool call.',
         })
-        snapshot.attempted = results.length * 2
+        snapshot.attempted = results.reduce((sum, item) => sum + (item.attempts ?? 0), 0)
       }
       if (snapshot.state === 'running' && !left.length) Object.assign(snapshot, { state: 'completed', finished_at: Math.floor(Date.now() / 1000) })
       return copy(snapshot)

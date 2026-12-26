@@ -55,8 +55,9 @@ async function save() {
       <div>
         <h3 id="autoprobe-title">Automatic probes</h3>
         <p class="small muted">
-          Every 15 minutes FreeRouter tests one verified-free route that failed or was not tested lately, so it can come
-          back to Smart routing. One probe uses up to 2 requests.
+          Every 15 minutes FreeRouter tests one free route that failed or was not tested lately, so it can come back to
+          Smart routing. A route that is free only by your word is tested once a day, and only while it fails. One probe
+          uses up to 3 requests.
         </p>
       </div>
       <p class="small muted number" role="status">

@@ -193,6 +193,19 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
                 return JSONResponse(row)
         raise RouterError(409, "The route changed before the evidence could be saved.")
 
+    async def withdraw_free(request: Request) -> Response:
+        """Undoes "Test as free" for one route."""
+        await auth.require_admin(request)
+        require_ui(request)
+        fields = {"router", "model_id", "upstream_id"}
+        body = await body_fields(request, fields, fields)
+        if body["router"] not in PROVIDER_IDS or not all(_valid_key_value(body[name]) for name in fields):
+            raise RouterError(400, "Invalid route identity.")
+        if not await registry.records.withdraw_free(RouteKey(**body)):
+            raise RouterError(404, "You did not mark this route as free.")
+        registry.catalog.invalidate()
+        return Response(status_code=204)
+
     async def renew_evidence(request: Request) -> Response:
         await auth.require_admin(request)
         require_ui(request)
@@ -211,5 +224,6 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         Route("/api/freemodels/name", put_name, methods=["PUT"]),
         Route("/api/freemodels/tier", put_tier, methods=["PUT"]),
         Route("/api/freemodels/evidence", put_evidence, methods=["PUT"]),
+        Route("/api/freemodels/evidence/withdraw", withdraw_free, methods=["POST"]),
         Route("/api/freemodels/evidence/renew", renew_evidence, methods=["POST"]),
     ]

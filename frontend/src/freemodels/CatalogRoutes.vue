@@ -8,7 +8,7 @@ import { routerLabel, tierLabel } from './constants'
 import type { RouteTests } from './useRouteTests'
 
 /** The routes and merged names of one named model. Without `move` and `tests` the list is read-only. */
-const props = defineProps<{ choice: FreeModel; move?: (what: Movable, to: string | null) => Promise<void>; tests?: RouteTests }>()
+const props = defineProps<{ choice: FreeModel; move?: (what: Movable, to: string | null) => Promise<void>; tests?: RouteTests; withdraw?: (route: RouteCandidate) => Promise<void> }>()
 const emit = defineEmits<{ choose: [what: Movable]; failed: [text: string] }>()
 const routes = computed<RouteCandidate[]>(() => props.choice.routes ?? [])
 const routeOf = ({ router, model_id }: RouteCandidate): Movable => ({ router, model_id })
@@ -21,6 +21,12 @@ function choose(what: Movable, event: Event) {
 async function undo(what: Movable, event: Event) {
   emit('failed', '')
   const result = await press(event.currentTarget as HTMLElement, () => props.move!(what, null), { lazy: true, tip: 'Moved back' })
+  if (result && !result.ok) emit('failed', errorText(result.error))
+}
+
+async function stopFree(route: RouteCandidate, event: Event) {
+  emit('failed', '')
+  const result = await press(event.currentTarget as HTMLElement, () => props.withdraw!(route), { lazy: true, loading: 'Stopping', done: 'Stopped' })
   if (result && !result.ok) emit('failed', errorText(result.error))
 }
 
@@ -59,6 +65,10 @@ function test(list: RouteCandidate[], event: Event) {
           <span v-if="tests && route.upstream_id && route.pricing === 'unknown'" class="route-free">
             <button type="button" class="secondary" :disabled="!route.tier || tests.testOf(route)?.state === 'waiting'" @click="tests.test([route], true)">Test as free</button>
             <span class="route-test">{{ route.tier ? 'A pass lets Smart use it. If the provider charges for it, you pay.' : 'Set a tier above first.' }}</span>
+          </span>
+          <span v-if="withdraw && route.upstream_id && route.pricing === 'assumed'" class="route-free">
+            <button type="button" class="secondary" @click="stopFree(route, $event)">Stop using as free</button>
+            <span class="route-test">Its price is unknown. Smart uses it because you said it is free.</span>
           </span>
         </div>
         <span class="routing-label">{{ route.moved ? `Moved here · ${route.status}` : route.status }}</span>

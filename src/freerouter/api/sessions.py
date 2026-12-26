@@ -13,6 +13,7 @@ from starlette.routing import Route
 
 from ..auth import Auth
 from ..errors import RouterError
+from ..registry.labels import RouteLabels
 from ..sessionlog import SessionLog, SessionStore
 from ..sessionlog.query import LABELS
 from ..sessionlog.writer import DEFAULT_LIMIT_GB
@@ -36,7 +37,8 @@ def _limit_gb(saved: str | None) -> float:
     return int(value) if value.is_integer() else value
 
 
-def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsDb) -> list[Route]:
+def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsDb,
+           labels: RouteLabels) -> list[Route]:
     async def admin(request: Request, *, changing: bool = False) -> None:
         await auth.require_admin(request)
         if changing:
@@ -71,6 +73,7 @@ def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsD
         await admin(request, changing=True)
         if not await call(store.delete, request.path_params["session_id"]):
             raise RouterError(404, "Unknown session.")
+        labels.load(await call(store.route_labels))
         return Response(status_code=204)
 
     async def put_label(request: Request) -> Response:
@@ -87,6 +90,7 @@ def routes(auth: Auth, store: SessionStore, log: SessionLog, settings: SettingsD
             raise RouterError(400, "The note holds characters that cannot be saved.") from None
         if not found:
             raise RouterError(404, "Unknown turn.")
+        labels.load(await call(store.route_labels))
         return Response(status_code=204)
 
     async def export(request: Request) -> Response:

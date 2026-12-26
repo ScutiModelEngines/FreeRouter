@@ -44,6 +44,16 @@ class RouteRecords:
 
         await self._file.change(change)
 
+    async def withdraw_free(self, key: RouteKey) -> bool:
+        """Take back the word of the user that a route without a known price is free. False when there is none."""
+        def change(state: dict) -> bool:
+            if not state["evidence"].get(_key_id(key), {}).get("assumed"):
+                return False
+            state["evidence"] = {name: item for name, item in state["evidence"].items() if name != _key_id(key)}
+            return True
+
+        return await self._file.change(change)
+
     async def renew(self, keys: set[RouteKey]) -> int:
         """Give assignments their tier again with no expiry: the user's word that they are still free."""
         if not keys:
@@ -70,7 +80,7 @@ class RouteRecords:
         await self._record(key, "timeout", False, None, total_ms)
 
     async def observations(self, key: RouteKey) -> list[dict]:
-        """The ranking observations of the last 7 days (no learning runs), oldest first."""
+        """The observations that rank the route (no learning runs), oldest first."""
         history = (await self._file.snapshot())["local"].get(_key_id(key), [])
         return sorted((dict(item) for item in recent(history, time.time())), key=lambda item: item["at"])
 

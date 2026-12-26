@@ -3,14 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import math
-import time
 
 from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label,
                       choice_of_public, order_by_strategy, order_models, public_id, strategy_of)
 from .pinned import PinnedModels
 from .route_names import RouteNames
-from .registry import TIERS, Registry, RouteKey, public_model_id
-from .registry.history import score
+from .registry import TIERS, Registry, public_model_id
 from .sources import Source, SourceStore
 
 SMART_ROUTING_STRATEGY = [
@@ -32,7 +30,7 @@ SMART_NAMED_STRATEGY = [
 ]
 _SMART_FIELDS = ("router", "model_id", "upstream_id", "pricing", "assumed", "recent_success_rate",
                  "median_latency_ms", "first_token_ms", "tokens_per_s", "last_used_at", "last_success_at", "cooled",
-                 "cooldown_until")
+                 "cooldown_until", "score")
 
 
 def tiers_from_rows(rows: list[dict]) -> list[dict]:
@@ -71,46 +69,28 @@ async def choices(registry: Registry, pinned: PinnedModels) -> dict:
     return {"models": models, "tiers": tiers_from_rows(rows)}
 
 
-def _route_id(route: dict) -> tuple:
-    return route["router"], route["model_id"], route["upstream_id"]
-
-
-async def _scores(registry: Registry, rows: list[dict]) -> dict[tuple, float]:
-    """The smoothed success rate the router orders by; the shown rate stays the plain fraction."""
-    now = time.time()
-    scores = {}
-    for row in rows:
-        if row["qualified"] and row["upstream_id"]:
-            history = await registry.records.observations(RouteKey(*_route_id(row)))
-            scores[_route_id(row)] = score(history, now)
-    return scores
-
-
-def _stats(route: dict, score: float) -> tuple:
+def _stats(route: dict) -> tuple:
     latency = route["first_token_ms"] if route["first_token_ms"] is not None else route["median_latency_ms"]
-    return (score, latency if latency is not None else math.inf,
+    return (route["score"], latency if latency is not None else math.inf,
             route["last_used_at"], route["last_success_at"], route["recent_success_rate"], route["tokens_per_s"])
 
 
-def _sorted_routes(routes: list[dict], choice: str, scores: dict[tuple, float]) -> list[dict]:
+def _sorted_routes(routes: list[dict], choice: str) -> list[dict]:
     """The same order the router uses: the choice's strategy within verified, then assumed, then cooled routes."""
-    def stats(route: dict) -> tuple:
-        return _stats(route, scores.get(_route_id(route), 0.5))  # 0.5: the score without observations
-
-    routes = sorted(routes, key=lambda route: (-stats(route)[0], stats(route)[1], route["router"],
+    routes = sorted(routes, key=lambda route: (-_stats(route)[0], _stats(route)[1], route["router"],
                                                route["model_id"], route["upstream_id"] or ""))
     groups: dict[tuple, list[dict]] = {}
     for route in routes:
         groups.setdefault((route["cooled"], route["assumed"]), []).append(route)
     return [route for group in sorted(groups)
-            for route in order_by_strategy(strategy_of(choice), groups[group], stats)]
+            for route in order_by_strategy(strategy_of(choice), groups[group], _stats)]
 
 
 async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
                 include_unavailable: bool, cached: bool = False) -> dict:
     """The whole models page, apart from the saved dashboard login."""
     rows = await registry.list_candidates(cached=cached, include_unavailable=include_unavailable)
-    return await asyncio.to_thread(_state, rows, await pinned.get(), await _scores(registry, rows),
+    return await asyncio.to_thread(_state, rows, await pinned.get(),
                                    await asyncio.to_thread(sources.load), registry.names)
 
 
@@ -120,11 +100,12 @@ def _missing(row: dict) -> str:
         return "Paid"
     if row["benchmark_tier"] is None:
         return "Needs a tier"
-    return "Price not confirmed" if row["pricing"] == "unknown" else "Needs a passed test"
+    if row["pricing"] == "unknown":
+        return "Price not confirmed"
+    return "Failed its last tests" if row["failing"] else "Needs a passed test"
 
 
-def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sources: list[Source],
-           names: RouteNames) -> dict:
+def _state(rows: list[dict], pinned: list[str], sources: list[Source], names: RouteNames) -> dict:
     models = models_from_rows(rows, pinned)
     named = {choice_of_public(model["id"]): {**model, "routes": [], "smart_routes": []}
              for model in models if choice_of_public(model["id"]) not in TIERS}
@@ -158,10 +139,10 @@ def _state(rows: list[dict], pinned: list[str], scores: dict[tuple, float], sour
     tiers = tiers_from_rows(rows)
     for tier in tiers:
         choice = choice_of_public(tier["id"])
-        tier["routes"] = _sorted_routes(tier_routes[choice], choice, scores)
+        tier["routes"] = _sorted_routes(tier_routes[choice], choice)
     merged = names.merged()
     for choice, model in named.items():
-        model["smart_routes"] = _sorted_routes(model["smart_routes"], choice, scores)
+        model["smart_routes"] = _sorted_routes(model["smart_routes"], choice)
         model["merged"] = [{"id": public_id(name), "label": choice_label(name)} for name in merged.get(choice, [])]
         model["chosen_tier"] = names.tier(choice)
         model["strategy"] = [STRATEGY_TEXT[strategy_of(choice)]]

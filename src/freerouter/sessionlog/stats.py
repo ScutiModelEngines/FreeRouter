@@ -5,7 +5,7 @@ import sqlite3
 from collections.abc import Iterator
 from typing import Any
 
-from . import query
+from .seal import Seal
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS turn_stats (turn TEXT PRIMARY KEY, session TEXT NOT NULL, at REAL NOT NULL,
@@ -39,7 +39,7 @@ def filled(db: sqlite3.Connection) -> bool:
     return db.execute("PRAGMA user_version").fetchone()[0] >= FILLED
 
 
-def fill(db: sqlite3.Connection, after: int) -> int | None:
+def fill(db: sqlite3.Connection, seal: Seal, after: int) -> int | None:
     """Count one batch of turns saved before this table existed. Gives where to go on, None at the end."""
     if filled(db):
         return None
@@ -47,7 +47,7 @@ def fill(db: sqlite3.Connection, after: int) -> int | None:
                       "WHERE t.rowid > ? ORDER BY t.rowid LIMIT ?", (after, BATCH)).fetchall()
     for row in rows:
         add(db, row["id"], row["session"], row["at"], row["client_id"], row["public_model"], row["status"],
-            row["error"], row["attempts"], row["first_ms"], row["total_ms"], query.unpack(row["response"]))
+            row["error"], row["attempts"], row["first_ms"], row["total_ms"], seal.unpack(row["response"]))
     if rows:
         return rows[-1]["place"]
     db.execute(f"PRAGMA user_version = {FILLED}")

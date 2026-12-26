@@ -46,6 +46,11 @@ async function setTier(id: string, tier: string | null) {
   await props.reload!()
 }
 
+async function withdraw({ router, model_id, upstream_id }: RouteCandidate) {
+  await api.withdrawFreeModelsRoute({ router, model_id, upstream_id: upstream_id! })
+  await props.reload!()
+}
+
 function choose(target: Movable) {
   what.value = target
   error.value = ''
@@ -115,7 +120,7 @@ defineExpose({ open })
         <p v-else class="routing-description">No active Smart-qualified routes for this {{ kind === 'tier' ? 'tier' : 'named model' }} right now.</p>
       </section>
       <p v-if="error" class="small error" role="alert">{{ error }}</p>
-      <CatalogRoutes v-if="kind === 'named' && choice" :choice="choice" :move="reload && move" :tests="reload && routeTests" @choose="choose" @failed="error = $event" />
+      <CatalogRoutes v-if="kind === 'named' && choice" :choice="choice" :move="reload && move" :tests="reload && routeTests" :withdraw="reload && withdraw" @choose="choose" @failed="error = $event" />
       <details v-if="strategyLines.length" ref="strategyDetails" class="routing-strategy">
         <summary>
           Routing strategy

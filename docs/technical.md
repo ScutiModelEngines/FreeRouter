@@ -18,9 +18,10 @@ Everything is in the data folder: `data/` on the server, `.data/` in development
 |---|---|
 | `settings.db`, `secret.key` | Settings and encrypted secrets, and the key for them |
 | `tokens.json`, `admin_sessions.json` | Client keys as hashes, and digests of the signed-in admin sessions |
-| `sessions.db` | Session records and the numbers of each turn |
+| `sessions.db` | Session records (their text encrypted with a key in `settings.db`) and the numbers of each turn |
 | `benchmarks.db` | The last 100 finished benchmark runs |
 | `provider_health.db` | Provider checks |
+| `backups/` | One folder a day with the settings, keys and model choices, for 7 days |
 | `freemodels_registry.json` | Evidence, observations, cooldowns and context windows of the routes |
 | `freemodels_pins.json`, `freemodels_pinned.json` | Tool-call pins, and the pinned named models |
 | `freemodels_names.json` | Routes and models moved to another named model, and the tiers set by hand |

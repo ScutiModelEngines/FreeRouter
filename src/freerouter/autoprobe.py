@@ -1,4 +1,4 @@
-"""Probes stale or failing verified-free routes by itself, within a daily request budget."""
+"""Probes stale or failing free routes by itself, within a daily request budget."""
 from __future__ import annotations
 
 import asyncio
@@ -10,16 +10,16 @@ from collections.abc import Callable
 
 from .gateway import Gateway
 from .benchmark.probe import probe_route
-from .benchmark.run import BenchmarkRun
+from .benchmark.run import ROUTE_REQUESTS, BenchmarkRun
 from .registry import TIERS, Registry, RouteEvidence, RouteKey
 from .settings_db import SettingsDb
 
 INTERVAL = 900.0  # seconds between probes: one route each
 FAILED_AGE = 3600.0
+USER_FREE_AGE = 24 * 3600.0  # a failing route that is free only by the user's word
 STALE_AGE = 6 * 24 * 3600.0
 TIMEOUT = 120
 BUSY_CHECK = 1.0  # seconds between looks for a manual benchmark during a probe
-PROBE_REQUESTS = 2
 DEFAULT_DAILY_REQUESTS = 100
 MAX_RESULTS = 20
 
@@ -70,9 +70,9 @@ class AutoProbe:
             return None
         # Counted before sending, so a restart in the middle of a probe cannot exceed the budget.
         used = await asyncio.to_thread(self._used, day)
-        await self._save_used(day, used + PROBE_REQUESTS)
+        await self._save_used(day, used + ROUTE_REQUESTS)
         run = BenchmarkRun(id="auto_" + secrets.token_hex(8), routes=[evidence],
-                           max_requests=PROBE_REQUESTS, timeout_seconds=TIMEOUT, parallel=1)
+                           max_requests=ROUTE_REQUESTS, timeout_seconds=TIMEOUT, parallel=1)
         result = await self._probe(run, evidence)
         await self._save_used(day, used + run.attempted)  # a failed first request leaves the second unused
         if result is not None:
@@ -105,7 +105,7 @@ class AutoProbe:
     async def _next_route(self) -> RouteEvidence | None:
         routes: dict = {}
         for evidence in await self._registry.eligible(*TIERS, for_probe=True):
-            if not evidence.assumed and not evidence.benchmark_only:  # probing must never cause a charge
+            if not evidence.benchmark_only:
                 routes[evidence.key] = evidence
         now = time.time()
         due: list[tuple[float, RouteEvidence]] = []
@@ -116,7 +116,10 @@ class AutoProbe:
             limited = self._limited.get(key, 0.0)
             if now - limited <= FAILED_AGE:
                 continue
-            if now - at > STALE_AGE or (last and not last["passed"] and now - at > FAILED_AGE):
+            failing = last is not None and not last["passed"]
+            # A route that is free only by the user's word could cost money: tested only to bring it back.
+            if (failing and now - at > USER_FREE_AGE if evidence.assumed
+                    else now - at > STALE_AGE or (failing and now - at > FAILED_AGE)):
                 due.append((max(at, limited), evidence))
         return min(due, key=lambda item: item[0])[1] if due else None
 
@@ -138,7 +141,7 @@ class AutoProbe:
         return int(count) if saved == day and count.isdecimal() else 0
 
     def _allowed(self, day: str) -> bool:
-        return self._enabled() and self._used(day) + PROBE_REQUESTS <= self._daily_requests()
+        return self._enabled() and self._used(day) + ROUTE_REQUESTS <= self._daily_requests()
 
     async def _save_used(self, day: str, count: int) -> None:
         await asyncio.to_thread(self._settings.set, _USED, f"{day}:{count}")

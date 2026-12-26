@@ -34,7 +34,7 @@ def counted(numbers, turns):
 
 
 def test_turns_become_series_and_lists(tmp_path):
-    store = SessionStore(tmp_path)
+    store = SessionStore(tmp_path, SettingsDb(tmp_path))
     store.add(turn(MONDAY + 1, [tried("a", "answered")], first=50.0,
                    usage={"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 2}))
     store.add(turn(MONDAY + HOUR, [tried("a", "timeout", 300.0), tried("b", "answered")], first=340.0,
@@ -63,7 +63,7 @@ def test_turns_become_series_and_lists(tmp_path):
 
 
 def test_a_route_that_lost_to_a_faster_one_did_not_fail(tmp_path):
-    store = SessionStore(tmp_path)
+    store = SessionStore(tmp_path, SettingsDb(tmp_path))
     # b was asked 500 ms after a, which ran on beside it for 200 ms.
     store.add(turn(MONDAY + 1, [tried("a", "superseded", 700.0), tried("b", "answered", 400.0)], first=700.0))
     result = counted(Analysis(MONDAY, MONDAY + HOUR - 1), store.turn_stats(MONDAY))
@@ -111,7 +111,7 @@ def test_down_since_stops_at_a_good_check_and_at_a_long_gap(tmp_path):
 
 
 async def test_older_turns_are_counted_at_the_start_and_go_with_their_session(tmp_path):
-    store = SessionStore(tmp_path)
+    store = SessionStore(tmp_path, SettingsDb(tmp_path))
     for index in range(130):  # more than one batch
         store.add(turn(float(index + 1), [tried("a", "answered")], usage={"input_tokens": 3, "output_tokens": 1}))
     with sqlite3.connect(tmp_path / "sessions.db") as db:
@@ -128,7 +128,7 @@ async def test_older_turns_are_counted_at_the_start_and_go_with_their_session(tm
 
 
 async def test_the_address_needs_a_sign_in_and_checks_its_range(tmp_path):
-    store, auth, history = SessionStore(tmp_path), Auth(tmp_path), ProviderHistory(tmp_path)
+    store, auth, history = SessionStore(tmp_path, SettingsDb(tmp_path)), Auth(tmp_path), ProviderHistory(tmp_path)
     history.add(time.time() - 60, [("a", True, 2)])
     store.add(turn(time.time() - 60, [tried("a", "answered")]))
     app = Starlette(routes=analysis.routes(auth, store, history),

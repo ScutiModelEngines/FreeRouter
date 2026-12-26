@@ -26,9 +26,11 @@ from . import fcc_admin
 from .accounts import Accounts
 from .auth import Auth
 from .autoprobe import AutoProbe
+from .backup import Backups
 from .benchmark.log import BenchmarkLog
 from .benchmark.service import Benchmarks
 from .errors import RouterError
+from .events import Events
 from .gateway import Gateway
 from .media import Media
 from .notifications import Notifications
@@ -46,6 +48,7 @@ from .sessionlog import SessionLog, SessionStore
 from .settings_db import SecretKeyError, SettingsDb
 from .sources import SourceStore
 from .stalls import FreezeWatch, SlowRequests, Stalls
+from .tier_watch import TierWatch
 from .web_request import NO_STORE
 
 FCC_ADMIN = "http://fcc:8081"  # inside the stack only, never published
@@ -134,11 +137,13 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     previews = Previews()
     runs = BenchmarkLog(data_dir)
     benchmarks = Benchmarks(registry, gateway, previews, runs)
-    records = SessionStore(data_dir)
+    records = SessionStore(data_dir, settings)
     session_log = SessionLog(records, settings)
     autoprobe = AutoProbe(registry, gateway, settings, benchmarks.running)
     history = ProviderHistory(data_dir)
-    watch = ProviderWatch(registry, sources.load, http, history)
+    events = Events(settings)
+    watch = ProviderWatch(registry, sources.load, http, history, TierWatch(settings, events))
+    backups = Backups(data_dir, events)
     stalls = Stalls()
     freezes = FreezeWatch(stalls)
     media = Media(sources.load, http, settings, auth, session_log, accounts)
@@ -152,6 +157,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     @asynccontextmanager
     async def lifespan(app: Starlette):
         await auth.admin.log_setup_code(log)  # logs a code only while no password is set
+        registry.labels.load(await asyncio.to_thread(records.route_labels))
         await session_log.start()
         warming = None
         if transport is None:  # a test transport never starts the loops
@@ -159,6 +165,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             await freezes.start()
             await autoprobe.start()
             await watch.start()
+            await backups.start()
             media.start()
         try:
             yield
@@ -169,6 +176,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
                 await freezes.stop()
                 await media.stop()
                 await watch.stop()
+                await backups.stop()
                 await autoprobe.stop()  # probes use the client and the log
                 await benchmarks.shutdown()  # its runs still use the client
             finally:
@@ -193,9 +201,9 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *benchmark_api.routes(auth, benchmarks),
             *fcc_admin.routes(auth, http, FCC_ADMIN),
             *autoprobe_api.routes(auth, autoprobe),
-            *sessions_api.routes(auth, records, session_log, settings),
+            *sessions_api.routes(auth, records, session_log, settings, registry.labels),
             *analysis.routes(auth, records, history),
-            *notifications_api.routes(auth, Notifications(history, runs, settings)),
+            *notifications_api.routes(auth, Notifications(history, runs, settings, events)),
         ],
         middleware=[Middleware(SlowRequests, stalls=stalls), Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,

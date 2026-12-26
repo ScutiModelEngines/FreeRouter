@@ -154,8 +154,9 @@ test('a route that may not be tested says why', async () => {
 test('a route with an unknown price is tested as free only after a tier and the word of the user', async () => {
   const api = fakeTransport()
   const previewFreeModelsBenchmark = vi.fn(api.previewFreeModelsBenchmark)
+  const withdrawFreeModelsRoute = vi.fn(api.withdrawFreeModelsRoute)
   const { getFreeModels, putFreeModelsTier, startFreeModelsBenchmark, getFreeModelsBenchmark } = api
-  const { page } = await open('/models', { getFreeModels, putFreeModelsTier, previewFreeModelsBenchmark, startFreeModelsBenchmark, getFreeModelsBenchmark })
+  const { page } = await open('/models', { getFreeModels, putFreeModelsTier, previewFreeModelsBenchmark, startFreeModelsBenchmark, getFreeModelsBenchmark, withdrawFreeModelsRoute })
   await page.findAll('.row-open').find((item) => item.text() === 'Demo Beta')!.trigger('click')
   const button = () => page.get<HTMLButtonElement>('.route-free button')
   expect(button().element.disabled).toBe(true)
@@ -165,4 +166,9 @@ test('a route with an unknown price is tested as free only after a tier and the 
   await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Test passed in 1.3 s.'))
   const route = { router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo' }
   expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: true, allow_assumed_smart: true })
+
+  await vi.waitFor(() => expect(button().text()).toBe('Stop using as free'))
+  await button().trigger('click')
+  await vi.waitFor(() => expect(button().text()).toBe('Test as free'))
+  expect(withdrawFreeModelsRoute).toHaveBeenCalledExactlyOnceWith(route)
 })

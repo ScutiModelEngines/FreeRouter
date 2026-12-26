@@ -71,7 +71,7 @@ These calls have the same addresses as in LocalRouter and take the same client k
 
 ## How Smart routing behaves
 
-- A tier orders its routes by recent success, counted so that a few passes do not beat many, and lets equal routes take turns.
+- A tier orders its routes by recent success, counted so that a few passes do not beat many, and lets equal routes take turns. A label you give under **Sessions** counts as three results for the route that answered: `good` as passes, `bad` and `wrong model` as failures. The newest 10 labels of a route count.
 - A limit, error or timeout before the answer starts moves the request to the next route. When a tier has no route left, the tiers above it follow. Extreme has none above it, so Heavy follows; the Sessions page shows which model answered.
 - **Slow start**: after twice its usual start time (at least 5 seconds) a second route is asked too, and the first answer wins. This uses a little more free quota. A request that returns tool results waits for the route that made the call.
 - **Time limits**: all routes together get 120 seconds to start an answer. An answer that then stays silent for 60 seconds ends with an error, and its route rests for a minute.
@@ -79,10 +79,13 @@ These calls have the same addresses as in LocalRouter and take the same client k
 - Images are passed on. If every route refuses them, the request is sent once more without them. Thinking blocks are dropped.
 - **Move a route to another model**: open a named model on the Models page. Under Catalog routes, the arrow of a route moves that one route, and the arrow at the top moves every route of the model, also ones found later. The model you choose then answers with them, so move only routes of the same model. The undo button moves them back. Requests that still use the old name go to the new model.
 - **Set the tier of a model**: open a named model on the Models page and choose its Tier. It is used for every route of the model, now and later, and wins over the tier of the provider and of a test; a benchmark never changes it. A route also needs a free price and a passed test; a test that passed before you chose the tier counts. **Automatic** removes your choice.
-- **Test a route**: open a named model on the Models page. The chart button of a route tests that route, and the one at the top tests every route of the model. It is a normal benchmark run, so it uses free quota and is listed under History. Paid routes are not tested. A route whose price is unknown has the button **Test as free**: when it passes, Smart may use it with no end date. If the provider charges for it, you pay.
+- **Test a route**: open a named model on the Models page. The chart button of a route tests that route, and the one at the top tests every route of the model. It is a normal benchmark run, so it uses free quota and is listed under History. A test sends up to 3 requests: a tool call, the use of its result, and three small tasks of the route's tier, of which two must be right. In a tier you chose yourself, the tasks are only shown. A route that gives no complete answer to the tasks still passes. Paid routes are not tested. A route whose price is unknown has the button **Test as free**: when it passes, Smart may use it with no end date. If the provider charges for it, you pay. **Stop using as free** takes that back.
+- **A route leaves Smart by its results, never by date**: after 3 failed tests in a row (a refused key counts as one), or 10 tries in a row without a success, timeouts included. One pass brings it back.
 - **A stopped benchmark can continue**: press **Continue run** on Results, or the play button of the run under History. A finished run can continue too when routes stayed untested, for example because of a rate limit. It tests only the routes without a final result, also after a restart of the server.
-- **Automatic probes** (Benchmark page, History) test one failed or long-untested verified-free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). Assumed-free routes are never probed.
+- **Automatic probes** (Benchmark page, History) test one failed or long-untested free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). A route that is free only by your word is probed at most once a day, and only while it fails; if the provider charges for it, you pay.
 - **A warning on the Dashboard** names each connected provider whose checks have failed for 15 minutes.
+- **The bell tells when a tier runs low**: one working route left, or none, in three checks in a row (about 10 minutes). It tells again when the tier has two or more.
+- **Free models of OpenLLM**: OpenLLM lists no price for the models of its free plan. The list on its page (Dashboard, OpenLLM) says which count as free, one ID on each line. If a listed model costs money, you pay.
 - **Provider checks** run every 5 minutes for each connected provider: is it healthy, and how many of its routes are in cooldown. They send no model request. Analysis, Reliability draws them from the day this version starts; checks older than 400 days are removed.
 
 ## Session records
@@ -90,8 +93,17 @@ These calls have the same addresses as in LocalRouter and take the same client k
 Every message, chat or response request from a signed-in client is recorded with its full text: prompts, code, tool output, the answer, and which routes were tried. A request refused by the client key's rate limit is not recorded. The **Sessions** page shows the records, lets you label a turn `good`, `bad` or `wrong model`, deletes a session and downloads JSONL.
 
 - Strings that look like keys or passwords are masked first. Masking is best effort, so a secret can stay in a record.
-- Records are in `data/sessions.db`, which is **not encrypted**. Anyone with the admin password or the server's disk can read them.
+- Records are in `data/sessions.db`. Prompts, tool output and answers are encrypted; times, models, routes, errors, labels and notes are not. The key is in `settings.db`, which `secret.key` protects, so without those two files the records are lost. Anyone with the admin password, or with the whole `data/` folder, can still read them. A JSONL download is not encrypted.
+- Records from before the encryption are encrypted in the background after the update. A FreeRouter version from before it cannot read them.
 - The size limit is 20 GB by default. Over it, the oldest sessions without a label are deleted first.
+
+## Backup
+
+Once a day (UTC) FreeRouter copies its settings, saved keys, `secret.key` and model choices to `data/backups/<date>/` and keeps the last 7 days. The bell tells when that fails.
+
+- Not in it: session records, benchmark results, provider checks, and the `data/` folders of the providers.
+- It is on the same disk. Copy it to another place now and then, and keep that copy private: it opens every saved key.
+- To restore: stop FreeRouter, copy the files of one day into `data/`, delete `data/settings.db-wal` and `data/settings.db-shm` if they are there, and start it.
 
 ## Settings
 

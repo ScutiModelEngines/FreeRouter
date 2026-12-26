@@ -13,8 +13,9 @@ from ..choices import choice_of_public, order_by_strategy, strategy_of
 from ..route_names import RouteNames
 from ..sources import Source
 from .discovery import Catalog
-from .history import first_token_median, rank_key, recent_stats, speed_median
+from .history import first_token_median, rank_key, recent_stats, score, speed_median
 from .judge import RouteJudge, imported_tier
+from .labels import RouteLabels
 from .model import PRICING_TTL, TIERS, RouteEvidence, RouteKey, _Discovery, _key_id
 from .prices import PublicPrices
 from .records import RouteRecords
@@ -35,6 +36,7 @@ class Registry:
         self.use = RouteUse()
         self.names = RouteNames(data_dir)
         self._prices = PublicPrices(transport)
+        self.labels = RouteLabels()
         self._judge = RouteJudge(self._prices, self.names)
         self._tasks: set[asyncio.Task] = set()
 
@@ -78,8 +80,9 @@ class Registry:
             evaluated = self._judge.evaluate(state, discovery.fingerprints, route, now)
             approval = evaluated["approval"]
             smart_imported = bool(approval and approval.imported)
-            _, success_rate, median_latency = recent_stats(evaluated["history"], now)
             key = RouteKey(route.router, route.model_id, route.upstream_id) if route.upstream_id else None
+            history = self.labels.added_to(evaluated["history"], key)
+            _, success_rate, median_latency = recent_stats(history, now)
             fingerprint = discovery.fingerprints.get(route.router)
             if (include_assumed and not approval and evaluated["assumed_allowed"]
                     and route.available and key and fingerprint):
@@ -104,6 +107,7 @@ class Registry:
                                                  allow_flat=smart_imported)),
                 "available": route.available, "free_verified": evaluated["free_verified"],
                 "smart_eligible": evaluated["smart_eligible"], "qualified": evaluated["qualified"],
+                "failing": evaluated["failing"], "score": score(history, now),
                 "pricing": evaluated["pricing"],
                 "pricing_source": evaluated["pricing_source"], "pricing_checked_at": evaluated["pricing_checked_at"],
                 "pricing_lookup_pending": evaluated["lookup_pending"], "cooled": evaluated["cooled"],
@@ -111,7 +115,7 @@ class Registry:
                 "cooldown_until": evaluated["cooldown_until"], "assumed": bool(approval and approval.assumed),
                 "recent_success_rate": success_rate,
                 "median_latency_ms": median_latency if math.isfinite(median_latency) else None,
-                **self._row_usage(key, evaluated["history"], now),
+                **self._row_usage(key, history, now),
                 "last_probe": max((item["at"] for item in evaluated["history"]
                                    if item["kind"] in ("probe", "learning", "import")), default=0),
             })
@@ -150,17 +154,18 @@ class Registry:
             approval = evaluated["approval"]
             if not approval or evaluated["cooled"]:
                 continue
-            if not for_probe and not evaluated["recent_success"]:
+            if not for_probe and not evaluated["works"]:
                 continue
             names = {approval.tier} | (self.names.exact(
                 route.router, route.model_id, route.catalog_name, allow_flat=approval.imported) if named else set())
             fitting = [tier for tier in found if tier in names]
             if not fitting:
                 continue
-            rank = rank_key(approval.key, evaluated["history"], now)
+            history = self.labels.added_to(evaluated["history"], approval.key)
+            rank = rank_key(approval.key, history, now)
             for tier in fitting:
                 found[tier].append(((approval.assumed, rank), approval))
-            stats[approval.key] = self.use.stats(approval.key, evaluated["history"], now)
+            stats[approval.key] = self.use.stats(approval.key, history, now)
             first = stats[approval.key][1]
             if math.isfinite(first):
                 self.use.note_first_token(approval.key, first)
@@ -172,6 +177,11 @@ class Registry:
                     strategy_of(tier), [value for _, value in routes if value.assumed is assumed],
                     lambda item: stats[item.key], prefer=lambda item: item.key == prefer)
         return ordered
+
+    async def chosen_tier(self, key: RouteKey) -> str | None:
+        """The tier the admin gave the model of this route."""
+        route = (await self.catalog.discover(cached=True)).route(key.router, key.model_id)
+        return self.names.route_tier(key.router, key.model_id, route.catalog_name if route else None)
 
     async def renew_expired(self) -> int:
         return await self.records.renew({RouteKey(row["router"], row["model_id"], row["upstream_id"])

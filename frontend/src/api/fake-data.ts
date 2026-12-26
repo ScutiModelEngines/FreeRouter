@@ -19,6 +19,7 @@ export const connections: Connection[] = [
   connection('freeclaudecode', 'FreeClaudeCode', 'http://fcc:80'),
   connection('openllm', 'OpenLLM', 'https://www.openllm.sh', ['Personal', 'Work', 'Spare']),
 ]
+connections[3].free_models = ['openllm/deepseek-v4.1-flash', 'openllm/qwen/qwen3.7-plus']
 
 export const strategy = [
   'Only qualified routes assigned to this tier are used; no paid fallback or different model.',
@@ -102,6 +103,7 @@ export const overview: Overview = {
 }
 
 export const notifications: AppNotification[] = [
+  { kind: 'tier_low', tier: 'extreme', left: 1, at: now - 1200, unread: true },
   { kind: 'provider_down', provider: 'omniroute', since: now - 7800, at: now - 6900, unread: true },
   { kind: 'benchmark_completed', run: 'bench_demo0', passed: 2, tested: 3, at: now - 86305, unread: true },
   { kind: 'provider_up', provider: 'openllm', since: now - 175000, at: now - 172000, unread: false },

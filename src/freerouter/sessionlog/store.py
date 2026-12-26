@@ -1,22 +1,28 @@
 """Session records in sessions.db in the data folder. Blocking calls: run off the event loop.
 
-Each system prompt, tool list and message is stored once, keyed by the hash of its content.
+Each system prompt, tool list and message is stored once, keyed by the hash of its content. Requests and answers are
+encrypted; times, models, routes, errors, labels and notes are not.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 import sqlite3
-import zlib
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ..registry import RouteKey
+from ..settings_db import SettingsDb
 from . import query, stats
 from .record import TurnRecord
+from .seal import Seal
+
+SEALED = 2  # user_version once every older record is encrypted
+SEAL_BATCH = 50
+LABELS_READ = 2000
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, client_id TEXT NOT NULL, session_id TEXT NOT NULL,
@@ -55,10 +61,12 @@ def _message(message: Any) -> Any:
 
 
 class SessionStore:
-    def __init__(self, data_dir: Path | str) -> None:
+    def __init__(self, data_dir: Path | str, settings: SettingsDb) -> None:
         data_dir = Path(data_dir)
         data_dir.mkdir(parents=True, exist_ok=True)
         self._path = data_dir / "sessions.db"
+        self._seal = Seal(settings)
+        self._sealed_to = {"turns": 0, "blobs": 0}  # the last row looked at
         with self._connect() as db:
             db.execute("PRAGMA auto_vacuum=FULL")  # only takes effect before the first write
             db.execute("PRAGMA journal_mode=WAL")
@@ -68,6 +76,7 @@ class SessionStore:
     def _connect(self) -> Iterator[sqlite3.Connection]:
         with closing(sqlite3.connect(self._path, timeout=10, isolation_level=None)) as db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA secure_delete=ON")  # what is deleted or encrypted leaves no readable copy
             yield db
 
     @contextmanager
@@ -105,7 +114,7 @@ class SessionStore:
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (turn, session, record.at, record.public_model, record.status, record.error, attempts, record.reported_model,
                  record.first_ms, record.total_ms, request, system, tools, messages,
-                 None if record.response is None else query.pack(record.response)))
+                 None if record.response is None else self._pack(record.response)))
             stats.add(db, turn, session, record.at, record.client_id, record.public_model, record.status,
                       record.error, attempts, record.first_ms, record.total_ms, record.response)
             db.executemany("INSERT OR IGNORE INTO session_routers VALUES (?, ?)",
@@ -119,9 +128,9 @@ class SessionStore:
 
         def keep(value: Any) -> bytes:
             data = query.encode(value)
-            digest = hashlib.sha256(data).digest()
+            digest = self._seal.digest(data)
             if db.execute("SELECT 1 FROM blobs WHERE hash = ?", (digest,)).fetchone() is None:
-                db.execute("INSERT INTO blobs VALUES (?, ?)", (digest, zlib.compress(data)))
+                db.execute("INSERT INTO blobs VALUES (?, ?)", (digest, self._seal.pack(data)))
             db.execute("INSERT OR IGNORE INTO session_blobs VALUES (?, ?)", (session, digest))
             return digest
 
@@ -134,7 +143,43 @@ class SessionStore:
             tools = keep([_uncached(tool) for tool in value] if isinstance(value, list) else value)
         if isinstance(rest.get("messages"), list):
             messages = b"".join(keep(_message(item)) for item in rest.pop("messages"))
-        return query.pack(rest), system, tools, messages
+        return self._pack(rest), system, tools, messages
+
+    def _pack(self, value: Any) -> bytes:
+        return self._seal.pack(query.encode(value))
+
+    def seal_old(self) -> bool:
+        """Encrypt the next few records saved before the encryption. False when nothing is left."""
+        with self._write() as db:
+            if db.execute("PRAGMA user_version").fetchone()[0] >= SEALED:
+                return False
+            reached = dict(self._sealed_to)
+            left = self._seal_rows(db, reached, "turns", ("request", "response")) or self._seal_rows(
+                db, reached, "blobs", ("data",))
+            if not left:
+                db.execute(f"PRAGMA user_version = {SEALED}")
+        self._sealed_to = reached  # only once the batch is saved
+        if not left:
+            self._release()
+        return left
+
+    def _seal_rows(self, db: sqlite3.Connection, reached: dict[str, int], table: str, columns: tuple[str, ...]) -> bool:
+        rows = db.execute(f"SELECT rowid AS place, {', '.join(columns)} FROM {table} WHERE rowid > ? ORDER BY rowid LIMIT ?",
+                          (reached[table], SEAL_BATCH)).fetchall()
+        for row in rows:
+            for name in columns:
+                if self._seal.is_open(row[name]):
+                    db.execute(f"UPDATE {table} SET {name} = ? WHERE rowid = ?", (self._seal.close(row[name]), row["place"]))
+            reached[table] = row["place"]
+        return bool(rows)
+
+    def route_labels(self) -> list[tuple[RouteKey, str, float]]:
+        """The labelled answers, newest first, each with the route that gave it."""
+        with self._connect() as db:
+            rows = db.execute("SELECT label, at, attempts FROM turns WHERE label IS NOT NULL ORDER BY at DESC LIMIT ?",
+                              (LABELS_READ,)).fetchall()
+        return [(RouteKey(item["router"], item["model_id"], item["upstream_id"]), row["label"], row["at"])
+                for row in rows for item in json.loads(row["attempts"]) if item["outcome"] == "answered"]
 
     def size_bytes(self) -> int:
         """Bytes in use, without free pages and the write-ahead log."""
@@ -195,7 +240,7 @@ class SessionStore:
     def fill_stats(self, after: int = 0) -> int | None:
         """Count the next few turns saved before their numbers were kept. None when nothing is left."""
         with self._write() as db:
-            return stats.fill(db, after)
+            return stats.fill(db, self._seal, after)
 
     def stats_filled(self) -> bool:
         with self._connect() as db:
@@ -218,7 +263,7 @@ class SessionStore:
     def get(self, id: str) -> dict | None:
         with self._connect() as db:
             db.execute("BEGIN")  # one snapshot, so a prune cannot take blobs mid-read
-            return query.get_session(db, id)
+            return query.get_session(db, self._seal, id)
 
     def export(self, labelled_only: bool) -> Iterator[str]:
         """JSON lines, one per turn. No connection stays open between lines, so any thread may pull them."""
@@ -228,6 +273,6 @@ class SessionStore:
         for turn_id in ids:
             with self._connect() as db:
                 db.execute("BEGIN")
-                line = query.export_turn(db, turn_id)
+                line = query.export_turn(db, self._seal, turn_id)
             if line is not None:  # deleted or pruned meanwhile
                 yield line

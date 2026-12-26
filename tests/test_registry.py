@@ -9,6 +9,8 @@ from freerouter.choices import NAMED, catalog_name_choice, choice_of_public, exa
 from freerouter.pinned import PinnedModels
 from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey
 from freerouter.registry.catalog import _parse_catalog
+from freerouter.registry.history import recent_stats, still_works
+from freerouter.registry.labels import RouteLabels
 from freerouter.settings_db import SecretKeyError
 from freerouter.sources import Source
 from freerouter.views import _sorted_routes
@@ -273,11 +275,40 @@ def test_the_models_page_ranks_verified_routes_apart_from_assumed_and_cooled_one
     def route(name, first_ms, used, assumed=False, cooled=False):
         return {"router": "omniroute", "model_id": name, "upstream_id": name, "assumed": assumed, "cooled": cooled,
                 "first_token_ms": first_ms, "median_latency_ms": None, "last_used_at": used, "last_success_at": 0,
-                "recent_success_rate": 1.0, "tokens_per_s": 0.0}
+                "recent_success_rate": 1.0, "tokens_per_s": 0.0, "score": 0.9}
 
     # Fast routes of the other groups must not push verified ones out of their balanced band.
     routes = [route("slow", 9000, 2), route("slower", 10000, 1),
               route("assumed", 100, 0, assumed=True), route("cooled", 100, 0, cooled=True)]
-    scores = {(item["router"], item["model_id"], item["upstream_id"]): 0.9 for item in routes}
-    assert [item["model_id"] for item in _sorted_routes(routes, "light", scores)] == [
+    assert [item["model_id"] for item in _sorted_routes(routes, "light")] == [
         "slower", "slow", "assumed", "cooled"]
+
+
+def results(*marks, kind="probe", at=0.0):
+    return [{"kind": kind, "passed": passed, "at": at, "first_ms": None, "total_ms": None} for passed in marks]
+
+
+def test_only_results_make_a_route_useless_never_the_age_of_its_pass():
+    assert not still_works([]) and not still_works(results(True, kind="learning"))
+    assert still_works(results(True)) and still_works(results(True, False, False))
+    assert not still_works(results(True, False, False, False))
+    assert still_works(results(True, False, False, False, True))
+    assert still_works(results(True) + results(*[False] * 9, kind="timeout"))
+    assert not still_works(results(True) + results(*[False] * 10, kind="timeout"))
+
+
+def test_a_route_nobody_used_lately_is_ranked_by_its_latest_results():
+    now = 100 * 24 * 3600.0
+    old = results(False, *[True] * 5)
+    assert recent_stats(old, now)[1] == 1.0
+    assert recent_stats(old + results(False, at=now), now)[1] == 0.0
+
+
+def test_labels_count_for_the_route_that_answered():
+    key, now = RouteKey("omniroute", "m", "u"), 100 * 24 * 3600.0
+    labels = RouteLabels()
+    labels.load([(key, "bad", 1.0), (key, "good", 0.5)])
+    passed = results(*[True] * 6, at=now)
+    assert recent_stats(labels.added_to(passed, key), now)[1] == 9 / 12
+    assert labels.added_to(passed, RouteKey("omniroute", "other", "u")) is passed
+    assert still_works(labels.added_to(passed, key))

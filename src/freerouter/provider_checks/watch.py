@@ -13,6 +13,7 @@ from .history import ProviderHistory
 from ..providers import PROVIDERS
 from ..registry import Registry
 from ..sources import Source
+from ..tier_watch import TierWatch
 
 INTERVAL = 300.0  # seconds; the Analysis page names it too
 FIRST_CHECK = 60.0  # the stack may still be starting
@@ -22,11 +23,12 @@ log = logging.getLogger("uvicorn.error")
 
 class ProviderWatch:
     def __init__(self, registry: Registry, load_sources: Callable[[], list[Source]], http: httpx.AsyncClient,
-                 history: ProviderHistory) -> None:
+                 history: ProviderHistory, tiers: TierWatch) -> None:
         self._registry = registry
         self._load_sources = load_sources  # blocking
         self._http = http
         self._history = history
+        self._tiers = tiers
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
@@ -48,6 +50,7 @@ class ProviderWatch:
                  if provider.id in connected]
         await asyncio.to_thread(self._history.add, time.time(),
                                 [(item["id"], item["healthy"], item["cooled"]) for item in tiles])
+        await asyncio.to_thread(self._tiers.check, rows)
 
     async def _loop(self) -> None:
         await asyncio.sleep(FIRST_CHECK)

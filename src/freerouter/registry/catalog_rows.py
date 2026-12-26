@@ -12,10 +12,6 @@ _ALIAS_TARGET_FIELDS = (
     "alias_of", "aliasOf", "alias_target", "aliasTarget", "target", "targets",
     "canonical_id", "canonicalId", "maps_to", "mapsTo", "upstream_model", "upstreamModel",
 )
-# openllm.sh's free plan includes these hosted models (docs and account, 2026-12). Every other OpenLLM model needs a price in its row.
-OPENLLM_FREE_MODELS = frozenset({
-    "openllm/deepseek-v4.1-flash", "openllm/deepseek/deepseek-v4.1-flash", "openllm/qwen/qwen3.7-plus",
-})
 _EXPLICIT_UPSTREAM_FIELDS = (
     "upstream_id", "upstreamId", "upstream", "connection_id", "connectionId",
     "connection", "provider_id", "providerId", "provider", "keyId", "key_id",
@@ -268,8 +264,8 @@ def _not_a_chat_model(row: dict) -> bool:
     return False
 
 
-def _source_free_state(router: str, model_id: str, row: dict) -> str | None:
+def _source_free_state(router: str, model_id: str, row: dict, free_models: frozenset[str]) -> str | None:
     state = _catalog_free_state(row)
-    if router == "openllm" and state is None and model_id in OPENLLM_FREE_MODELS:
+    if router == "openllm" and state is None and model_id in free_models:
         return "yes"
     return state

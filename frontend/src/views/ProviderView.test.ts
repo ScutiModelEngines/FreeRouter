@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { fakeTransport } from '../api/fake'
 import { open } from './testing'
 
@@ -20,4 +20,16 @@ test('a provider page frames, proxies, reports a dead provider and refuses an un
   await router.push('/dashboard/constructor')
   await flushPromises()
   expect(page.text()).toContain('Page not found')
+})
+
+test('the free models of OpenLLM are edited one on each line', async () => {
+  const putOpenLlmFreeModels = vi.fn(async (_: string[]) => {})
+  const { page } = await open('/dashboard/openllm', { putOpenLlmFreeModels })
+  const field = page.get<HTMLTextAreaElement>('textarea[name=free_models]')
+  expect(field.element.value).toBe('openllm/deepseek-v4.1-flash\nopenllm/qwen/qwen3.7-plus')
+  expect(page.get<HTMLButtonElement>('.free-models button').element.disabled).toBe(true)
+  await field.setValue('openllm/one \n\n openllm/two')
+  await page.get('.free-models').trigger('submit')
+  await flushPromises()
+  expect(putOpenLlmFreeModels).toHaveBeenCalledExactlyOnceWith(['openllm/one', 'openllm/two'])
 })

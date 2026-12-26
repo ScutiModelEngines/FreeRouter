@@ -1,2 +1,4 @@
+# LF everywhere, also in `git archive` on Windows: the server compares files byte by byte.
+* text=auto eol=lf
 *.bat text eol=crlf
 *.sh text eol=lf

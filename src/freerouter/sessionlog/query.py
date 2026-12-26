@@ -1,10 +1,11 @@
-"""Blob coding and the read side of the record database. Blocking calls."""
+"""The read side of the record database. Blocking calls."""
 from __future__ import annotations
 
 import json
 import sqlite3
-import zlib
 from typing import Any
+
+from .seal import Seal
 
 DIGEST = 32  # bytes of one SHA-256 in a turn's message list
 LABELS = ("good", "bad", "wrong_model")
@@ -14,14 +15,6 @@ def encode(value: Any) -> bytes:
     return json.dumps(value, separators=(",", ":")).encode("ascii")
 
 
-def pack(value: Any) -> bytes:
-    return zlib.compress(encode(value))
-
-
-def unpack(data: bytes | None) -> Any:
-    return None if data is None else json.loads(zlib.decompress(data))
-
-
 def split(digests: bytes | None) -> list[bytes]:
     return [digests[i:i + DIGEST] for i in range(0, len(digests or b""), DIGEST)]
 
@@ -29,8 +22,9 @@ def split(digests: bytes | None) -> list[bytes]:
 class Blobs:
     """Shared request parts, each read once per call."""
 
-    def __init__(self, db: sqlite3.Connection) -> None:
+    def __init__(self, db: sqlite3.Connection, seal: Seal) -> None:
         self._db = db
+        self._seal = seal
         self._seen: dict[bytes, Any] = {}
 
     def get(self, digest: bytes | None) -> Any:
@@ -38,7 +32,7 @@ class Blobs:
             return None
         if digest not in self._seen:
             row = self._db.execute("SELECT data FROM blobs WHERE hash = ?", (digest,)).fetchone()
-            self._seen[digest] = unpack(row[0]) if row else None
+            self._seen[digest] = self._seal.unpack(row[0]) if row else None
         return self._seen[digest]
 
 
@@ -91,11 +85,11 @@ def _turn_fields(turn: sqlite3.Row, response: Any) -> dict:
             "label": turn["label"], "note": turn["note"], "response": response}
 
 
-def get_session(db: sqlite3.Connection, session_id: str) -> dict | None:
+def get_session(db: sqlite3.Connection, seal: Seal, session_id: str) -> dict | None:
     row = db.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
     if row is None:
         return None
-    blobs = Blobs(db)
+    blobs = Blobs(db, seal)
     prefixes: set[int] = set()  # every message-list prefix an earlier turn already held
     items = []
     for turn in db.execute("SELECT * FROM turns WHERE session = ? ORDER BY rowid", (session_id,)):
@@ -107,7 +101,7 @@ def get_session(db: sqlite3.Connection, session_id: str) -> dict | None:
                 known = index + 1
             prefixes.add(key)
         tools = blobs.get(turn["tools"])
-        items.append({**_turn_fields(turn, unpack(turn["response"])),
+        items.append({**_turn_fields(turn, seal.unpack(turn["response"])),
                       "new_messages": [blobs.get(digest) for digest in digests[known:]],
                       "system": blobs.get(turn["system"]),
                       "tools": [tool["name"] for tool in tools or []
@@ -115,14 +109,14 @@ def get_session(db: sqlite3.Connection, session_id: str) -> dict | None:
     return {**_session_row(db, row), "items": items}
 
 
-def export_turn(db: sqlite3.Connection, turn_id: str) -> str | None:
+def export_turn(db: sqlite3.Connection, seal: Seal, turn_id: str) -> str | None:
     """One turn with its full request and response, as a JSON line."""
     turn = db.execute("SELECT t.*, s.client_id, s.session_id FROM turns t JOIN sessions s ON s.id = t.session "
                       "WHERE t.id = ?", (turn_id,)).fetchone()
     if turn is None:
         return None
-    blobs = Blobs(db)
-    request = unpack(turn["request"])
+    blobs = Blobs(db, seal)
+    request = seal.unpack(turn["request"])
     if request is not None:
         for name in ("system", "tools"):
             if turn[name] is not None:
@@ -130,5 +124,5 @@ def export_turn(db: sqlite3.Connection, turn_id: str) -> str | None:
         if turn["messages"] is not None:
             request["messages"] = [blobs.get(digest) for digest in split(turn["messages"])]
     line = {"session": turn["session"], "client": turn["client_id"], "session_id": turn["session_id"],
-            **_turn_fields(turn, unpack(turn["response"])), "request": request}
+            **_turn_fields(turn, seal.unpack(turn["response"])), "request": request}
     return json.dumps(line, separators=(",", ":")) + "\n"

@@ -7,8 +7,8 @@ const emit = defineEmits<{ changed: [message: string] }>()
 const id = useId()
 const pricing = reactive({ assume: false, smart: false })
 const disabled = ref(false)
-/** The last place of the slider means no cap. A route takes 2 requests. */
-const NO_CAP = 202
+/** The last place of the slider means no cap. A route takes up to 3 requests. */
+const NO_CAP = 204
 const cap = ref(NO_CAP)
 const capText = computed(() => cap.value === NO_CAP ? 'All' : String(cap.value))
 const timeout = ref(60)
@@ -35,8 +35,8 @@ defineExpose({ read })
   <div class="connections-fields bench-settings">
     <div class="connections-field">
       <div class="row spread"><label class="connections-label" :for="`${id}-cap`">Request cap</label><output class="number" :for="`${id}-cap`">{{ capText }}</output></div>
-      <RangeSlider :id="`${id}-cap`" v-model="cap" name="max_requests" :min="2" :max="NO_CAP" :step="2" autocomplete="off" :aria-valuetext="capText" :aria-describedby="`${id}-cap-hint`" @input="onLimit" />
-      <span :id="`${id}-cap-hint`" class="connections-hint small muted">2 to 200. At the end: every eligible route.</span>
+      <RangeSlider :id="`${id}-cap`" v-model="cap" name="max_requests" :min="3" :max="NO_CAP" :step="3" autocomplete="off" :aria-valuetext="capText" :aria-describedby="`${id}-cap-hint`" @input="onLimit" />
+      <span :id="`${id}-cap-hint`" class="connections-hint small muted">3 to 201. At the end: every eligible route.</span>
     </div>
     <div class="connections-field">
       <div class="row spread"><label class="connections-label" :for="`${id}-timeout`">Timeout (seconds)</label><output class="number" :for="`${id}-timeout`">{{ timeout }}</output></div>

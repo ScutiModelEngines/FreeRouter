@@ -1,9 +1,10 @@
-"""The bell's list, read from the saved provider checks and benchmark runs. Blocking calls: run off the event loop."""
+"""The bell's list, read from the saved provider checks, benchmark runs and events. Blocking calls: run off the event loop."""
 from __future__ import annotations
 
 from collections.abc import Iterable
 
 from .benchmark.log import BenchmarkLog
+from .events import Events
 from .provider_checks.history import DOWN_AFTER, MAX_GAP, ProviderHistory
 from .settings_db import SettingsDb
 
@@ -34,10 +35,12 @@ def outages(checks: Iterable[tuple[float, bool]], start: float) -> list[dict]:
 
 
 class Notifications:
-    def __init__(self, checks: ProviderHistory, runs: BenchmarkLog, settings: SettingsDb) -> None:
+    def __init__(self, checks: ProviderHistory, runs: BenchmarkLog, settings: SettingsDb,
+                 events: Events) -> None:
         self._checks = checks
         self._runs = runs
         self._settings = settings
+        self._events = events
 
     def list(self, now: float) -> dict:
         """Newest first."""
@@ -49,6 +52,7 @@ class Notifications:
         items += [{"kind": f"benchmark_{run['state']}", "at": run["finished_at"], "run": run["id"],
                    "passed": run["passed"], "tested": run["tested"]}
                   for run in self._runs.list() if run["state"] in ("completed", "failed")]
+        items += self._events.list()
         read = self._time(READ)
         items = sorted((item for item in items if item["at"] > after), key=lambda item: item["at"], reverse=True)[:MOST]
         return {"notifications": [{**item, "unread": item["at"] > read} for item in items]}
