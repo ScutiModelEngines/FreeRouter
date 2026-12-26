@@ -47,7 +47,10 @@ const retry = () => press(retryButton.value!, async () => {
       <a v-if="address" class="secondary" :href="address" target="_blank" rel="noopener noreferrer"><Icon name="external" />Open in new tab</a>
     </div>
 
-    <p v-if="!provider && !error" class="state muted" role="status">Loading…</p>
+    <template v-if="!provider && !error">
+      <p class="hint muted small" role="status">Loading…</p>
+      <div class="frame-blank" />
+    </template>
     <div v-else-if="!provider || provider.healthy === false" class="state">
       <p role="alert">{{ provider ? `${provider.label} is not answering.` : 'No data for this provider.' }}</p>
       <div><button ref="retryButton" class="secondary" type="button" @click="retry">Retry</button></div>
@@ -61,8 +64,10 @@ const retry = () => press(retryButton.value!, async () => {
 </template>
 
 <style scoped>
-.bar { padding: 8px 16px; }
+.bar { min-height: 48px; padding: 8px 16px; }
 .state { display: grid; gap: 12px; padding: 16px; }
 .hint { padding: 0 16px 8px; }
 iframe { flex: 1; width: 100%; min-height: 0; border: 0; border-top: 1px solid var(--line); background: #fff; }
+.frame-blank { flex: 1; background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+@media (max-width: 767px) { .bar { min-height: 60px; } }
 </style>

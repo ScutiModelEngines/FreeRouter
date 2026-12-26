@@ -5,6 +5,7 @@ import type { FreeModels, RouteCandidate } from '../api/api'
 import { routeMatches } from '../lib/freemodels-ui'
 import Icon from '../ui/Icon.vue'
 import PageNav from '../ui/PageNav.vue'
+import { remembered } from '../ui/remembered'
 import { usePages } from '../ui/usePages'
 import { press } from '../ui/usePress'
 import { errorText } from '../dashboard/util'
@@ -31,14 +32,17 @@ const { page, offset } = usePages(() => visible.value.length, PAGE_SIZE)
 const list = ref<HTMLElement>()
 watch(() => [filter.value, ...props.off].join(), () => { page.value = 0 })
 watch(page, () => { if (list.value) list.value.scrollTop = 0 })
-const providers = computed(() => ROUTER_OPTIONS
+const waiting = computed(() => !candidates.value.length && props.loading)
+const last = remembered('bench-routes', PAGE_SIZE, () => candidates.value.length || undefined)
+const providers = computed(() => waiting.value ? ROUTER_OPTIONS.map(([router, label]) => ({ router, label, count: '…', hint: undefined })) : ROUTER_OPTIONS
   .map(([router, label]) => {
     const own = candidates.value.filter((row) => row.router === router)
-    return { router, label, count: own.length, disabled: own.filter((row) => row.available === false).length }
+    const disabled = own.filter((row) => row.available === false).length
+    return { router, label, count: own.length, hint: `${own.length - disabled} enabled, ${disabled} disabled` }
   })
   .filter((row) => row.count))
 const countText = computed(() => candidates.value.length
-  ? `${visible.value.length} of ${candidates.value.length} routes · ${props.selected.size} selected` : '')
+  ? `${visible.value.length} of ${candidates.value.length} routes · ${props.selected.size} selected` : waiting.value ? 'Loading routes…' : '')
 
 function detail(row: RouteCandidate): string {
   const pricing = ({ paid: 'paid', assumed: 'assumed free, may incur charges' } as Record<string, string>)[row.pricing ?? '']
@@ -93,7 +97,7 @@ async function enable(row: RouteCandidate, event: Event) {
     <legend class="sr-only">Routes</legend>
     <div v-if="providers.length" class="freemodels-providers" role="group" aria-label="Providers to benchmark">
       <button v-for="row in providers" :key="row.router" type="button" class="freemodels-provider-toggle"
-        :aria-pressed="!off.has(row.router)" :title="`${row.count - row.disabled} enabled, ${row.disabled} disabled`"
+        :aria-pressed="!off.has(row.router)" :title="row.hint"
         @click="toggleProvider(row.router)">{{ row.label }} ({{ row.count }})</button>
     </div>
     <div class="freemodels-filter">
@@ -109,7 +113,7 @@ async function enable(row: RouteCandidate, event: Event) {
       <span>Select none to use every route of the chosen providers.</span>
     </div>
     <p class="small error" role="alert" :hidden="!error">{{ error }}</p>
-    <p v-if="!candidates.length && loading" class="row small muted" role="status"><span class="spinner" /> Loading routes…</p>
+    <div v-if="waiting" class="freemodels-route-list" aria-hidden="true"><span v-for="n in Math.min(last, PAGE_SIZE)" :key="n" class="freemodels-route blank" /></div>
     <p v-else-if="!candidates.length" class="small muted">No routes discovered yet. Set up a provider on <RouterLink to="/connections">Connections</RouterLink>, then fetch the catalog.</p>
     <p v-else-if="!visible.length" class="small muted">{{ filter.trim() ? 'No routes match this search.' : 'Every provider is off.' }}</p>
     <div v-else ref="list" class="freemodels-route-list">
@@ -129,6 +133,10 @@ async function enable(row: RouteCandidate, event: Event) {
         </button>
       </div>
     </div>
-    <PageNav v-model:page="page" :total="visible.length" :size="PAGE_SIZE" />
+    <PageNav v-model:page="page" :total="waiting ? last : visible.length" :size="PAGE_SIZE" />
   </fieldset>
 </template>
+
+<style scoped>
+.blank { pointer-events: none; animation: freemodels-pulse 1.2s ease-in-out infinite; }
+</style>

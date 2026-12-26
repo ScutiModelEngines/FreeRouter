@@ -54,7 +54,7 @@ async function remove() {
         <h3 :title="session.session_id">{{ session.session_id || 'Session without an ID' }}</h3>
         <p class="small muted">{{ session.client }} · started {{ when(session.started_at) }} · {{ turnCount(session.turns) }}</p>
       </template>
-      <template v-else-if="!error"><span class="dash-value wide" /><span class="dash-value wide" /></template>
+      <template v-else-if="!error"><h3><span class="dash-value wide" /></h3><p class="small"><span class="dash-value wide" /></p></template>
     </div>
     <button class="icon-button error" type="button" aria-label="Delete session" title="Delete session" :disabled="!session" @click="deleting = true">
       <Icon name="trash" />
@@ -76,7 +76,6 @@ async function remove() {
 .head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 56px; padding: 8px 8px 8px var(--gutter); border-bottom: 1px solid var(--line); }
 .title { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .title h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title .dash-value { margin-block: 4px; }
 .turns { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 calc(var(--gutter) - var(--sb)) 0 var(--gutter); background: var(--panel); }
 .skeletons { display: grid; gap: 16px; padding-block: 20px; }
 .skeleton { width: 70%; height: 96px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }

@@ -65,5 +65,5 @@ footer { display: grid; gap: 8px; }
 footer .row { flex-wrap: wrap; gap: 2px 12px; }
 .life { height: 4px; border-radius: var(--radius); background: var(--hover); overflow: hidden; }
 .life span { display: block; height: 100%; border-radius: var(--radius); background: var(--tone); }
-@media (max-width: 767px) { .badge { display: none; } .actions { margin: -12px var(--icon-edge) 0 0; } }
+@media (max-width: 767px) { .key-card { min-height: 190px; } .badge { display: none; } .actions { margin: -12px var(--icon-edge) 0 0; } }
 </style>

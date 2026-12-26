@@ -72,7 +72,7 @@ function saved() {
         <h3>Providers</h3>
         <p class="small muted">The gateways FreeRouter sends requests to. Each key counts as its own account: when one reaches its limit, the next one answers.</p>
       </div>
-      <p class="ready" role="status"><template v-if="links"><strong>{{ ready }}</strong> <span class="muted">of {{ links.length }} ready</span></template></p>
+      <p class="ready" role="status"><template v-if="links"><strong>{{ ready }}</strong> <span class="muted">of {{ links.length }} ready</span></template><span v-else-if="!error" aria-hidden="true"><strong><span class="dash-value digits" /></strong> <span class="muted">of {{ PROVIDER_IDS.length }} ready</span></span></p>
       <button ref="allButton" class="primary" type="button" :disabled="!testable.length" @click="runAll">Test all</button>
     </section>
 
@@ -105,5 +105,5 @@ function saved() {
 @container (min-width: 560px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1140px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-@media (max-width: 767px) { .ready { flex: 1; } .summary .grow { flex-basis: 100%; } }
+@media (max-width: 767px) { .ready { flex: 1; } .summary .grow { flex-basis: 100%; } .skeleton { min-height: 326px; } }
 </style>

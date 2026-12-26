@@ -9,6 +9,7 @@ import SetupDialog from '../dashboard/SetupDialog.vue'
 import { useApi, usePoll } from '../dashboard/util'
 import CopyButton from '../ui/CopyButton.vue'
 import Icon from '../ui/Icon.vue'
+import { remembered } from '../ui/remembered'
 import TabList from '../ui/TabList.vue'
 import '../dashboard/pages.css'
 import { useProblem } from '../notifications/problems'
@@ -16,6 +17,7 @@ import { useProblem } from '../notifications/problems'
 const api = useApi()
 const { data: clients, error, restart } = usePoll((signal) => api.listClients(signal))
 useProblem(error, restart, () => !!clients.value)
+const blanks = remembered('keys', 2, () => clients.value?.length)
 const editing = ref(false)
 const rotating = ref(false)
 const revoking = ref(false)
@@ -90,7 +92,7 @@ async function revoke() {
       </button>
       <KeyCard v-for="client in clients" :key="client.id" :client="client" @edit="edit(client)" @rotate="askRotate(client)" @revoke="askRevoke(client)" />
       <template v-if="!clients && !error">
-        <div v-for="index in 2" :key="index" class="skeleton" />
+        <div v-for="index in blanks" :key="index" class="skeleton" />
         <p class="sr-only" role="status">Loading keys…</p>
       </template>
     </div>
@@ -127,5 +129,5 @@ async function revoke() {
 .new:hover .plus { transform: rotate(90deg); }
 .skeleton { border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 @media (max-width: 767px) { .connect, .values { grid-template-columns: minmax(0, 1fr); } .tools > :first-child { flex: 1; } }
-@media (max-width: 767px) { .cards { grid-auto-rows: auto; } .new { min-height: 150px; } .skeleton { min-height: 188px; } }
+@media (max-width: 767px) { .cards { grid-auto-rows: auto; } .new { min-height: 150px; } .skeleton { min-height: 190px; } }
 </style>

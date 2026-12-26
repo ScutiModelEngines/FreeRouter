@@ -4,6 +4,7 @@ import { errorText, millis, providerLabel, useApi, usePoll, when } from '../dash
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
 import DataTable from '../ui/DataTable.vue'
+import { remembered } from '../ui/remembered'
 import type { Column } from '../ui/columns'
 import type { AutoProbeStatus } from '../api/types'
 import { useProblem } from '../notifications/problems'
@@ -21,6 +22,7 @@ const COLUMNS: Column<Row>[] = [
 const api = useApi()
 const { data, error, restart } = usePoll((signal) => api.getAutoProbe(signal), 30_000)
 useProblem(error, restart, () => !!data.value)
+const last = remembered('probes', 5, () => data.value?.results.length)
 const enabled = ref(false)
 const budget = ref<number | ''>('')
 const dirty = ref(false)
@@ -74,9 +76,9 @@ async function save() {
       <button ref="button" class="secondary" type="submit" :disabled="!data">Save</button>
     </form>
     <p id="budget-error" class="field-error" role="alert" :hidden="!saveError">{{ saveError }}</p>
-    <template v-if="data">
-      <p v-if="!data.results.length" class="small muted">No probe results since the last start.</p>
-      <DataTable v-else class="bench-table small" label="Last probe results" :columns="COLUMNS" :rows="data.results"
+    <template v-if="data || !error">
+      <p v-if="!(data ? data.results.length : last)" class="small muted">{{ data ? 'No probe results since the last start.' : 'Loading…' }}</p>
+      <DataTable v-else class="bench-table small" label="Last probe results" :columns="COLUMNS" :rows="data?.results"
         :row-key="(row) => `${row.at}-${row.router}-${row.model_id}`" :note="(row) => providerLabel(row.router)">
         <template #result="{ row }"><span :class="row.passed ? 'positive' : 'error'">{{ outcome(row) }}</span></template>
       </DataTable>

@@ -81,7 +81,8 @@ async function save() {
 h3 { font-size: 15px; }
 .mark { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--radius); background: var(--hover); color: var(--muted); }
 .mark[data-saved] { background: color-mix(in srgb, var(--positive) 14%, transparent); color: var(--positive); }
-.state { white-space: nowrap; }
+/* Room for "Not saved" before the answer. */
+.state { flex: none; min-width: 9ch; text-align: end; white-space: nowrap; }
 .field-error { min-height: 1lh; }
 .primary { min-width: 88px; }
 @media (max-width: 767px) { .mark { display: none; } }

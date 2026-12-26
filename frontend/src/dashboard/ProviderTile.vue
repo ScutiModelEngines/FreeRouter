@@ -18,7 +18,7 @@ defineProps<{ id: string; provider?: OverviewProvider; loading: boolean }>()
     </span>
     <span class="names">
       <strong>{{ providerLabel(id) }}</strong>
-      <span v-if="loading" class="dash-value wide" />
+      <span v-if="loading"><span class="dash-value wide" /></span>
       <span v-else>{{ provider ? provider.connected ? 'Connected' : 'Not connected' : 'No data' }}</span>
     </span>
     <dl>

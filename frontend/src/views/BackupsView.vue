@@ -115,10 +115,10 @@ async function restore() {
       </header>
       <p class="field-error" role="alert" :hidden="!makeError">{{ makeError }}</p>
       <p class="small positive" role="status" :hidden="!done">{{ done }}</p>
+      <p v-if="!data && !error" class="sr-only" role="status">Loading backups…</p>
       <p v-if="error && !data" class="muted">Not loaded.</p>
       <DataTable v-else label="Saved backups" :columns="COLUMNS" :rows="data?.backups" :row-key="(row) => row.name" :actions="actions" :picked="picked" @pick="toggle"
         empty="No backups yet. Press Back up now to make the first one." />
-      <p v-if="!data && !error" class="sr-only" role="status">Loading backups…</p>
     </section>
 
     <DownloadBackupDialog v-model:open="downloading" :backup="chosen" @saved="done = 'Backup downloaded.'" />

@@ -8,7 +8,7 @@
 .analysis-side { display: grid; grid-auto-rows: 1fr; gap: var(--gap); min-width: 0; }
 .analysis-charts { display: flex; flex-wrap: wrap; gap: var(--gap); transition: opacity .15s; }
 .analysis-charts[aria-busy="true"] { animation: freemodels-pulse 1.2s ease-in-out infinite; }
-.analysis-skeleton { flex: 1 1 340px; min-height: 180px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.analysis-skeleton { flex: 1 1 340px; min-height: 212px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 
 .chart-panel { display: flex; flex-direction: column; gap: var(--gap); flex: 1 1 min(100%, 440px); box-sizing: border-box; min-width: 0; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .chart-panel.wide { flex-basis: 100%; }

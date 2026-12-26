@@ -34,7 +34,12 @@ const choosing = ref(false)
       <ChatTest v-if="chatting || (data && !kind)" key="chat" :models="choices?.models" :failed="choicesError"><KindNav :kinds="tabs" current="chat" /></ChatTest>
       <KindTest v-else-if="kind" :key="kind.id" :kind="kind" @tested="restart()" @choose="choosing = true"><KindNav :kinds="tabs" :current="kind.id" /></KindTest>
     </KeepAlive>
-    <div v-if="!chatting && !data && !error" class="ghost"><p class="sr-only" role="status">Loading kinds…</p></div>
+    <div v-if="!chatting && !data && !error" class="play">
+      <p class="sr-only" role="status">Loading kinds…</p>
+      <div class="play-bar"><span class="ghost" /></div>
+      <div class="play-view" />
+      <div class="play-form"><div class="play-box ghost" /></div>
+    </div>
     <ModelDialog v-model:open="choosing" :kind="kind" @saved="restart()" />
   </div>
 </template>
@@ -42,5 +47,6 @@ const choosing = ref(false)
 <style scoped>
 .playground { display: flex; flex-direction: column; flex: 1 1 0; min-height: 280px; }
 .playground > .play { flex: 1; }
-.ghost { width: 180px; height: 36px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.ghost { min-width: 180px; min-height: 48px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.play-bar .ghost { min-height: 36px; margin-inline-start: 10px; }
 </style>

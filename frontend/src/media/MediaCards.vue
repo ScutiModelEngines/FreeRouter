@@ -5,6 +5,7 @@ import type { MediaKind, MediaKindId } from '../api/api'
 import { providerLabel } from '../dashboard/util'
 import type { RowAction } from '../ui/columns'
 import Icon from '../ui/Icon.vue'
+import { remembered } from '../ui/remembered'
 import MediaDetails from './MediaDetails.vue'
 import { groupsOf, stateOf } from './state'
 
@@ -14,6 +15,7 @@ const emit = defineEmits<{ choose: [id: MediaKindId] }>()
 const router = useRouter()
 
 const groups = computed(() => groupsOf(props.kinds ?? []))
+const blanks = remembered('media', [2, 4, 2], () => props.kinds && groups.value.map((group) => group.kinds.length))
 const id = ref<MediaKindId>()
 const chosen = computed(() => props.kinds?.find((kind) => kind.id === id.value))
 const open = ref(false)
@@ -49,7 +51,14 @@ const actions = computed<RowAction[]>(() => chosen.value ? [
       </li>
     </ul>
   </section>
-  <ul v-if="!kinds" aria-hidden="true"><li v-for="n in 8" :key="n" class="blank freemodels-skeleton" /></ul>
+  <template v-if="!kinds">
+    <section v-for="(cards, index) in blanks" :key="index" class="media-group" aria-hidden="true">
+      <header><h3><span class="dash-value wide" /></h3></header>
+      <ul>
+        <li v-for="n in cards" :key="n"><span class="media-card"><span class="badge" /><strong><span class="dash-value wide" /></strong><span class="small"><span class="dash-value" /></span></span></li>
+      </ul>
+    </section>
+  </template>
   <MediaDetails v-if="chosen" v-model:open="open" :kind="chosen" :actions="actions" />
 </template>
 
@@ -67,7 +76,6 @@ li { display: grid; min-width: 0; }
 .error-text { color: var(--error); }
 .todo { color: var(--accent); font-weight: 600; }
 .media-card:hover .badge { background: var(--pressed-bg); }
-.blank { height: 118px; border-radius: 12px; }
 @media (max-width: 767px) {
   ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* A card without a neighbour takes the whole row, so no group leaves a hole. */

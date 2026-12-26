@@ -8,7 +8,7 @@ import { millis, percent, providerLabel, relative, when } from './util'
 type Row = { provider: string; model: string } & Partial<Overview['recent_routes'][number] & Overview['cooldowns'][number]>
 
 /** Without `overview` the rows are skeletons. */
-const props = defineProps<{ kind: 'recent' | 'cooldowns'; overview?: Overview; limit: number; offset: number }>()
+const props = defineProps<{ kind: 'recent' | 'cooldowns'; overview?: Overview; limit: number; offset: number; blanks: number }>()
 
 const recent = computed(() => props.kind === 'recent')
 const rowId = (row: Row) => `${row.provider} ${row.model}`
@@ -34,7 +34,7 @@ function show(id: string) {
 
 <template>
   <div class="route-list" role="region" :aria-label="recent ? 'Recently used routes' : 'Active cooldowns'">
-    <BriefList :label="recent ? 'Recently used routes' : 'Active cooldowns'" :empty="recent ? 'No route used yet.' : 'No active cooldowns.'" :items="items" icons openable :blanks="10" @open="show" />
+    <BriefList :label="recent ? 'Recently used routes' : 'Active cooldowns'" :empty="recent ? 'No route used yet.' : 'No active cooldowns.'" :items="items" icons openable :blanks="blanks" @open="show" />
   </div>
   <DetailDialog v-if="chosen" v-model:open="open" :title="chosen.model" :note="providerLabel(chosen.provider)">
     <template v-for="[name, value] in facts" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template>
@@ -42,6 +42,6 @@ function show(id: string) {
 </template>
 
 <style scoped>
-.route-list { min-height: 56px; border-radius: var(--radius); background: var(--surface); overflow-y: auto; }
+.route-list { min-height: 56px; border-radius: var(--radius); background: var(--surface); overflow-y: auto; scrollbar-gutter: stable; }
 .route-list > p { margin: 0; padding: var(--gutter); }
 </style>

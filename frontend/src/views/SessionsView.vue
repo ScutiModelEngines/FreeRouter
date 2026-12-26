@@ -13,6 +13,7 @@ import { phoneHead } from '../shell/phone'
 import PhoneHead from '../shell/PhoneHead.vue'
 import Icon from '../ui/Icon.vue'
 import { narrow } from '../ui/narrow'
+import { remembered } from '../ui/remembered'
 import SelectMenu from '../ui/SelectMenu.vue'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
@@ -30,6 +31,7 @@ const error = ref('')
 let controller: AbortController | undefined
 
 const selected = computed(() => String(route.params.id ?? ''))
+const blanks = remembered('sessions', 10, () => rows.value && Math.max(1, Math.min(rows.value.length, 20)))
 const days = computed(() => byDay(rows.value ?? []))
 const labelOptions = [{ label: 'Any label', value: '' }, ...LABELS.map(([value, text]) => ({ value, label: text }))]
 const providerOptions = [{ label: 'Any provider', value: '' }, ...ROUTER_OPTIONS.map(([value, text]) => ({ value, label: text }))]
@@ -123,7 +125,12 @@ function deleted(id: string) {
         </template>
         <p v-else-if="rows" class="muted empty">{{ label || provider ? 'No sessions match these filters.' : 'No sessions yet.' }}</p>
         <div v-else-if="loading" role="status" aria-label="Loading sessions" class="skeletons">
-          <div v-for="index in 5" :key="index" class="skeleton" />
+          <h4 class="small"><span class="dash-value" /></h4>
+          <ul>
+            <li v-for="index in blanks" :key="index">
+              <a><strong><span class="dash-value" /></strong><span class="small"><span class="dash-value wide" /></span><span class="tags small"><span class="tag"><span class="dash-value" /></span></span></a>
+            </li>
+          </ul>
         </div>
         <button v-if="rows && next" class="secondary more" type="button" @click="more">Load more</button>
       </div>
@@ -171,8 +178,7 @@ ul a[aria-current=page] { background: var(--accent-soft); }
 .tag.bad { color: var(--error); }
 .empty { padding: 14px 10px; }
 .more { width: 100%; margin-block-start: 8px; }
-.skeletons { display: grid; gap: 8px; padding-block-start: 12px; }
-.skeleton { height: 78px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+.skeletons { pointer-events: none; }
 .pick { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
 .pick .icon { width: 28px; height: 28px; }
 @media (max-width: 767px) {

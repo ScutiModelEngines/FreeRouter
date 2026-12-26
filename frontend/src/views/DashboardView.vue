@@ -12,6 +12,7 @@ import CardCarousel from '../ui/CardCarousel.vue'
 import Icon from '../ui/Icon.vue'
 import { narrow } from '../ui/narrow'
 import { portrait } from '../ui/portrait'
+import { remembered } from '../ui/remembered'
 import '../dashboard/pages.css'
 import { useProblem } from '../notifications/problems'
 
@@ -34,6 +35,7 @@ const loading = computed(() => !data.value && !error.value)
 const ids = computed(() => data.value?.overview.providers.map((provider) => provider.id) ?? PROVIDER_IDS)
 const provider = (id: string) => data.value?.overview.providers.find((item) => item.id === id)
 const down = computed(() => data.value?.overview.providers.filter((provider) => provider.down_since !== null) ?? [])
+const lastDown = remembered('down', 0, () => data.value && down.value.length)
 const recent = computed(() => (portrait.value ? 12 : 5))
 const routeItem = (row: { provider: string; model: string }, time: number | null) =>
   ({ id: `${row.provider} ${row.model}`, name: row.model, provider: row.provider, time: when(time) })
@@ -45,6 +47,7 @@ const lists = computed(() => {
   ]
 })
 const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id, name: client.name, time: when(client.last_used, 'Never used') })))
+const blanks = remembered('dashboard', [5, 5, 1], () => data.value && [...lists.value.map((list) => list.items!.length), keys.value!.length]).map((rows) => Math.max(1, rows))
 </script>
 
 <template>
@@ -52,6 +55,7 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
     <h2 class="sr-only">Providers</h2>
     <p v-if="loading" class="sr-only" role="status">Loading the dashboard…</p>
     <DownWarning v-if="down.length" :providers="down" />
+    <div v-else-if="loading && lastDown" class="down-blanks" aria-hidden="true"><span v-for="n in lastDown" :key="n" /></div>
     <CardCarousel v-if="narrow" class="dash-carousel" label="Providers" :items="ids" :waiting="loading">
       <template #default="{ item }"><ProviderTile :id="item" :loading="loading" :provider="provider(item)" /></template>
     </CardCarousel>
@@ -65,12 +69,12 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
       <HomeModels :data="models" :loading="tierLoading" @open="(choice, kind) => dialog?.open(choice, kind)" />
     </div>
     <div class="dash-panels fit-rest">
-      <section v-for="list in lists" :key="list.to" class="connections-card">
+      <section v-for="(list, index) in lists" :key="list.to" class="connections-card">
         <div class="dash-head">
           <h3>{{ list.title }}</h3>
           <RouterLink class="icon-button" :to="list.to" :aria-label="`Show all: ${list.title}`" title="Show all"><Icon name="chevron" /></RouterLink>
         </div>
-        <BriefList v-if="data || loading" :label="list.title" :empty="list.empty" :items="list.items" icons />
+        <BriefList v-if="data || loading" :label="list.title" :empty="list.empty" :items="list.items" :blanks="blanks[index]" icons />
         <p v-else class="muted">No data</p>
       </section>
       <section class="connections-card keys">
@@ -78,7 +82,7 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
           <h3>Client keys</h3>
           <RouterLink class="icon-button" to="/keys" aria-label="Show all: Client keys" title="Show all"><Icon name="chevron" /></RouterLink>
         </div>
-        <BriefList v-if="data || loading" label="Client keys" empty="No client keys yet." :items="keys" :blanks="1" />
+        <BriefList v-if="data || loading" label="Client keys" empty="No client keys yet." :items="keys" :blanks="blanks[2]" />
         <p v-else class="muted">No data</p>
       </section>
     </div>
@@ -87,6 +91,10 @@ const keys = computed(() => data.value?.clients.map((client) => ({ id: client.id
 </template>
 
 <style scoped>
+.down-blanks { display: grid; gap: 8px; }
+.down-blanks span { height: 44px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+/* The warning has two lines there. */
+@media (max-width: 767px) { .down-blanks span { height: 67px; } }
 @media (min-width: 768px) {
   .dash-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .page-fit > .dash-panels.fit-rest { flex-basis: 200px; min-height: 200px; }

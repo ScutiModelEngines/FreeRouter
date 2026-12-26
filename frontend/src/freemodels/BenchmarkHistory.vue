@@ -122,9 +122,8 @@ function duration(run: BenchmarkSummary): string {
       </header>
       <p v-if="runError" class="small error" role="alert">{{ runError }}</p>
       <p v-if="error && !runs" class="small muted">Not loaded.</p>
-      <p v-else-if="!runs" class="row small muted" role="status"><span class="spinner" /> Loading…</p>
-      <p v-if="runs && !runs.length" class="small muted">No finished benchmark yet.</p>
-      <DataTable v-else-if="runs" class="bench-table small" label="Past benchmarks" :columns="COLUMNS" :rows="runs" :row-key="(run) => run.id" :actions="actions">
+      <p v-else-if="runs && !runs.length" class="small muted">No finished benchmark yet.</p>
+      <DataTable v-else class="bench-table small" label="Past benchmarks" :columns="COLUMNS" :rows="runs" :row-key="(run) => run.id" :actions="actions">
         <template #passed="{ row }"><span class="positive">{{ row.passed }}</span></template>
         <template #failed="{ row }"><span :class="{ error: row.failed }">{{ row.failed }}</span></template>
       </DataTable>

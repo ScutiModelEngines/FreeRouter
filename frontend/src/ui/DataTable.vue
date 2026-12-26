@@ -5,6 +5,7 @@ import type { Column, RowAction } from './columns'
 import DetailDialog from './DetailDialog.vue'
 import Icon from './Icon.vue'
 import { narrow } from './narrow'
+import { remembered } from './remembered'
 import RowActions from './RowActions.vue'
 
 /** Never scrolls sideways: columns that do not fit are only in the details of the row. */
@@ -12,7 +13,7 @@ const props = defineProps<{
   label: string
   /** Most important first. The first one names the row. */
   columns: Column<T>[]
-  /** Without rows it shows skeletons. */
+  /** Without rows it shows skeletons, as many as the table with this label had last time. */
   rows?: T[]
   rowKey: (row: T, index: number) => string | number
   /** Small text under the name. */
@@ -42,12 +43,14 @@ onMounted(() => {
 })
 onBeforeUnmount(() => watcher?.disconnect())
 
+const mostActions = computed(() => Math.max(0, ...(props.actions ? props.rows ?? [] : []).map((row) => {
+  const { shown, more } = splitActions(props.actions!(row), narrow.value)
+  return shown.length + (more.length ? 1 : 0)
+})))
+const last = props.rows ? undefined : remembered(`table.${props.label}`, { rows: 5, actions: 0 }, () => props.rows && { rows: props.rows.length, actions: mostActions.value })
 const actionRoom = computed(() => {
   if (!props.actions || props.picked) return 0
-  const most = Math.max(0, ...(props.rows ?? []).map((row) => {
-    const { shown, more } = splitActions(props.actions!(row), narrow.value)
-    return shown.length + (more.length ? 1 : 0)
-  }))
+  const most = props.rows ? mostActions.value : last?.actions ?? 0
   return most && most * (narrow.value ? 46 : 34) + 16
 })
 const shown = computed(() => columnsThatFit(props.columns, room.value && Math.max(1, room.value - actionRoom.value)))
@@ -84,7 +87,7 @@ defineExpose({ toTop: () => { if (root.value) root.value.scrollTop = 0 } })
         </tr>
       </tbody>
       <tbody v-if="!rows || pendingRows" aria-hidden="true">
-        <tr v-for="n in rows ? pendingRows : 5" :key="n">
+        <tr v-for="n in rows ? pendingRows : Math.max(1, last?.rows ?? 5)" :key="n">
           <td><span class="skeleton-value wide" /><div v-if="note" class="small"><span class="skeleton-value" /></div></td>
           <td v-for="column in rest" :key="column.id"><span class="skeleton-value" /></td>
           <td v-if="actionRoom" />

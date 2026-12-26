@@ -47,7 +47,7 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
 </template>
 
 <style scoped>
-.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
+.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; min-height: 308px; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .link-card[data-tone=ok] { --tone: var(--positive); }
 .link-card[data-tone=busy] { --tone: var(--accent); }
 .link-card[data-tone=fail] { --tone: var(--error); }
@@ -79,4 +79,5 @@ dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; 
 .message { min-height: calc(2lh + 13px); padding-block-start: 12px; border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
 .message.error { color: var(--error); }
 header > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
+@media (max-width: 767px) { .link-card { min-height: 326px; } }
 </style>

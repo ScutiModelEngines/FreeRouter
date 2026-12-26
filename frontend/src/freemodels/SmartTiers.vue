@@ -90,7 +90,8 @@ function refresh(event: Event) {
   .smart-tiers .tiers-badge { order: -1; margin-inline-end: auto; }
   .smart-tiers .tiers-head > .row > .icon-button:first-child { margin-inline-start: 0; }
 }
-.tier-blank { height: 226px; border-radius: 12px; }
+/* On phones with the dots below the card. */
+.tier-blank { height: 238px; border-radius: 12px; }
 .smart-tier-list > .tier-blank { height: 190px; }
 .expired-note { max-width: 280px; margin: 0; padding: 6px 8px; line-height: 1.5; }
 .expired-action { display: flex; justify-content: flex-end; padding: 2px 8px 6px; }

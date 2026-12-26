@@ -45,7 +45,13 @@ test('models: a first visit starts with the last list of the server, a later one
   expect(getFreeModels.mock.calls.map((call) => call[2])).toEqual([true, undefined])
   first.page.unmount()
 
-  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('full') })
+  const save = Storage.prototype.setItem
+  let full = true
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key !== 'freerouter.models' || !full) return save.call(this, key, value)
+    full = false
+    throw new Error('full')
+  })
   const { page: fresh } = await open('/models') // too big to save whole: the candidates are left out
   await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('freerouter.models')!).candidates).toEqual([]))
   setItem.mockRestore()
