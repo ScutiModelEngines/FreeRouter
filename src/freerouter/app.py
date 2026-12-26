@@ -23,6 +23,7 @@ from .api import benchmark as benchmark_api
 from .api import media as media_api
 from .api import notifications as notifications_api
 from .api import playground
+from .api import provider_updates as updates_api
 from .api import sessions as sessions_api
 from . import fcc_admin
 from .accounts import Accounts
@@ -41,6 +42,7 @@ from .pinned import PinnedModels
 from .previews import Previews
 from .provider_checks.history import ProviderHistory
 from .provider_checks.watch import ProviderWatch
+from .provider_updates import ProviderUpdates
 from .registry import Registry
 from .restore import Restores, apply_ready
 from .serving.hedge import log_failure
@@ -150,6 +152,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
     events = Events(settings)
     watch = ProviderWatch(registry, sources.load, http, history, TierWatch(settings, events))
     backups = Backups(data_dir, events)
+    updates = ProviderUpdates(data_dir)
     stalls = Stalls()
     freezes = FreezeWatch(stalls)
     media = Media(sources.load, http, settings, auth, session_log, accounts)
@@ -210,7 +213,8 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *sessions_api.routes(auth, records, session_log, settings, registry.labels),
             *analysis.routes(auth, records, history),
             *backups_api.routes(auth, backups, Restores(settings, backups), restart),
-            *notifications_api.routes(auth, Notifications(history, runs, settings, events)),
+            *notifications_api.routes(auth, Notifications(history, runs, settings, events, updates)),
+            *updates_api.routes(auth, updates),
         ],
         middleware=[Middleware(SlowRequests, stalls=stalls), Middleware(_Unexpected)],
         exception_handlers={RouterError: _router_error, HTTPException: _http_error,

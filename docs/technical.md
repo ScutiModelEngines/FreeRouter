@@ -44,6 +44,16 @@ docker compose up -d omniroute
 
 `fcc` is built here, so use `docker compose build` instead of `pull`. To add a provider, create a folder, add one `include` entry in `docker-compose.yml` and one entry in `src/freerouter/providers.py`.
 
+### Automatic updates
+
+`run.bat` option P installs `tools/provider_updates.py` as `/opt/freerouter/provider_updates.py`, owned by root, with four systemd units: `freerouter-providers.service` and `.path` handle a request from FreeRouter, `freerouter-providers-nightly.service` and `.timer` run at 04:30. Run option P again after a change of the script. Undo it on the server with `sudo bash /tmp/install_provider_updates.sh remove`.
+
+- FreeRouter's container has no access to Docker, and must not get it. It writes `data/updates/request.json` and `auto.json`; the script takes only the names of the three known providers from them and writes `status.json`.
+- Versions come from the GitHub releases of FreeLLMAPI and OmniRoute and from PyPI for FreeClaudeCode. An image with a fixed tag in `.env` is never moved to another tag.
+- The copy of the data before the last update stays in `providers/<name>/data.before-update/`, and the image as `freerouter-before/<name>`. An update that a restart of the server cut off is undone at the next start.
+- FreeClaudeCode is always built with the newest version, also when `FCC_VERSION` is set; turn its automatic updates off to keep a version.
+- Log: `sudo journalctl -u freerouter-providers -u freerouter-providers-nightly`.
+
 ### Test models and build combos
 
 `run.bat` options 2 to 5 do this for OmniRoute and FreeLLMAPI. For single steps, run the tool itself; without a command it explains each one:

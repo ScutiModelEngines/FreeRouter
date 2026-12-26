@@ -80,6 +80,10 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     addAccount: (id, fields) => post(`connections/${part(id)}/accounts`, fields),
     removeAccount: (id, accountId) => remove(`connections/${part(id)}/accounts/${part(accountId)}`),
     testConnection: (id, signal) => post(`connections/${part(id)}/test`, undefined, signal),
+    getUpdates: (signal) => get('updates', signal),
+    checkUpdates: () => post('updates/check'),
+    installUpdate: (id) => post(`updates/${part(id)}/install`),
+    setAutoUpdate: (id, auto) => put('updates/' + part(id), { auto }),
 
     listBackups: (signal) => get('backups', signal),
     makeBackup: () => post('backups'),

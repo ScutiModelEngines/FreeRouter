@@ -19,6 +19,10 @@ export interface Connection { id: string; label: string; url: string; default_ur
 export interface ConnectionAccount { id: string; name: string; resting: number }
 export interface ConnectionFields { url: string }
 export interface AccountFields { key: string; name?: string }
+/** `failed`: `latest` was tried and undone. `note` says why, or why it waits. */
+export interface ProviderUpdate { id: string; current: string; latest: string; newer: boolean; state: 'idle' | 'waiting' | 'updating'; failed: boolean; note: string; auto: boolean }
+/** `ready` is false until the updater is set up on the server; `checked` is in seconds. */
+export interface ProviderUpdates { ready: boolean; checked: number | null; providers: ProviderUpdate[] }
 export interface ConnectionTest { ok: boolean; message: string }
 
 export type DashboardKind = 'frame' | 'proxy'
@@ -173,6 +177,7 @@ export type AppNotification = { at: number; unread: boolean } & (
   | { kind: 'provider_down' | 'provider_up'; provider: string; since: number }
   | { kind: 'tier_low' | 'tier_ok'; tier: string; left: number }
   | { kind: 'backup_failed' }
+  | { kind: 'provider_updated' | 'update_failed'; provider: string; from: string; to: string }
   | { kind: 'benchmark_completed' | 'benchmark_failed'; run: string; passed: number; tested: number })
 
 export interface Backup { name: string; kind: 'daily' | 'manual' | 'restore'; at: number; size: number }
@@ -218,6 +223,12 @@ export interface Transport {
   addAccount(id: string, fields: AccountFields): Promise<void>
   removeAccount(id: string, accountId: string): Promise<void>
   testConnection(id: string, signal?: AbortSignal): Promise<ConnectionTest>
+
+  getUpdates(signal?: AbortSignal): Promise<ProviderUpdates>
+  /** The server looks for new versions; `checked` changes when it is done. */
+  checkUpdates(): Promise<ProviderUpdates>
+  installUpdate(id: string): Promise<ProviderUpdates>
+  setAutoUpdate(id: string, auto: boolean): Promise<ProviderUpdates>
 
   /** `boot` changes each time the server starts. */
   listBackups(signal?: AbortSignal): Promise<{ boot: string; backups: Backup[] }>

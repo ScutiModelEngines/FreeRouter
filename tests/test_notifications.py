@@ -13,6 +13,7 @@ from freerouter.errors import RouterError
 from freerouter.events import Events
 from freerouter.notifications import Notifications, outages
 from freerouter.provider_checks.history import ProviderHistory
+from freerouter.provider_updates import ProviderUpdates
 from freerouter.settings_db import SettingsDb
 from freerouter.tier_watch import TierWatch
 
@@ -73,7 +74,7 @@ async def test_the_list_is_read_and_cleared_up_to_a_time(tmp_path):
     for name, state in (("done", "completed"), ("stopped", "cancelled")):
         runs.save({"id": name, "state": state, "started_at": now - 100, "finished_at": now - 50, "attempted": 0,
                    "planned_routes": 0, "results": []})
-    app = Starlette(routes=[*account.routes(auth), *api.routes(auth, Notifications(history, runs, settings, Events(settings)))],
+    app = Starlette(routes=[*account.routes(auth), *api.routes(auth, Notifications(history, runs, settings, Events(settings), ProviderUpdates(tmp_path)))],
                     exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box:29659") as client:
         assert (await client.get("/api/notifications")).status_code == 401

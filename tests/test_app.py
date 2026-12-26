@@ -109,7 +109,7 @@ def test_first_run_sign_in_and_sign_out(site):
     assert site.get("/api/auth").json() == {"setup": False, "signed_in": True}
     assert site.get("/api/stalls").json() == {"stalls": []}
     overview = site.get("/api/overview")
-    assert overview.status_code == 200 and len(overview.json()["providers"]) == 4
+    assert overview.status_code == 200 and len(overview.json()["providers"]) == 3
     assert "mock-secret" not in overview.text
     assert site.get("/admin").status_code == 502
     assert site.post("/api/auth/logout", headers=UI).is_success

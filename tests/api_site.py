@@ -6,11 +6,12 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 
 from freerouter.accounts import Accounts
-from freerouter.api import account, connections, freemodels, overview
+from freerouter.api import account, connections, freemodels, overview, provider_updates
 from freerouter.auth import Auth
 from freerouter.errors import RouterError
 from freerouter.pinned import PinnedModels
 from freerouter.provider_checks.history import ProviderHistory
+from freerouter.provider_updates import ProviderUpdates
 from freerouter.registry import Registry
 from freerouter.settings_db import SettingsDb
 from freerouter.sources import SourceStore
@@ -38,6 +39,7 @@ class Site:
                                                            self.accounts, lambda provider: None),
             *overview.routes(self.auth, registry, self.sources, self.http, self.checks),
             *freemodels.routes(self.auth, registry, PinnedModels(folder), self.sources),
+            *provider_updates.routes(self.auth, ProviderUpdates(folder)),
         ], exception_handlers={RouterError: lambda _, error: JSONResponse(error.body(), error.status)})
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://box:29659", headers=UI)
         self.app = app

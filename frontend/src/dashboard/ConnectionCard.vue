@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { Connection } from '../api/api'
+import type { Connection, ProviderUpdate } from '../api/api'
 import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import type { LinkState, LinkTest } from './link-state'
+import ProviderUpdateRow from './ProviderUpdateRow.vue'
 import { count } from './util'
 
-const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; port?: number; run: () => Promise<void> }>()
+const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; port?: number; run: () => Promise<void>; updatesReady?: boolean; update?: ProviderUpdate; reloadUpdates: () => Promise<boolean> }>()
 const emit = defineEmits<{ edit: [] }>()
 
 // Service names inside the Docker stack have no dot.
@@ -43,11 +44,12 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
       <div><dt>Usable routes</dt><dd>{{ count(routes) }}</dd></div>
     </dl>
     <p class="small message" :class="{ error: test && !test.busy && !test.ok }">{{ test && !test.busy ? test.message : test ? 'Asking for the model list.' : state.text === 'Needs a key' ? 'Save a key before you test.' : 'Not tested since this page opened.' }}</p>
+    <ProviderUpdateRow :label="connection.label" :ready="updatesReady" :update="update" :restart="reloadUpdates" />
   </article>
 </template>
 
 <style scoped>
-.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; min-height: 308px; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
+.link-card { --tone: var(--muted); display: grid; gap: 16px; align-content: start; min-width: 0; min-height: 374px; padding: var(--gutter); border-radius: var(--radius); background: var(--surface); }
 .link-card[data-tone=ok] { --tone: var(--positive); }
 .link-card[data-tone=busy] { --tone: var(--accent); }
 .link-card[data-tone=fail] { --tone: var(--error); }
@@ -79,5 +81,5 @@ dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; 
 .message { min-height: calc(2lh + 13px); padding-block-start: 12px; border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
 .message.error { color: var(--error); }
 header > .icon-button:last-child { margin-inline-end: var(--icon-edge); }
-@media (max-width: 767px) { .link-card { min-height: 326px; } }
+@media (max-width: 767px) { .link-card { min-height: 398px; } }
 </style>

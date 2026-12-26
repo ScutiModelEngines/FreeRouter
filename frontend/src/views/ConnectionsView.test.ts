@@ -51,3 +51,22 @@ test('connections: test all skips a provider without a key, and each key is adde
   await flushPromises()
   expect(removeAccount).toHaveBeenLastCalledWith('freellmapi', 'a1')
 })
+
+test('connections: a new version can be installed, and automatic updates turn off', async () => {
+  const updates = await fakeTransport().getUpdates()
+  const installUpdate = vi.fn(async () => { updates.providers[0].state = 'waiting'; return updates })
+  const setAutoUpdate = vi.fn(async (_id: string, auto: boolean) => { updates.providers[1].auto = auto; return updates })
+  const { page } = await open('/connections', { getUpdates: async () => structuredClone(updates), installUpdate, setAutoUpdate })
+  const card = (name: string) => page.findAll('.link-card').find((item) => item.find('h3').text() === name)!
+  expect(card('FreeLLMAPI').text()).toContain('Version 0.16.790.16.86 is available')
+  expect(card('OmniRoute').text()).toContain('3.8.56: Did not start')
+  expect(card('FreeClaudeCode').text()).toContain('Up to date')
+  expect(card('FreeClaudeCode').find('[title="Update now"]').exists()).toBe(false)
+  await card('FreeLLMAPI').find('[title="Update now"]').trigger('click')
+  await flushPromises()
+  expect(installUpdate).toHaveBeenCalledWith('freellmapi')
+  expect(card('FreeLLMAPI').text()).toContain('Waiting for the update')
+  await card('OmniRoute').find('[role="switch"]').setValue(false)
+  await flushPromises()
+  expect(setAutoUpdate).toHaveBeenCalledWith('omniroute', false)
+})

@@ -87,6 +87,15 @@ These calls have the same addresses as in LocalRouter and take the same client k
 - **The bell tells when a tier runs low**: one working route left, or none, in three checks in a row (about 10 minutes). It tells again when the tier has two or more.
 - **Provider checks** run every 5 minutes for each connected provider: is it healthy, and how many of its routes are in cooldown. They send no model request. Analysis, Reliability draws them from the day this version starts; checks older than 400 days are removed.
 
+## Provider updates
+
+Each card on the **Connections** page shows the version of the provider and whether a newer one is out. The round arrow at the top checks again; the download button of a card installs the new version now.
+
+- **Auto** is on for every provider until you turn it off. New versions are then installed at 04:30 server time, one provider after the other. A provider is away for about a minute; the others answer meanwhile.
+- Before each update its data is copied. If the new version does not answer within 5 minutes, the old version and its data come back, the bell tells you, and that version is not tried again by itself.
+- "Answers" means its health page. A new version that starts but handles models worse is not noticed; turn **Auto** off for a provider whose updates cause trouble.
+- It works after `run.bat` option P has set it up on the server once.
+
 ## Session records
 
 Every message, chat or response request from a signed-in client is recorded with its full text: prompts, code, tool output, the answer, and which routes were tried. A request refused by the client key's rate limit is not recorded. The **Sessions** page shows the records, lets you label a turn `good`, `bad` or `wrong model`, deletes a session and downloads JSONL.

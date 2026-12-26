@@ -6,7 +6,8 @@ import ConnectionDialog from '../dashboard/ConnectionDialog.vue'
 import { linkState } from '../dashboard/link-state'
 import type { LinkTest } from '../dashboard/link-state'
 import LoginCard from '../dashboard/LoginCard.vue'
-import { errorText, PROVIDER_IDS, useApi, usePoll } from '../dashboard/util'
+import { errorText, PROVIDER_IDS, relative, useApi, usePoll } from '../dashboard/util'
+import Icon from '../ui/Icon.vue'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
 import { useProblem } from '../notifications/problems'
@@ -15,6 +16,7 @@ const api = useApi()
 const { data: connections, error, restart } = usePoll((signal) => api.listConnections(signal))
 // Health and route counts are extras: the page works without them.
 const { data: overview, error: overviewError } = usePoll((signal) => api.getOverview(signal), 15_000)
+const { data: updates, restart: reloadUpdates } = usePoll((signal) => api.getUpdates(signal), 5_000)
 useProblem(error, restart, () => !!connections.value)
 
 const tests = reactive<Record<string, LinkTest>>({})
@@ -24,7 +26,7 @@ onBeforeUnmount(() => aborter.abort())
 const links = computed(() => connections.value?.map((connection) => {
   const provider = overview.value?.providers.find((item) => item.id === connection.id)
   const healthy = overview.value || overviewError.value ? provider?.healthy ?? null : undefined
-  return { connection, routes: provider?.available, port: provider?.port, test: tests[connection.id], state: linkState(connection, healthy, tests[connection.id]) }
+  return { connection, updatesReady: updates.value?.ready, update: updates.value?.providers.find((item) => item.id === connection.id), routes: provider?.available, port: provider?.port, test: tests[connection.id], state: linkState(connection, healthy, tests[connection.id]) }
 }))
 const ready = computed(() => links.value?.filter((link) => link.state.tone === 'ok').length)
 const testable = computed(() => connections.value?.filter((item) => item.has_key || !item.needs_key) ?? [])
@@ -51,6 +53,21 @@ async function runAll() {
   }, { lazy: true, loading: 'Testing', done: 'All passed', fail: 'Some failed' })
 }
 
+const checkButton = ref<HTMLButtonElement>()
+const checkTitle = computed(() => `Check for updates${updates.value?.checked ? `, last checked ${relative(updates.value.checked)}` : ''}`)
+const CHECK_TIMEOUT = 90_000
+/** The server's updater does the check by itself, so this waits until the time of the last check changes. */
+const check = () => press(checkButton.value!, async () => {
+  const before = (await api.checkUpdates()).checked
+  const end = Date.now() + CHECK_TIMEOUT
+  while (updates.value?.checked === before || updates.value?.checked == null) {
+    if (aborter.signal.aborted) return
+    if (Date.now() > end) throw new Error('The server did not answer the check.')
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await reloadUpdates()
+  }
+}, { lazy: true, tip: 'Checked' })
+
 const editing = ref(false)
 const target = ref<string>()
 const edited = computed(() => connections.value?.find((item) => item.id === target.value))
@@ -73,13 +90,14 @@ function saved() {
         <p class="small muted">The gateways FreeRouter sends requests to. Each key counts as its own account: when one reaches its limit, the next one answers.</p>
       </div>
       <p class="ready" role="status"><template v-if="links"><strong>{{ ready }}</strong> <span class="muted">of {{ links.length }} ready</span></template><span v-else-if="!error" aria-hidden="true"><strong><span class="dash-value digits" /></strong> <span class="muted">of {{ PROVIDER_IDS.length }} ready</span></span></p>
+      <button ref="checkButton" class="icon-button" type="button" aria-label="Check for updates" :title="checkTitle" :disabled="!updates?.ready" @click="check"><Icon name="refresh" /></button>
       <button ref="allButton" class="primary" type="button" :disabled="!testable.length" @click="runAll">Test all</button>
     </section>
 
     <p v-if="error && !connections" class="muted">Not loaded.</p>
     <div class="links">
       <div class="cards">
-        <ConnectionCard v-for="link in links" :key="link.connection.id" v-bind="link" :run="() => run(link.connection.id)" @edit="edit(link.connection)" />
+        <ConnectionCard v-for="link in links" :key="link.connection.id" v-bind="link" :run="() => run(link.connection.id)" :reload-updates="reloadUpdates" @edit="edit(link.connection)" />
         <template v-if="!links && !error">
           <div v-for="id in PROVIDER_IDS" :key="id" class="skeleton" />
         </template>
@@ -107,6 +125,6 @@ function saved() {
   .cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container (min-width: 900px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.skeleton { min-height: 308px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
-@media (max-width: 767px) { .ready { flex: 1; } .summary .grow { flex-basis: 100%; } .skeleton { min-height: 326px; } }
+.skeleton { min-height: 374px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
+@media (max-width: 767px) { .ready { flex: 1; } .summary .grow { flex-basis: 100%; } .skeleton { min-height: 398px; } }
 </style>

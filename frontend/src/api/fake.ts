@@ -18,6 +18,7 @@ export function fakeTransport(): Transport {
   let clients = copy(demo.clients)
   let notifications = copy(demo.notifications)
   const connections = copy(demo.connections)
+  const updates = copy(demo.updates)
   const candidates = copy(demo.candidates)
   const tiers = copy(demo.tiers)
   const named = copy(demo.named)
@@ -136,6 +137,23 @@ export function fakeTransport(): Transport {
       if (id === 'omniroute') return { ok: false, message: 'Demo: the provider did not answer.' }
       const ok = connection(id).has_key
       return { ok, message: ok ? 'Demo: connected.' : 'Demo: no key is saved.' }
+    },
+
+    async getUpdates() { return copy(updates) },
+    async checkUpdates() {
+      setTimeout(() => { updates.checked = Date.now() / 1000 }, 1500)
+      return copy(updates)
+    },
+    async installUpdate(id) {
+      const row = find(updates.providers.find((item) => item.id === id), 'Unknown provider.')
+      row.state = 'waiting'
+      setTimeout(() => { row.state = 'updating' }, 3000)
+      setTimeout(() => Object.assign(row, { state: 'idle', current: row.latest, newer: false, failed: false, note: '' }), 9000)
+      return copy(updates)
+    },
+    async setAutoUpdate(id, auto) {
+      find(updates.providers.find((item) => item.id === id), 'Unknown provider.').auto = auto
+      return copy(updates)
     },
 
     async getOverview() { return copy(demo.overview) },

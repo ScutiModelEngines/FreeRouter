@@ -1,5 +1,5 @@
 // Demo data for ?fake=1. Nothing here is real.
-import type { AppNotification, BenchmarkCoverage, Client, Connection, FreeModel, Overview, RouteCandidate } from './types'
+import type { AppNotification, BenchmarkCoverage, Client, Connection, FreeModel, Overview, ProviderUpdates, RouteCandidate } from './types'
 
 const now = Math.floor(Date.now() / 1000)
 
@@ -99,7 +99,18 @@ export const overview: Overview = {
   ],
 }
 
+export const updates: ProviderUpdates = {
+  ready: true, checked: now - 7200,
+  providers: [
+    { id: 'freellmapi', current: '0.16.79', latest: '0.16.86', newer: true, state: 'idle', failed: false, note: '', auto: true },
+    { id: 'omniroute', current: '3.8.54', latest: '3.8.56', newer: true, state: 'idle', failed: true, note: 'Did not start, so it was undone.', auto: true },
+    { id: 'freeclaudecode', current: '6.20.3', latest: '6.20.3', newer: false, state: 'idle', failed: false, note: '', auto: false },
+  ],
+}
+
 export const notifications: AppNotification[] = [
+  { kind: 'provider_updated', provider: 'freeclaudecode', from: '6.20.0', to: '6.20.3', at: now - 600, unread: true },
+  { kind: 'update_failed', provider: 'omniroute', from: '3.8.54', to: '3.8.56', at: now - 700, unread: true },
   { kind: 'tier_low', tier: 'extreme', left: 1, at: now - 1200, unread: true },
   { kind: 'provider_down', provider: 'omniroute', since: now - 7800, at: now - 6900, unread: true },
   { kind: 'benchmark_completed', run: 'bench_demo0', passed: 2, tested: 3, at: now - 86305, unread: true },

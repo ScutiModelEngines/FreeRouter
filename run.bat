@@ -7,6 +7,7 @@ if /i "%~1"=="deploy" goto deploy
 if /i "%~1"=="chat" goto chat
 if /i "%~1"=="update" goto update
 if /i "%~1"=="setup-update" goto setupupdate
+if /i "%~1"=="setup-providers" goto setupproviders
 if /i "%~1"=="omni-weekly" goto omniweekly
 if /i "%~1"=="omni-report" goto omnireport
 if /i "%~1"=="llm-weekly" goto llmweekly
@@ -24,10 +25,12 @@ echo   5  FreeLLMAPI reliability report ^(last 7 days, asks before reordering co
 echo   6  Test a real chat ^(sends three small requests with the key in .env.client^)
 echo   U  Update FreeRouter on the server and restart it ^(no password after option S^)
 echo   S  Set up updates without a password ^(once, asks first^)
+echo   P  Set up the automatic updates of the providers ^(once, asks first^)
 echo   Q  Quit
 echo.
-choice /c 123456USQ /n /m "What do you want to do? "
-if errorlevel 9 exit /b 0
+choice /c 123456USPQ /n /m "What do you want to do? "
+if errorlevel 10 exit /b 0
+if errorlevel 9 goto setupproviders
 if errorlevel 8 goto setupupdate
 if errorlevel 7 goto update
 if errorlevel 6 goto chat
@@ -60,6 +63,12 @@ exit /b %errorlevel%
 :setupupdate
 scp tools\server_update.sh tools\install_update.sh %HOST%:/tmp/ || goto fail
 ssh -t %HOST% "sudo bash /tmp/install_update.sh /tmp/server_update.sh"
+pause
+exit /b %errorlevel%
+
+:setupproviders
+scp tools\provider_updates.py tools\install_provider_updates.sh %HOST%:/tmp/ || goto fail
+ssh -t %HOST% "sudo bash /tmp/install_provider_updates.sh /tmp/provider_updates.py"
 pause
 exit /b %errorlevel%
 
