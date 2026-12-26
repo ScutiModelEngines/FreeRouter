@@ -2,7 +2,7 @@
 import type { AnalysisData, AnalysisRange } from './types'
 
 const SHAPE: Record<AnalysisRange, [buckets: number, seconds: number]> = { '24h': [25, 3600], '7d': [29, 21600], '30d': [31, 86400], all: [18, 604800] }
-const PROVIDERS = ['freellmapi', 'omniroute', 'openllm', 'freeclaudecode']
+const PROVIDERS = ['freellmapi', 'omniroute', 'freeclaudecode']
 const MODELS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu']
 
 /** The same number for the same place, from 0 to 1. */

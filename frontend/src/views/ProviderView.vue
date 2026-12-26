@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import OpenLlmDetails from '../dashboard/OpenLlmDetails.vue'
 import { health, isProviderId, providerLabel, useApi, usePoll } from '../dashboard/util'
 import { useProblem } from '../notifications/problems'
 import PhoneHead from '../shell/PhoneHead.vue'
@@ -24,7 +23,7 @@ const framed = window.self !== window.top
 const address = computed(() => {
   const item = provider.value
   if (item?.dashboard === 'proxy') return new URL('admin', document.baseURI).href
-  if (item?.dashboard === 'frame' && item.port) return `${location.protocol}//${location.hostname}:${item.port}/`
+  if (item?.dashboard === 'frame') return `${location.protocol}//${location.hostname}:${item.port}/`
   return ''
 })
 const showFrame = computed(() => !!address.value && !(framed && provider.value?.dashboard === 'proxy'))
@@ -53,7 +52,6 @@ const retry = () => press(retryButton.value!, async () => {
       <p role="alert">{{ provider ? `${provider.label} is not answering.` : 'No data for this provider.' }}</p>
       <div><button ref="retryButton" class="secondary" type="button" @click="retry">Retry</button></div>
     </div>
-    <OpenLlmDetails v-else-if="provider.dashboard === 'link'" :provider="provider" />
     <template v-else-if="showFrame">
       <p class="hint muted small">If the page stays empty, the provider refused to be framed here; use “Open in new tab”.</p>
       <iframe :key="id" :src="address" :title="`${provider.label} dashboard`" />

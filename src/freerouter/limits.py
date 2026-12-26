@@ -14,7 +14,6 @@ from .errors import QUOTA_CODES, RATE_CODES, RouterError
 DEFAULT_COOLDOWN = 300.0
 MAX_COOLDOWN = 7 * 24 * 3600.0
 RETRY_SOON = 30  # a limit that lifts within this many seconds is worth a client retry
-ALLOWANCE_CODES = {"included_starter_used", "included_not_ready"}  # OpenLLM: this key cannot take the request
 _DURATION_TOKEN = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)?")
 
 
@@ -171,15 +170,6 @@ def error_code_strings(data: object) -> list[str]:
                 elif isinstance(value, (int, float)) and not isinstance(value, bool):
                     parts.append(str(value))
     return parts
-
-
-def error_message(data: object) -> str:
-    if isinstance(data, dict):
-        error = data.get("error")
-        text = error.get("message") if isinstance(error, dict) else None
-        if isinstance(text, str) and text.strip():
-            return " ".join(text.split())[:400]
-    return ""
 
 
 def is_exhaustion(status: int, data: object) -> bool:

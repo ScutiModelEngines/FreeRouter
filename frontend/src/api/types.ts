@@ -14,16 +14,16 @@ export type ClientFields = ClientChanges & { name: string }
 /** `token` is the key itself, only in the answer that creates it. */
 export interface NewClient extends Client { token: string }
 
-export interface Connection { id: string; label: string; url: string; default_url: string; needs_key: boolean; has_key: boolean; accounts: ConnectionAccount[]; /** OpenLLM only. */ free_models?: string[] }
+export interface Connection { id: string; label: string; url: string; default_url: string; needs_key: boolean; has_key: boolean; accounts: ConnectionAccount[] }
 /** One saved key. `resting`: for how many models it is at its limit now. */
 export interface ConnectionAccount { id: string; name: string; resting: number }
 export interface ConnectionFields { url: string }
 export interface AccountFields { key: string; name?: string }
 export interface ConnectionTest { ok: boolean; message: string }
 
-export type DashboardKind = 'frame' | 'proxy' | 'link'
+export type DashboardKind = 'frame' | 'proxy'
 export interface OverviewProvider {
-  id: string; label: string; dashboard: DashboardKind; port: number | null; connected: boolean
+  id: string; label: string; dashboard: DashboardKind; port: number; connected: boolean
   healthy: boolean | null; available: number | null; disabled: number | null; cooled: number | null
   /** Unix seconds of the first failed check, once a connected provider has been down for 15 minutes. */
   down_since: number | null
@@ -217,7 +217,6 @@ export interface Transport {
   saveConnection(id: string, fields: ConnectionFields): Promise<void>
   addAccount(id: string, fields: AccountFields): Promise<void>
   removeAccount(id: string, accountId: string): Promise<void>
-  putOpenLlmFreeModels(models: string[]): Promise<void>
   testConnection(id: string, signal?: AbortSignal): Promise<ConnectionTest>
 
   /** `boot` changes each time the server starts. */

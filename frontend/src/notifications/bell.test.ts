@@ -20,7 +20,7 @@ test('the bell counts new notifications, marks them read when opened and clears 
   await flushPromises()
   const bell = page.get('.bell')
   expect(bell.attributes('aria-label')).toBe('Notifications, 3 new')
-  expect(page.findAll('li a').map((link) => link.attributes('href'))).toEqual(['/benchmark', '/dashboard/omniroute', '/benchmark/history?run=bench_demo0', '/dashboard/openllm'])
+  expect(page.findAll('li a').map((link) => link.attributes('href'))).toEqual(['/benchmark', '/dashboard/omniroute', '/benchmark/history?run=bench_demo0', '/dashboard/freeclaudecode'])
 
   const newest = (await fake.getNotifications()).notifications[0].at
   const toggled = Object.assign(new Event('toggle'), { newState: 'open' })

@@ -196,8 +196,6 @@ def _metadata_upstream(row: dict) -> tuple[bool, str | None]:
 
 
 def _upstream_of(router: str, row: dict, model_id: str) -> tuple[bool, str | None]:
-    if router == "openllm":
-        return True, "openllm"  # its owned_by names the model's maker, not a separate quota
     consistent, explicit = _metadata_upstream(row)
     if not consistent:
         return False, None
@@ -262,10 +260,3 @@ def _not_a_chat_model(row: dict) -> bool:
     if kind and kind in _NON_CHAT_KINDS:
         return True
     return False
-
-
-def _source_free_state(router: str, model_id: str, row: dict, free_models: frozenset[str]) -> str | None:
-    state = _catalog_free_state(row)
-    if router == "openllm" and state is None and model_id in free_models:
-        return "yes"
-    return state

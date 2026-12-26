@@ -37,17 +37,17 @@ async def _load(client: httpx.AsyncClient, router: Source, include_unavailable: 
     elif router.name == "freellmapi":
         payload = await _get_json(
             client, f"{base}/v1/models", router.key, params={"available": "true"})
-    elif router.name in ("freeclaudecode", "openllm"):
+    elif router.name == "freeclaudecode":
         payload = await _get_json(client, f"{base}/v1/models", router.key)
     else:
         return None
     if combo_names is None or payload is None:
         return None
-    parsed = await asyncio.to_thread(_parse_catalog, router.name, payload, combo_names, router.free_models)
+    parsed = await asyncio.to_thread(_parse_catalog, router.name, payload, combo_names)
     if include_unavailable and _normalise_routes_payload(payload) is not None:
         broader = await _unavailable_catalog(client, router)
         for model_id, route in (await asyncio.to_thread(
-                _parse_catalog, router.name, broader, combo_names, router.free_models)).items():
+                _parse_catalog, router.name, broader, combo_names)).items():
             if route.direct:
                 # Supplemental IDs are for display only; never promote them to callable routes.
                 parsed.setdefault(model_id, replace(route, available=False))

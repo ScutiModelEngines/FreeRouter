@@ -117,11 +117,6 @@ async def test_a_broken_key_file_is_not_shown_as_no_sources(tmp_path):
 
 
 def test_catalog_rules_per_provider():
-    llm = _parse_catalog("openllm", {"data": [
-        {"id": "openllm/qwen/qwen3.7-plus"},
-        {"id": "openllm/claude/paid", "pricing": {"prompt": "0.1", "completion": "0.2"}},
-        {"id": "openllm/other/unlisted"}]}, set())
-    assert [route.free_state for route in llm.values()] == ["yes", "no", None]
     fcc = _parse_catalog("freeclaudecode", {"data": [{"id": "groq/some-model"}]}, set())["groq/some-model"]
     assert (fcc.upstream_id, fcc.exact, fcc.free_state) == ("groq", True, None)
 
@@ -156,7 +151,7 @@ def test_named_models_and_strategies():
     ("qwen-3-8-27b", "qwen3-8-27b"),
     ("0g-deepseek-v4-flash", "deepseek-v4-flash"),
     # not the same model, or not known to be
-    ("openllm/deepseek/deepseek-v4.1-flash", "deepseek-v4-1-flash"),
+    ("gateway/deepseek/deepseek-v4.1-flash", "deepseek-v4-1-flash"),
     ("deepseek-v4.1-flash-1214-fast", "deepseek-v4-1-flash-1214-fast"),
     ("deepseek-v4.1-flash-1017", "deepseek-v4-1-flash-1017"),
     ("gpt-4o-2024-05-13", "gpt-4o-2024-05-13"),

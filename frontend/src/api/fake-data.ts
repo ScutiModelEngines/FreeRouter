@@ -14,12 +14,10 @@ const connection = (id: string, label: string, url: string, names = ['Account 1'
   ({ id, label, url, default_url: url, needs_key: true, has_key: true, accounts: names.map((name, index) => ({ id: `a${index}`, name, resting: index === 1 ? 3 : 0 })) })
 
 export const connections: Connection[] = [
-  connection('freellmapi', 'FreeLLMAPI', 'http://freellmapi:3001'),
+  connection('freellmapi', 'FreeLLMAPI', 'http://freellmapi:3001', ['Personal', 'Work', 'Spare']),
   connection('omniroute', 'OmniRoute', 'http://omniroute:20128'),
   connection('freeclaudecode', 'FreeClaudeCode', 'http://fcc:80'),
-  connection('openllm', 'OpenLLM', 'https://www.openllm.sh', ['Personal', 'Work', 'Spare']),
 ]
-connections[3].free_models = ['openllm/deepseek-v4.1-flash', 'openllm/qwen/qwen3.7-plus']
 
 export const strategy = [
   'Only qualified routes assigned to this tier are used; no paid fallback or different model.',
@@ -35,7 +33,7 @@ export const candidates: RouteCandidate[] = [
     first_token_ms: 410, last_used_at: now - 60, last_success_at: now - 60,
   },
   {
-    router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: 'light', available: true,
+    router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: 'light', available: true,
     smart_eligible: false, qualified: true, pricing: 'assumed', assumed: true, cooled: true, cooldown_until: now + 900,
     recent_success_rate: 0.4, median_latency_ms: null, first_token_ms: null, last_used_at: now - 300, last_success_at: null,
   },
@@ -71,12 +69,12 @@ export const named: FreeModel[] = [
   {
     id: 'freemodels-demo-beta', label: 'Demo Beta', tier: null, available: false, pinned: false, group: 2,
     strategy: ['Fastest reliable route first.'], smart_routes: [],
-    routes: [{ router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: null, pricing: 'unknown', status: 'Needs a tier' }],
+    routes: [{ router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: null, pricing: 'unknown', status: 'Needs a tier' }],
   },
 ]
 
 const provider = (
-  id: string, label: string, dashboard: 'frame' | 'proxy' | 'link', port: number | null,
+  id: string, label: string, dashboard: 'frame' | 'proxy', port: number,
   healthy: boolean | null, available: number | null, disabled: number | null, cooled: number | null, connected = true,
   down_since: number | null = null,
 ) => ({ id, label, dashboard, port, connected, healthy, available, disabled, cooled, down_since })
@@ -86,18 +84,17 @@ export const overview: Overview = {
     provider('freellmapi', 'FreeLLMAPI', 'frame', 29652, true, 12, 3, 0),
     provider('omniroute', 'OmniRoute', 'frame', 29651, false, null, null, null, true, now - 7800),
     provider('freeclaudecode', 'FreeClaudeCode', 'proxy', 29657, true, 4, 0, 0),
-    provider('openllm', 'OpenLLM', 'link', null, true, 5, 0, 1),
   ],
   tiers: tiers.map((tier) => ({ id: tier.id, label: tier.label, available: tier.available, routes: tier.routes!.length })),
   routes: { free: 23, qualified: 2, expired_assignments: 1 },
   recent: { success_rate: 0.87, first_token_ms: null },
   recent_routes: [
     { provider: 'freellmapi', model: 'demo/alpha-70b', last_used_at: now - 60, success_rate: 0.95, first_token_ms: 410 },
-    { provider: 'openllm', model: 'demo/beta-mini', last_used_at: now - 300, success_rate: 0.4, first_token_ms: null },
+    { provider: 'omniroute', model: 'demo/beta-mini', last_used_at: now - 300, success_rate: 0.4, first_token_ms: null },
     ...Array.from({ length: 60 }, (_, n) => ({ provider: 'omniroute', model: `demo/vendor-name/used-long-model-name-${n + 1}:free`, last_used_at: now - 600 * (n + 1), success_rate: 1, first_token_ms: 900 + 70 * n })),
   ],
   cooldowns: [
-    { provider: 'openllm', model: 'demo/beta-mini', until: now + 900 },
+    { provider: 'omniroute', model: 'demo/beta-mini', until: now + 900 },
     ...Array.from({ length: 8 }, (_, n) => ({ provider: 'omniroute', model: `demo/cooled-${n + 1}`, until: now + 1800 + 60 * n })),
   ],
 }
@@ -106,5 +103,5 @@ export const notifications: AppNotification[] = [
   { kind: 'tier_low', tier: 'extreme', left: 1, at: now - 1200, unread: true },
   { kind: 'provider_down', provider: 'omniroute', since: now - 7800, at: now - 6900, unread: true },
   { kind: 'benchmark_completed', run: 'bench_demo0', passed: 2, tested: 3, at: now - 86305, unread: true },
-  { kind: 'provider_up', provider: 'openllm', since: now - 175000, at: now - 172000, unread: false },
+  { kind: 'provider_up', provider: 'freeclaudecode', since: now - 175000, at: now - 172000, unread: false },
 ]

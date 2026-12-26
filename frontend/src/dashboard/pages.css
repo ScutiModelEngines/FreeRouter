@@ -1,9 +1,8 @@
 .page.dash { grid-template-columns: minmax(0, 1fr); }
-/* Four, two or one per row, so the four providers never leave a hole. */
+/* Three or one per row, so the three providers never leave a hole. */
 .dash-tiles { container-type: inline-size; }
 .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-items: start; }
-@container (min-width: 560px) { .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (min-width: 1140px) { .dash-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 860px) { .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* The neighbours of the middle card run off both screen edges. */
 .dash-carousel { margin-inline: calc(-1 * var(--page)) calc(var(--sb) - var(--page)); }
 .dash-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--gap); align-items: start; }

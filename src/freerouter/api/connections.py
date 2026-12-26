@@ -144,15 +144,6 @@ def routes(auth: Auth, sources: SourceStore, registry: Registry, http: httpx.Asy
         registry.catalog.invalidate()
         return Response(status_code=204)
 
-    async def put_free_models(request: Request) -> Response:
-        """The OpenLLM models that count as free although OpenLLM lists no price for them."""
-        require_ui(request)
-        await auth.require_admin(request)
-        body = await body_fields(request, {"models"}, {"models"})
-        await _change(sources.save_free_models, body["models"])
-        registry.catalog.invalidate()
-        return Response(status_code=204)
-
     async def test(request: Request) -> Response:
         require_ui(request)
         await auth.require_admin(request)
@@ -173,7 +164,6 @@ def routes(auth: Auth, sources: SourceStore, registry: Registry, http: httpx.Asy
 
     return [
         Route("/api/connections", view, methods=["GET"]),
-        Route("/api/connections/openllm/free-models", put_free_models, methods=["PUT"]),
         Route("/api/connections/{provider_id}", save, methods=["PUT"]),
         Route("/api/connections/{provider_id}/accounts", add, methods=["POST"]),
         Route("/api/connections/{provider_id}/accounts/{account_id}", remove, methods=["DELETE"]),

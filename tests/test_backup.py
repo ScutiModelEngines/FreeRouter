@@ -16,7 +16,7 @@ from freerouter.settings_db import SettingsDb
 
 def test_a_backup_restores_the_secrets_and_leaves_the_records_out(tmp_path):
     settings = SettingsDb(tmp_path)
-    settings.update(secrets={"source.openllm.key": "mock-key"})
+    settings.update(secrets={"source.omniroute.key": "mock-key"})
     for name in ("sessions.db", "sessions.db-wal", "admin_sessions.json", "freemodels_names.json", "half.tmp"):
         (tmp_path / name).write_text("{}", encoding="utf-8")
     backups = Backups(tmp_path, Events(settings))
@@ -28,7 +28,7 @@ def test_a_backup_restores_the_secrets_and_leaves_the_records_out(tmp_path):
     names = {path.name for path in copy.iterdir()}
     assert {"settings.db", "secret.key", "freemodels_names.json"} <= names
     assert not names & {"sessions.db", "sessions.db-wal", "admin_sessions.json", "half.tmp"}
-    assert SettingsDb(copy).get_secret("source.openllm.key") == "mock-key"
+    assert SettingsDb(copy).get_secret("source.omniroute.key") == "mock-key"
 
 
 def test_a_failed_backup_leaves_no_folder(tmp_path):
@@ -83,13 +83,13 @@ def names(client):
 
 def test_a_restore_waits_for_the_restart_and_can_be_undone(box):
     settings = SettingsDb(box.folder)
-    settings.update(secrets={"source.openllm.key": "old-key", "sessions.key": "first"})
+    settings.update(secrets={"source.omniroute.key": "old-key", "sessions.key": "first"})
     box.http.post("/api/clients", json={"name": "before"})
     assert box.http.post("/api/backups").status_code == 204
     [row] = box.http.get("/api/backups").json()["backups"]
     assert row["kind"] == "manual" and row["size"] > 0
 
-    settings.update(secrets={"source.openllm.key": "new-key", "sessions.key": "second"})
+    settings.update(secrets={"source.omniroute.key": "new-key", "sessions.key": "second"})
     box.http.post("/api/clients", json={"name": "after"})
     (box.folder / "freemodels_names.json").write_text("{}", encoding="utf-8")
     assert box.http.post(f"/api/backups/{row['name']}/restore").status_code == 204
@@ -98,7 +98,7 @@ def test_a_restore_waits_for_the_restart_and_can_be_undone(box):
 
     client = restarted(box)
     assert names(client) == ["before"]
-    assert SettingsDb(box.folder).get_secret("source.openllm.key") == "old-key"
+    assert SettingsDb(box.folder).get_secret("source.omniroute.key") == "old-key"
     assert SettingsDb(box.folder).get_secret("sessions.key") == "second"  # the records of now stay readable
     assert not (box.folder / "freemodels_names.json").exists()
     assert not (box.folder / "backups" / "restore-ready").exists()
@@ -109,16 +109,16 @@ def test_a_restore_waits_for_the_restart_and_can_be_undone(box):
 
 
 def test_a_download_needs_the_password_and_restores_as_a_file(box):
-    SettingsDb(box.folder).update(secrets={"source.openllm.key": "mock-key"})
+    SettingsDb(box.folder).update(secrets={"source.omniroute.key": "mock-key"})
     box.http.post("/api/backups")
     path = f"/api/backups/{box.http.get('/api/backups').json()['backups'][0]['name']}/download"
     wrong = box.http.post(path, json={"password": "a wrong password"})
     assert wrong.status_code == 403 and b"PK" not in wrong.content
     packed = box.http.post(path, json={"password": PASSWORD}).content
-    SettingsDb(box.folder).delete("source.openllm.key")
+    SettingsDb(box.folder).delete("source.omniroute.key")
     assert box.http.post("/api/backups/restore", content=packed).status_code == 204
     restarted(box)
-    assert SettingsDb(box.folder).get_secret("source.openllm.key") == "mock-key"
+    assert SettingsDb(box.folder).get_secret("source.omniroute.key") == "mock-key"
 
 
 def test_an_unusable_file_changes_nothing(box, tmp_path_factory):

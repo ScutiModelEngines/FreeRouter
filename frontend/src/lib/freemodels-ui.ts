@@ -1,4 +1,4 @@
-export const ROUTER_LABELS: Record<string, string> = {omniroute: "OmniRoute", freellmapi: "FreeLLMAPI", freeclaudecode: "FreeClaudeCode", openllm: "OpenLLM"};
+export const ROUTER_LABELS: Record<string, string> = {omniroute: "OmniRoute", freellmapi: "FreeLLMAPI", freeclaudecode: "FreeClaudeCode"};
 
 import type { BenchmarkResult, BenchmarkSnapshot, FreeModel, RouteCandidate } from "./freemodels-types";
 export type { BenchmarkResult, BenchmarkSnapshot, RouteCandidate } from "./freemodels-types";

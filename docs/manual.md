@@ -85,7 +85,6 @@ These calls have the same addresses as in LocalRouter and take the same client k
 - **Automatic probes** (Benchmark page, History) test one failed or long-untested free route every 15 minutes, so it can come back. They are on by default with a budget of 100 requests a day (UTC). A route that is free only by your word is probed at most once a day, and only while it fails; if the provider charges for it, you pay.
 - **A warning on the Dashboard** names each connected provider whose checks have failed for 15 minutes.
 - **The bell tells when a tier runs low**: one working route left, or none, in three checks in a row (about 10 minutes). It tells again when the tier has two or more.
-- **Free models of OpenLLM**: OpenLLM lists no price for the models of its free plan. The list on its page (Dashboard, OpenLLM) says which count as free, one ID on each line. If a listed model costs money, you pay.
 - **Provider checks** run every 5 minutes for each connected provider: is it healthy, and how many of its routes are in cooldown. They send no model request. Analysis, Reliability draws them from the day this version starts; checks older than 400 days are removed.
 
 ## Session records

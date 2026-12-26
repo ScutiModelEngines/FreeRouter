@@ -4,7 +4,6 @@ The first key is `source.<provider>.key`. Each further one is `source.<provider>
 """
 from __future__ import annotations
 
-import json
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
@@ -17,12 +16,6 @@ _LOGIN_PASSWORD = "freellmapi.login.password"
 FIRST = "first"  # the ID of the account whose key the connection fingerprint uses
 MAX_ACCOUNTS = 20
 MAX_NAME = 40
-MAX_FREE_MODELS = 200
-_FREE_MODELS = "source.openllm.free_models"  # JSON
-# openllm.sh's free plan includes these hosted models (docs and account, 2026-12), until the user saves a list.
-OPENLLM_FREE_MODELS = frozenset({
-    "openllm/deepseek-v4.1-flash", "openllm/deepseek/deepseek-v4.1-flash", "openllm/qwen/qwen3.7-plus",
-})
 
 
 @dataclass(frozen=True)
@@ -31,7 +24,6 @@ class Source:
     url: str
     key: str = field(repr=False)
     others: tuple[str, ...] = field(default=(), repr=False)  # keys of the further accounts
-    free_models: frozenset[str] = OPENLLM_FREE_MODELS  # used for OpenLLM only, which lists no prices for them
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -86,13 +78,12 @@ class SourceStore:
     def load(self) -> list[Source]:
         """Usable sources in display order: a valid URL, and a key where one is needed."""
         sources: list[Source] = []
-        free = self.free_models()
         for provider_id in PROVIDER_IDS:
             url = normalise_url(self._url(provider_id))
             key = self._db.get_secret(f"source.{provider_id}.key") or ""
             if url and (key or not PROVIDERS[provider_id].needs_key):
                 others = tuple(self._db.get_secret(name) or "" for name in self._further(provider_id)) if key else ()
-                sources.append(Source(provider_id, url, key, tuple(filter(None, others)), free))
+                sources.append(Source(provider_id, url, key, tuple(filter(None, others))))
         return sources
 
     def _further(self, provider_id: str) -> list[str]:
@@ -143,23 +134,11 @@ class SourceStore:
             self._db.update(remove=(gone, f"{gone}.name"))
         return True
 
-    def free_models(self) -> frozenset[str]:
-        saved = self._db.get(_FREE_MODELS)
-        return OPENLLM_FREE_MODELS if saved is None else frozenset(json.loads(saved))
-
-    def save_free_models(self, models: object) -> None:
-        if (not isinstance(models, list) or len(models) > MAX_FREE_MODELS
-                or not all(isinstance(item, str) and item and len(item) <= 1024 and item.isprintable()
-                           and item == item.strip() for item in models)):
-            raise ValueError(f"Enter at most {MAX_FREE_MODELS} model IDs, one on each line.")
-        self._db.set(_FREE_MODELS, json.dumps(sorted(set(models))))
-
     def view(self) -> list[dict]:
         """Every provider's connection for the UI. Never a key."""
         return [{"id": provider.id, "label": provider.label, "url": self._url(provider.id),
                  "default_url": provider.default_url, "needs_key": provider.needs_key,
-                 "has_key": self._db.has(f"source.{provider.id}.key"),
-                 **({"free_models": sorted(self.free_models())} if provider.id == "openllm" else {})}
+                 "has_key": self._db.has(f"source.{provider.id}.key")}
                 for provider in PROVIDERS.values()]
 
     def save(self, provider_id: str, url: str, key: str | None = None) -> None:

@@ -7,7 +7,6 @@ One address for every free model provider you host yourself. FreeRouter takes re
 | FreeLLMAPI | 29652 | `/dashboard/freellmapi` |
 | OmniRoute | 29651 | `/dashboard/omniroute` |
 | FreeClaudeCode | 29657 (API only) | `/dashboard/freeclaudecode` |
-| OpenLLM (hosted by others) | none | `/dashboard/openllm` |
 
 FreeRouter itself is on port **29659**.
 

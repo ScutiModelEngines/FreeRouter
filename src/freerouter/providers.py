@@ -1,6 +1,6 @@
 """The free providers FreeRouter knows, in display order.
 
-Addresses are the service names inside the stack; OpenLLM is hosted by others.
+Addresses are the service names inside the stack.
 """
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ class Provider:
     id: str
     label: str
     default_url: str
-    health_url: str | None  # None: no health check
-    dashboard: str  # "frame", "proxy" or "link"
-    port: int | None  # published port of its own page; None for a hosted one
+    health_url: str
+    dashboard: str  # "frame" or "proxy"
+    port: int  # published port of its own page
     needs_key: bool
 
 
@@ -27,7 +27,6 @@ PROVIDERS: dict[str, Provider] = {
                  "http://omniroute_proxy/health", "frame", 29651, True),
         Provider("freeclaudecode", "FreeClaudeCode", "http://fcc:80",
                  "http://fcc:80/health", "proxy", 29657, True),
-        Provider("openllm", "OpenLLM", "https://www.openllm.sh", None, "link", None, True),
     )
 }
 PROVIDER_IDS: tuple[str, ...] = tuple(PROVIDERS)

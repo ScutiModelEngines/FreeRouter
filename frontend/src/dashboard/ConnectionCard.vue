@@ -6,12 +6,11 @@ import { press } from '../ui/usePress'
 import type { LinkState, LinkTest } from './link-state'
 import { count } from './util'
 
-const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; port?: number | null; run: () => Promise<void> }>()
+const props = defineProps<{ connection: Connection; state: LinkState; test?: LinkTest; routes?: number | null; port?: number; run: () => Promise<void> }>()
 const emit = defineEmits<{ edit: [] }>()
 
 // Service names inside the Docker stack have no dot.
 const internal = computed(() => /^https?:\/\/[^./]+(\/|$)/.test(props.connection.url))
-const portText = computed(() => props.port === null ? 'None' : count(props.port))
 
 const button = ref<HTMLButtonElement>()
 const keyText = computed(() => {
@@ -39,7 +38,7 @@ const start = () => press(button.value!, props.run, { lazy: true, tip: 'Connecte
     </header>
     <dl>
       <div class="wide"><dt>{{ internal ? 'Internal address' : 'Address' }}</dt><dd class="mono" :title="connection.url">{{ connection.url || 'Not set' }}</dd></div>
-      <div><dt>Server port</dt><dd>{{ portText }}</dd></div>
+      <div><dt>Server port</dt><dd>{{ count(port) }}</dd></div>
       <div><dt>{{ connection.accounts.length > 1 ? 'Keys' : 'Key' }}</dt><dd>{{ keyText }}</dd></div>
       <div><dt>Usable routes</dt><dd>{{ count(routes) }}</dd></div>
     </dl>

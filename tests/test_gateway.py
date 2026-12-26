@@ -164,45 +164,6 @@ async def test_a_limited_or_refused_account_hands_over_to_the_next():
     assert seen[4:] == ["mock-key"] and caught.value.cooldown_until - time.time() == pytest.approx(900, abs=5)
 
 
-async def test_an_openllm_allowance_refusal_tries_the_next_account_without_resting_it():
-    seen, registry = [], FakeRegistry()
-    source = Source("openllm", "https://openllm.invalid", "mock-key", ("second",))
-    route = RouteKey("openllm", "openllm/deepseek-v4.1-flash", "openllm")
-    used = RouteEvidence(key=route, tier="light", connection_fingerprint=connection_fingerprint(source),
-                         free_verified_until=time.time() + 3600)
-    body = {"error": {"type": "included_starter_used",
-                      "message": "This request is larger than the free DeepSeek left on your API key."}}
-    answers = {"mock-key": lambda: httpx.Response(403, json=body),
-               "second": lambda: httpx.Response(200, text='data: {"choices": [{"delta": {"content": "hi"}}]}\n\n')}
-    async with httpx.AsyncClient(transport=httpx.MockTransport(by_key(answers, seen))) as http:
-        gateway = Gateway(registry, lambda: [source], http)
-        for _ in range(2):
-            response, chunks = await gateway.open_answer(used, {"model": "m"})
-            assert (await anext(chunks))["choices"]
-            await chunks.aclose()
-            await response.aclose()
-    assert seen == ["mock-key", "second", "mock-key", "second"]
-
-
-async def test_an_openllm_allowance_refusal_keeps_its_message_and_cools_the_route_briefly():
-    seen, registry = [], FakeRegistry()
-    source = Source("openllm", "https://openllm.invalid", "mock-key", ("second",))
-    route = RouteKey("openllm", "openllm/deepseek-v4.1-flash", "openllm")
-    used = RouteEvidence(key=route, tier="light", connection_fingerprint=connection_fingerprint(source),
-                         free_verified_until=time.time() + 3600)
-    body = {"error": {"type": "included_starter_used",
-                      "message": "This request is larger than the free DeepSeek left on your API key."}}
-    answers = {key: (lambda: httpx.Response(403, json=body)) for key in ("mock-key", "second")}
-    async with httpx.AsyncClient(transport=httpx.MockTransport(by_key(answers, seen))) as http:
-        gateway = Gateway(registry, lambda: [source], http)
-        with pytest.raises(RouterError) as caught:
-            await gateway.open_chat(used, {"model": "m"})
-        await gateway.record_failure(route, caught.value, time.monotonic())
-    assert seen == ["mock-key", "second"]
-    assert caught.value.status == 403 and "larger than the free DeepSeek" in caught.value.message
-    assert registry.cooled == [pytest.approx(60, abs=5)] and not registry.chats
-
-
 async def test_new_conversations_rotate_without_moving_existing_conversations():
     seen = []
     source = Source("omniroute", OMNI.url, OMNI.key, ("second", "third"))

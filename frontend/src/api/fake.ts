@@ -45,7 +45,7 @@ export function fakeTransport(): Transport {
   const state = (): FreeModels => copy({
     ...choices(),
     tiers,
-    sources: [{ router: 'freellmapi', available: 12, disabled: 3 }, { router: 'openllm', available: 5, disabled: 0 }],
+    sources: [{ router: 'freellmapi', available: 12, disabled: 3 }, { router: 'freeclaudecode', available: 4, disabled: 0 }],
     admin_login: adminLogin,
     named_models: named,
     strategy: demo.strategy,
@@ -132,7 +132,6 @@ export function fakeTransport(): Transport {
       row.accounts = row.accounts.filter((item) => item.id !== accountId)
       row.has_key = row.accounts.length > 0
     },
-    async putOpenLlmFreeModels(models) { connection('openllm').free_models = [...models] },
     async testConnection(id) {
       if (id === 'omniroute') return { ok: false, message: 'Demo: the provider did not answer.' }
       const ok = connection(id).has_key

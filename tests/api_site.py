@@ -26,7 +26,6 @@ class Site:
     def __init__(self, folder):
         self.calls = []
         self.folder = folder
-        self.openllm_up = True
         self.auth = Auth(folder)
         self.sources = SourceStore(SettingsDb(folder))
         transport = httpx.MockTransport(self.upstream)
@@ -46,8 +45,6 @@ class Site:
     def upstream(self, request):
         self.calls.append(request)
         host, path = request.url.host, request.url.path
-        if host == "www.openllm.sh":
-            return httpx.Response(200, json={"data": [{"id": "openllm/some-model"}]}) if self.openllm_up else httpx.Response(503)
         if path == "/health":
             if host == "fcc":
                 raise httpx.ConnectError("down")

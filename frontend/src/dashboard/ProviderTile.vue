@@ -35,7 +35,6 @@ defineProps<{ id: string; provider?: OverviewProvider; loading: boolean }>()
 .tile[data-provider=freellmapi] { --art: url(../assets/providers/freellmapi.svg); --shade: #0b1b45; }
 .tile[data-provider=omniroute] { --art: url(../assets/providers/omniroute.svg); --shade: #052a2c; }
 .tile[data-provider=freeclaudecode] { --art: url(../assets/providers/freeclaudecode.svg); --shade: #4a1709; }
-.tile[data-provider=openllm] { --art: url(../assets/providers/openllm.svg); --shade: #251152; }
 .art { position: absolute; inset: 0; z-index: -2; background: var(--art) right center / cover no-repeat; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
 /* Keeps the words readable over the art. */
 .tile::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--shade), transparent 72%), linear-gradient(0deg, var(--shade) 8%, transparent 62%); opacity: .9; }

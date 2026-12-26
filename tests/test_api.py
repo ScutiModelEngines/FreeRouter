@@ -17,16 +17,6 @@ from freerouter.settings_db import SettingsDb
 from freerouter.tier_watch import TierWatch
 
 
-@pytest.mark.parametrize("up", [True, False])
-async def test_a_hosted_provider_is_healthy_when_its_model_list_loads(site, up):
-    site.openllm_up = up
-    await site.sign_in()
-    saved = await site.client.put("/api/connections/openllm", json={"url": "https://www.openllm.sh", "key": "mock-key"})
-    assert saved.status_code == 204
-    tiles = {tile["id"]: tile for tile in (await site.client.get("/api/overview")).json()["providers"]}
-    assert tiles["openllm"]["healthy"] is up
-
-
 async def test_the_watch_saves_connected_providers_only(site, tmp_path):
     await site.sign_in()
     await site.connect_omniroute()
@@ -75,7 +65,7 @@ async def test_every_other_route_needs_a_session_and_the_ui_header(site):
                 site.client.cookies.update(cookies)
                 answer = await site.client.request(method, path, json={}, headers={"X-FreeRouter-UI": "0"})
                 assert answer.status_code == 403, (method, path)
-    assert checked == 24
+    assert checked == 23
 
 
 async def test_first_password_then_sign_in_and_out(site):
@@ -182,7 +172,7 @@ async def test_overview_shows_unknown_as_null_and_survives_a_dead_provider(site)
     data = (await site.client.get("/api/overview")).json()
     tiles = {tile["id"]: tile for tile in data["providers"]}
     assert tuple(tiles) == PROVIDER_IDS
-    assert tiles["freeclaudecode"]["healthy"] is False and tiles["openllm"]["healthy"] is None
+    assert tiles["freeclaudecode"]["healthy"] is False
     assert tiles["omniroute"]["healthy"] is True and tiles["omniroute"]["connected"] is False
     assert tiles["omniroute"]["available"] is None
     assert data["routes"] == {"free": None, "qualified": None, "expired_assignments": None}
@@ -193,7 +183,7 @@ async def test_overview_shows_unknown_as_null_and_survives_a_dead_provider(site)
     tile = next(tile for tile in data["providers"] if tile["id"] == "omniroute")
     assert (tile["connected"], tile["available"], tile["disabled"], tile["cooled"]) == (True, 1, 0, 0)
     health = [call for call in site.calls if call.url.path == "/health"]
-    assert len(health) == len(PROVIDER_IDS) - 1  # the second call used the cache
+    assert len(health) == len(PROVIDER_IDS)  # the second call used the cache
     assert all("authorization" not in call.headers for call in health)
 
 
@@ -326,24 +316,3 @@ async def test_pins_and_the_freellmapi_switch(site):
 def test_the_models_page_data_is_the_same_json_when_encoded_row_by_row():
     data = {"candidates": [{"id": "é/\"x", "at": 1.5, "tier": None}, {}], "models": [], "admin_login": False}
     assert json.loads(freemodels._encoded(data)) == data
-
-
-async def test_the_free_list_of_openllm_decides_which_of_its_models_are_free(site):
-    await site.sign_in()
-    assert (await site.client.put("/api/connections/openllm", json={"url": "https://www.openllm.sh", "key": "mock-key"})
-            ).status_code == 204
-    path = "/api/connections/openllm/free-models"
-
-    async def free():
-        routes = (await site.registry.catalog.discover()).routes.values()
-        return [route.free_state for route in routes if route.router == "openllm"]
-
-    assert await free() == [None]
-    assert (await site.client.put(path, json={"models": ["openllm/some-model"]})).status_code == 204
-    assert await free() == ["yes"]
-    row = next(row for row in (await site.client.get("/api/connections")).json() if row["id"] == "openllm")
-    assert row["free_models"] == ["openllm/some-model"]
-    for bad in ("openllm/some-model", [""], [1], ["a "], ["a"] * 201):
-        assert (await site.client.put(path, json={"models": bad})).status_code == 400, bad
-    assert (await site.client.put(path, json={"models": []})).status_code == 204
-    assert await free() == [None]

@@ -79,7 +79,6 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     saveConnection: (id, fields) => put('connections/' + part(id), fields),
     addAccount: (id, fields) => post(`connections/${part(id)}/accounts`, fields),
     removeAccount: (id, accountId) => remove(`connections/${part(id)}/accounts/${part(accountId)}`),
-    putOpenLlmFreeModels: (models) => put('connections/openllm/free-models', { models }),
     testConnection: (id, signal) => post(`connections/${part(id)}/test`, undefined, signal),
 
     listBackups: (signal) => get('backups', signal),

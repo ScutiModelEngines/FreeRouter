@@ -43,7 +43,7 @@ test('named models distinguish available, limited, and unavailable without visib
 })
 
 test('search and filters narrow the list, and closing the search shows every model again', async () => {
-  const routed = choices.map((item, i) => ({ ...item, tier: i < 3 ? 'heavy' : null, routes: [{ router: i % 2 ? 'openllm' : 'omniroute', model_id: `vendor/route-${i}` }] }) as unknown as FreeModel)
+  const routed = choices.map((item, i) => ({ ...item, tier: i < 3 ? 'heavy' : null, routes: [{ router: i % 2 ? 'freeclaudecode' : 'omniroute', model_id: `vendor/route-${i}` }] }) as unknown as FreeModel)
   const group = mount(NamedGroup, { attachTo: document.body, props: { title: 'Other', description: '', empty: '', choices: routed, size: 20, loaded: true, loading: false, pinning: '', full: false } })
   const names = () => group.findAll('.row-open').map((item) => item.text())
   expect(group.get('th .sr-only').text()).toBe('Model')
@@ -63,7 +63,7 @@ test('search and filters narrow the list, and closing the search shows every mod
   await option('Heavy').trigger('click')
   expect(names()).toEqual(['Model 0', 'Model 1', 'Model 2'])
   expect(group.find('.pager').exists()).toBe(false)
-  await option('OpenLLM').trigger('click')
+  await option('FreeClaudeCode').trigger('click')
   expect(names()).toEqual(['Model 1'])
   await group.find('input').setValue('VENDOR route-2')
   expect(group.text()).toContain('No model matches.')

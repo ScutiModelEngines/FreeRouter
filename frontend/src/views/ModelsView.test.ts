@@ -164,7 +164,7 @@ test('a route with an unknown price is tested as free only after a tier and the 
   await vi.waitFor(() => expect(button().element.disabled).toBe(false))
   await button().trigger('click')
   await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Test passed in 1.3 s.'))
-  const route = { router: 'openllm', model_id: 'demo/beta-mini', upstream_id: 'demo' }
+  const route = { router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo' }
   expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: true, allow_assumed_smart: true })
 
   await vi.waitFor(() => expect(button().text()).toBe('Stop using as free'))

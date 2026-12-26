@@ -24,7 +24,7 @@ class Accounts:
 
     @staticmethod
     def _place(source: Source, key: str, model: str) -> tuple[str, str, str]:
-        return source.name, key, "" if source.name == "openllm" else model  # OpenLLM limits the whole account
+        return source.name, key, model
 
     def _until(self, source: Source, key: str, model: str) -> float:
         return self._resting.get(self._place(source, key, model), 0.0)
@@ -62,7 +62,7 @@ class Accounts:
         return soonest if soonest > now or len(source.keys) == 1 else None
 
     def resting(self, provider: str, key: str) -> int:
-        """For how many models this account rests now; the whole account counts as one."""
+        """For how many models this account rests now."""
         now = time.time()
         return sum(name == provider and item == key and until > now
                    for (name, item, _), until in self._resting.items())
@@ -88,9 +88,6 @@ class Accounts:
                 until = getattr(error, "cooldown_until", None)
                 if until is not None:
                     limited = error
-                elif getattr(error, "request_over_allowance", False):
-                    last = error
-                    continue
                 elif getattr(error, "key_refused", False) and len(source.keys) > 1:
                     until = time.time() + REFUSED_REST
                 else:
