@@ -37,8 +37,14 @@ input:not([type=checkbox], [type=radio], [type=range]):focus, textarea:focus { b
 
 .icon { display: block; width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .icon-button { width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; flex: none; color: var(--muted); }
-a.icon-button:hover { background: var(--hover); }
-a.icon-button:active { background: var(--pressed-bg); }
+/* A tint, because a hovered row already has the colour of --hover. */
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 14%, transparent); }
+  .icon-button:not([aria-expanded=true], [aria-pressed=true]):hover:not(:disabled, .error, .modal-close, .primary) { color: var(--text); }
+  .icon-button:hover:not(:disabled) > .icon { scale: 1.12; }
+}
+.icon-button > .icon { transition: scale .16s cubic-bezier(.2, .8, .3, 1.4), transform .16s; }
+.icon-button:active:not(:disabled) { background: color-mix(in srgb, var(--text) 22%, transparent); }
 .icon-button[aria-expanded=true], .icon-button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
 .icon-button:disabled { background: transparent; }
 .modal-close { color: var(--error); }
