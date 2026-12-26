@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from ..settings_db import SecretKeyError, SettingsDb
 
-_SECRET = "sessions.key"
+SECRET = "sessions.key"
 _SEALED = b"\x01"  # records from before the encryption start with zlib's 0x78
 _NONCE = 12
 
@@ -28,10 +28,10 @@ class Seal:
     def _key(self) -> bytes:
         with self._lock:
             if self._saved is None:
-                saved = self._settings.get_secret(_SECRET)
+                saved = self._settings.get_secret(SECRET)
                 if saved is None:
                     saved = base64.b64encode(AESGCM.generate_key(256)).decode()
-                    self._settings.update(secrets={_SECRET: saved})
+                    self._settings.update(secrets={SECRET: saved})
                 self._saved = base64.b64decode(saved)
             return self._saved
 

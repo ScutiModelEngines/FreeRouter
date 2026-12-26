@@ -175,6 +175,8 @@ export type AppNotification = { at: number; unread: boolean } & (
   | { kind: 'backup_failed' }
   | { kind: 'benchmark_completed' | 'benchmark_failed'; run: string; passed: number; tested: number })
 
+export interface Backup { name: string; kind: 'daily' | 'manual' | 'restore'; at: number; size: number }
+
 export interface Transport {
   /** Streams the answer to `onText`; `onProgress` also runs while no route has answered yet. */
   chat(model: string, messages: ChatMessage[], onText: (text: string) => void, onProgress: (progress: ChatProgress) => void, signal?: AbortSignal): Promise<void>
@@ -217,6 +219,15 @@ export interface Transport {
   removeAccount(id: string, accountId: string): Promise<void>
   putOpenLlmFreeModels(models: string[]): Promise<void>
   testConnection(id: string, signal?: AbortSignal): Promise<ConnectionTest>
+
+  /** `boot` changes each time the server starts. */
+  listBackups(signal?: AbortSignal): Promise<{ boot: string; backups: Backup[] }>
+  makeBackup(): Promise<void>
+  /** A ZIP file that opens every saved key. */
+  downloadBackup(name: string, password: string): Promise<Blob>
+  /** The server restarts after its answer. */
+  restoreBackup(name: string): Promise<void>
+  restoreBackupFile(file: Blob): Promise<void>
 
   getOverview(signal?: AbortSignal): Promise<Overview>
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from starlette.routing import Route, request_response
 
 from .api import account, analysis, connections, freemodels, overview
 from .api import autoprobe as autoprobe_api
+from .api import backups as backups_api
 from .api import benchmark as benchmark_api
 from .api import media as media_api
 from .api import notifications as notifications_api
@@ -40,6 +42,7 @@ from .previews import Previews
 from .provider_checks.history import ProviderHistory
 from .provider_checks.watch import ProviderWatch
 from .registry import Registry
+from .restore import Restores, apply_ready
 from .serving.hedge import log_failure
 from .serving.live import LiveRoutes
 from .serving.pins import PinStore
@@ -121,10 +124,13 @@ async def _root(request: Request) -> Response:
 
 
 def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None = None,
-              ping_interval: float = 15, web_dir: Path | str | None = None) -> Starlette:
-    """`transport` fakes every upstream in tests. `web_dir` defaults to ./web, the built UI."""
+              ping_interval: float = 15, web_dir: Path | str | None = None,
+              restart: Callable[[], None] = lambda: None) -> Starlette:
+    """`transport` fakes every upstream in tests. `web_dir` defaults to ./web, the built UI. `restart` ends the server
+    and builds the app again."""
     data_dir = Path(data_dir)
-    settings = SettingsDb(data_dir)  # first: it creates the data folder; shared by every store
+    apply_ready(data_dir)
+    settings = SettingsDb(data_dir)  # before the other stores: it creates the data folder; shared by every store
     sources = SourceStore(settings)
     auth = Auth(data_dir)
     http = httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(30, read=600, write=60),
@@ -203,6 +209,7 @@ def build_app(data_dir: Path | str, transport: httpx.AsyncBaseTransport | None =
             *autoprobe_api.routes(auth, autoprobe),
             *sessions_api.routes(auth, records, session_log, settings, registry.labels),
             *analysis.routes(auth, records, history),
+            *backups_api.routes(auth, backups, Restores(settings, backups), restart),
             *notifications_api.routes(auth, Notifications(history, runs, settings, events)),
         ],
         middleware=[Middleware(SlowRequests, stalls=stalls), Middleware(_Unexpected)],

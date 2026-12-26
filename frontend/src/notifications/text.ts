@@ -13,7 +13,7 @@ export function shown(item: AppNotification) {
     const failed = item.kind === 'benchmark_failed'
     return { icon: 'benchmark', tone: failed ? 'bad' : '', title: failed ? 'Benchmark stopped by an error' : 'Benchmark finished', detail: `${item.passed} of ${item.tested} routes passed`, to: `/benchmark/history?run=${encodeURIComponent(item.run)}` }
   }
-  if (item.kind === 'backup_failed') return { icon: 'info', tone: 'bad', title: 'The daily backup failed', detail: 'The server log names the error', to: '/dashboard' }
+  if (item.kind === 'backup_failed') return { icon: 'info', tone: 'bad', title: 'The daily backup failed', detail: 'The server log names the error', to: '/backups' }
   if ('tier' in item) {
     const [name, low] = [TIER_LABELS[item.tier] ?? item.tier, item.kind === 'tier_low']
     const title = !low ? `${name} has enough routes again` : item.left ? `${name} is down to one route` : `${name} has no working route`

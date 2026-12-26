@@ -101,9 +101,16 @@ Every message, chat or response request from a signed-in client is recorded with
 
 Once a day (UTC) FreeRouter copies its settings, saved keys, `secret.key` and model choices to `data/backups/<date>/` and keeps the last 7 days. The bell tells when that fails.
 
-- Not in it: session records, benchmark results, provider checks, and the `data/` folders of the providers.
-- It is on the same disk. Copy it to another place now and then, and keep that copy private: it opens every saved key.
-- To restore: stop FreeRouter, copy the files of one day into `data/`, delete `data/settings.db-wal` and `data/settings.db-shm` if they are there, and start it.
+The **Backups** page lists them. There you can:
+
+- **Back up now**. The last 7 backups made by hand or before a restore are kept, beside the daily ones.
+- **Download** one as a ZIP file. It asks for the admin password, because the file opens every saved key.
+- **Restore** one from the list, or a downloaded file. FreeRouter checks it, saves the state of now as a backup, restarts by itself and starts with the restored files. Running chats are cut off. The admin password and the sign-in stay as they are.
+
+
+- Not in it: the admin password, session records, benchmark results, provider checks, and the `data/` folders of the providers.
+- It is on the same disk. Download one now and then, and keep it private.
+- To restore when the web UI does not start: stop FreeRouter, copy the files of one day into `data/`, delete `data/settings.db-wal` and `data/settings.db-shm` if they are there, and start it.
 
 ## Settings
 

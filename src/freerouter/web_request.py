@@ -15,12 +15,17 @@ NO_STORE = {"cache-control": "no-store"}
 SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
-async def read_json(request: Request, limit: int = MAX_BODY) -> object:
+async def read_body(request: Request, limit: int = MAX_BODY) -> bytearray:
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
         if len(body) > limit:
             raise RouterError(413, f"The request body is larger than {limit // 1024} KiB.")
+    return body
+
+
+async def read_json(request: Request, limit: int = MAX_BODY) -> object:
+    body = await read_body(request, limit)
     try:
         return json.loads(body)
     except RecursionError:

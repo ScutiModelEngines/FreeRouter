@@ -1,5 +1,6 @@
 // The demo transport of ?fake=1: no server calls; changes last until the page reloads.
 import { fakeAnalysis } from './fake-analysis'
+import { fakeBackups } from './fake-backups'
 import * as demo from './fake-data'
 import { fakeMedia } from './fake-media'
 import { fakeMoves } from './fake-moves'
@@ -62,6 +63,7 @@ export function fakeTransport(): Transport {
 
   return {
     ...fakeRecords(),
+    ...fakeBackups(),
 
     async getAnalysis(range, _signal, full) { return fakeAnalysis(range, full) },
 

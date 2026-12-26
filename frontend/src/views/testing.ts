@@ -9,6 +9,7 @@ import type { Transport } from '../api/api'
 import { fakeTransport } from '../api/fake'
 import AnalysisListView from './AnalysisListView.vue'
 import AnalysisView from './AnalysisView.vue'
+import BackupsView from './BackupsView.vue'
 import BenchmarkView from './BenchmarkView.vue'
 import ConnectionsView from './ConnectionsView.vue'
 import DashboardView from './DashboardView.vue'
@@ -25,7 +26,7 @@ import SetupView from './SetupView.vue'
 const VIEWS: Record<string, Component> = {
   '/dashboard': DashboardView, '/routes/:view(cooldowns)?': RoutesView, '/dashboard/:id': ProviderView, '/models': ModelsView, '/benchmark/:view(plan|results|history)?': BenchmarkView,
   '/analysis/:view(speed|reliability|tokens|benchmarks)?': AnalysisView,
-  '/media': MediaView, '/playground/:kind?': PlaygroundView, '/connections': ConnectionsView, '/keys': KeysView, '/sessions/:id?': SessionsView, '/login': LoginView, '/setup': SetupView,
+  '/media': MediaView, '/playground/:kind?': PlaygroundView, '/connections': ConnectionsView, '/keys': KeysView, '/backups': BackupsView, '/sessions/:id?': SessionsView, '/login': LoginView, '/setup': SetupView,
 }
 
 beforeEach(() => {

@@ -61,7 +61,7 @@ test("a press without a move opens the page, and Escape cancels a drag", async (
 test("Alt and arrow keys move a page; a saved order without a newer page still shows it", async () => {
   localStorage.setItem(KEY, "/keys,/gone,/dashboard,/keys")
   const {page, labels} = await shell()
-  expect(labels()).toHaveLength(10)
+  expect(labels()).toHaveLength(11)
   expect(labels()[0]).toBe("Keys")
   await page.findAll(".shell-rail a")[0]!.trigger("keydown", {key: "ArrowDown", altKey: true})
   expect(labels()[1]).toBe("Keys")

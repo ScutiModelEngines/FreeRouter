@@ -15,4 +15,5 @@ export const NAV = [
   { to: '/sessions', label: 'Sessions', icon: 'clock' },
   { to: '/connections', label: 'Connections', icon: 'connections' },
   { to: '/keys', label: 'Keys', icon: 'keys' },
+  { to: '/backups', label: 'Backups', icon: 'backup' },
 ]

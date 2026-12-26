@@ -31,6 +31,7 @@ const routes = [
   { path: '/sessions/:id?', name: 'sessions', component: () => import('./views/SessionsView.vue'), meta: { title: 'Sessions' } },
   { path: '/connections', name: 'connections', component: () => import('./views/ConnectionsView.vue'), meta: { title: 'Connections' } },
   { path: '/keys', name: 'keys', component: () => import('./views/KeysView.vue'), meta: { title: 'Keys' } },
+  { path: '/backups', name: 'backups', component: () => import('./views/BackupsView.vue'), meta: { title: 'Backups' } },
   { path: '/more', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'More' } },
   { path: '/login', name: 'login', component: LoginView, meta: { title: 'Log in', bare: true } },
   { path: '/setup', name: 'setup', component: () => import('./views/SetupView.vue'), meta: { title: 'First run', bare: true } },

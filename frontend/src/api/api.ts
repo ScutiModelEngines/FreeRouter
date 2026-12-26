@@ -82,6 +82,12 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
     putOpenLlmFreeModels: (models) => put('connections/openllm/free-models', { models }),
     testConnection: (id, signal) => post(`connections/${part(id)}/test`, undefined, signal),
 
+    listBackups: (signal) => get('backups', signal),
+    makeBackup: () => post('backups'),
+    downloadBackup: async (name, password) => (await call(`backups/${part(name)}/download`, { method: 'POST', body: { password } }, requestFile)).blob,
+    restoreBackup: (name) => post(`backups/${part(name)}/restore`),
+    restoreBackupFile: (file) => post('backups/restore', file),
+
     getOverview: (signal) => get('overview', signal),
 
     getNotifications: (signal) => get('notifications', signal),

@@ -42,14 +42,26 @@ class Auth:
     async def sign_in(self, password: str) -> str:
         """A new session token. RouterError: 401 for a wrong password, 429 after too many."""
         # setup only accepts ASCII, and anything else (a lone surrogate) could fail to encode
-        return await self._session_after(lambda: isinstance(password, str) and password.isascii()
-                                         and self.admin.check_password(password))
+        return await self._session_after(lambda: self._matches(password))
 
-    async def _session_after(self, verify: Callable[[], bool]) -> str:
+    async def confirm(self, password: object) -> None:
+        """Ask a signed-in admin again. RouterError: 403 for a wrong password, since 401 means signed out."""
+        try:
+            await self._check(lambda: self._matches(password))
+        except RouterError as error:
+            raise RouterError(403, "Wrong password.") if error.status == 401 else error from None
+
+    def _matches(self, password: object) -> bool:
+        return isinstance(password, str) and password.isascii() and self.admin.check_password(password)
+
+    async def _check(self, verify: Callable[[], bool]) -> None:
         try:
             await self._gate.check(verify)
         except AuthError as error:
             raise RouterError(error.status, str(error), "60" if error.status == 429 else None) from None
+
+    async def _session_after(self, verify: Callable[[], bool]) -> str:
+        await self._check(verify)
         token = secrets.token_urlsafe(32)
         await self._sessions.add(token)
         return token

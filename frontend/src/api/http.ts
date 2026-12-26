@@ -26,11 +26,11 @@ function unreadable(error: unknown, message: string, status: number): unknown {
 async function send(path: string, { method = 'GET', body, signal }: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {}
   if (method !== 'GET') headers['X-FreeRouter-UI'] = '1'
-  const form = body instanceof FormData // the browser sets its content type
-  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
+  const raw = body instanceof FormData || body instanceof Blob // the browser sets its content type
+  if (body !== undefined && !raw) headers['Content-Type'] = 'application/json'
   try {
     // Relative, so the page's <base href> applies.
-    return await fetch('api/' + path, { method, headers, signal, body: body === undefined || form ? body : JSON.stringify(body) })
+    return await fetch('api/' + path, { method, headers, signal, body: body === undefined || raw ? body : JSON.stringify(body) })
   } catch (error) {
     throw unreadable(error, 'FreeRouter could not be reached.', 0)
   }
