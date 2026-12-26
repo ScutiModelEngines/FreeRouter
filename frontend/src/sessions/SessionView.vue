@@ -48,7 +48,6 @@ async function remove() {
 
 <template>
   <header class="head">
-    <RouterLink to="/sessions" class="icon-button back" aria-label="Back to the list" title="Back to the list"><Icon name="chevron" /></RouterLink>
     <slot name="lead" />
     <div class="title">
       <template v-if="session">
@@ -78,16 +77,10 @@ async function remove() {
 .title { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .title h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title .dash-value { margin-block: 4px; }
-.back { display: none; }
-.back .icon { rotate: 180deg; }
 .turns { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 calc(var(--gutter) - var(--sb)) 0 var(--gutter); background: var(--panel); }
 .skeletons { display: grid; gap: 16px; padding-block: 20px; }
 .skeleton { width: 70%; height: 96px; border-radius: var(--radius); background: var(--surface); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .skeleton.mine { width: 45%; height: 48px; justify-self: end; }
-@media (max-width: 899px) and (orientation: landscape), (max-width: 767px) {
-  .head { padding-inline-start: 8px; }
-  .back { display: inline-grid; }
-}
-@media (max-width: 767px) { .back { display: none; } .head { padding-inline-start: var(--gutter); } .turns { background: none; } }
+@media (max-width: 767px) { .turns { background: none; } }
 @media (max-height: 480px) { .turns { flex: none; overflow: visible; } }
 </style>

@@ -2,6 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { SessionRow, TurnLabel } from '../api/api'
+import { APP } from '../app.config'
 import { errorText, useApi } from '../dashboard/util'
 import { useProblem } from '../notifications/problems'
 import { ROUTER_OPTIONS } from '../freemodels/constants'
@@ -33,13 +34,14 @@ const days = computed(() => byDay(rows.value ?? []))
 const labelOptions = [{ label: 'Any label', value: '' }, ...LABELS.map(([value, text]) => ({ value, label: text }))]
 const providerOptions = [{ label: 'Any provider', value: '' }, ...ROUTER_OPTIONS.map(([value, text]) => ({ value, label: text }))]
 
-/** Hides the list on PC while a session is open. */
-const focused = ref(false)
+/** Hides the list on PC. Phones ignore it. */
+const LIST = `${APP.key}.sessions-list`
+const focused = ref(localStorage.getItem(LIST) === 'collapsed')
 const detail = ref<HTMLElement>()
-watch(selected, (id) => { if (!id) focused.value = false })
 async function toggleList() {
   const from = detail.value!.getBoundingClientRect()
   focused.value = !focused.value
+  localStorage.setItem(LIST, focused.value ? 'collapsed' : 'expanded')
   await nextTick()
   const to = detail.value!.getBoundingClientRect()
   detail.value!.animate?.([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)' })
@@ -132,23 +134,28 @@ function deleted(id: string) {
           <button class="icon-button list-toggle" type="button" :aria-label="focused ? 'Show the session list' : 'Hide the session list'" :title="focused ? 'Show the list' : 'Hide the list'" @click="toggleList"><Icon name="sidebar" /></button>
         </template>
       </SessionView>
-      <div v-else class="pick muted">
-        <Icon name="clock" />
-        <p>Select a session to read its conversation.</p>
-      </div>
+      <template v-else>
+        <header class="panel-head"><button class="icon-button list-toggle" type="button" :aria-label="focused ? 'Show the session list' : 'Hide the session list'" :title="focused ? 'Show the list' : 'Hide the list'" @click="toggleList"><Icon name="sidebar" /></button></header>
+        <div class="pick muted">
+          <Icon name="clock" />
+          <p>{{ focused ? 'Show the list to select a session.' : 'Select a session to read its conversation.' }}</p>
+        </div>
+      </template>
     </section>
   </div>
 </template>
 
 <style scoped>
 /* The page itself never scrolls: the list and the conversation each scroll in their own panel. */
-.sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: clip; }
-.sessions-page.focused { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.sessions-page.focused .list { display: none; }
+.sessions-page { flex: 1 1 0; min-height: 0; grid-template-columns: clamp(220px, 36%, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; overflow: clip; }
+@media (min-width: 768px) {
+  .sessions-page.focused { grid-template-columns: minmax(0, 1fr); }
+  .sessions-page.focused .list { display: none; }
+}
 .list-toggle { margin-inline-start: var(--icon-edge); }
 .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .panel-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 8px 8px 8px var(--gutter); }
-.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; padding: 0 var(--gutter) 12px; border-bottom: 1px solid var(--line); }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; flex: none; padding: 0 var(--gutter) 12px; border-bottom: 1px solid var(--line); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 calc(var(--gutter) - 10px - var(--sb)) 8px calc(var(--gutter) - 10px); }
 h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 10px 6px; background: var(--surface); font-weight: 600; }
 ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -168,15 +175,9 @@ ul a[aria-current=page] { background: var(--accent-soft); }
 .skeleton { height: 78px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }
 .pick { flex: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
 .pick .icon { width: 28px; height: 28px; }
-@media (max-width: 899px) and (orientation: landscape), (max-width: 767px) {
-  .sessions-page { grid-template-columns: minmax(0, 1fr); }
-  .sessions-page:not(.open) .detail, .sessions-page.open .list, .list-toggle { display: none; }
-}
-@media (min-width: 768px) and (orientation: portrait) {
-  .sessions-page:not(.focused) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
-}
 @media (max-width: 767px) {
-  .sessions-page { padding: 0; }
+  .sessions-page { grid-template-columns: minmax(0, 1fr); padding: 0; }
+  .sessions-page:not(.open) .detail, .sessions-page.open .list, .list-toggle { display: none; }
   .panel { border: 0; border-radius: 0; background: none; }
   .panel-head { display: none; }
   .filters { padding: 8px var(--gutter) 16px; }

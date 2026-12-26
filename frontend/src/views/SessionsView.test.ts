@@ -16,9 +16,13 @@ test('a session opens beside the list, and a label on its turn shows in the list
 
   await page.get('[aria-label="Hide the session list"]').trigger('click')
   expect(page.get('.sessions-page').classes()).toContain('focused')
-  await page.get('[aria-label="Show the session list"]').trigger('click')
-  expect(page.get('.sessions-page').classes()).not.toContain('focused')
   page.unmount()
+
+  const { page: again } = await open('/sessions')
+  expect(again.get('.sessions-page').classes()).toContain('focused')
+  await again.get('[aria-label="Show the session list"]').trigger('click')
+  expect(again.get('.sessions-page').classes()).not.toContain('focused')
+  again.unmount()
 })
 
 test('sessions are grouped by day', () => {
