@@ -14,7 +14,7 @@ import httpx
 from .accounts import Accounts
 from .answer_start import started_answer
 from .errors import RouterError
-from .limits import cooldown_until, error_code_strings, is_exhaustion, rate_error
+from .limits import ALLOWANCE_CODES, cooldown_until, error_code_strings, error_message, is_exhaustion, rate_error
 from .registry import Registry, RouteEvidence, RouteKey, connection_fingerprint
 from .registry.model import _base_url
 from .sources import Source
@@ -115,6 +115,13 @@ class Gateway:
             if response.is_redirect or 300 <= response.status_code < 400:
                 raise RouterError(502, f"The {label} connection redirects. Set the final URL.", final=True)
             data = parse_json(await read_limited(response))
+            codes = error_code_strings(data)
+            if response.status_code in (401, 403) and ALLOWANCE_CODES & set(codes):
+                declined = RouterError(response.status_code,
+                                       error_message(data) or f"The {label} free usage is used up.", final=True)
+                declined.request_over_allowance = True  # type: ignore[attr-defined]
+                declined.route_rejected = True  # type: ignore[attr-defined]
+                raise declined
             if is_exhaustion(response.status_code, data):
                 raise rate_error(label, cooldown_until(response.headers, data, time.time()))
             if response.status_code in (401, 403):

@@ -88,6 +88,9 @@ class Accounts:
                 until = getattr(error, "cooldown_until", None)
                 if until is not None:
                     limited = error
+                elif getattr(error, "request_over_allowance", False):
+                    last = error
+                    continue
                 elif getattr(error, "key_refused", False) and len(source.keys) > 1:
                     until = time.time() + REFUSED_REST
                 else:
