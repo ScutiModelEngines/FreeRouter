@@ -2,6 +2,7 @@
 import { reactive, ref, useId, watch } from 'vue'
 import type { Client, ClientChanges, NewClient } from '../api/api'
 import AppDialog from '../ui/AppDialog.vue'
+import { press } from '../ui/usePress'
 import { errorText, useApi } from './util'
 
 /** Edits `client`, or makes a new key without one. */
@@ -13,6 +14,7 @@ const id = useId()
 const form = reactive({ name: '', rate: '', days: '' })
 const errors = reactive({ name: '', rate: '', days: '', server: '' })
 const busy = ref(false)
+const submit = ref<HTMLButtonElement>()
 let before = { ...form }
 
 const daysLeft = (expires?: number) => expires ? String(Math.max(0, Math.ceil((expires - Date.now() / 1000) / 86400))) : ''
@@ -39,17 +41,15 @@ async function save() {
   const fields: ClientChanges & { name: string } = { name: form.name.trim(), rate: amount(form.rate) }
   if (daysChanged) fields.expires_days = amount(form.days)
   busy.value = true
-  try {
+  const result = await press(submit.value!, async () => {
     if (props.client) {
       await api.updateClient(props.client.id, fields)
       emit('saved')
     } else emit('created', await api.createClient(fields))
     emit('update:open', false)
-  } catch (caught) {
-    errors.server = errorText(caught)
-  } finally {
-    busy.value = false
-  }
+  }, { lazy: true, ...(props.client ? { loading: 'Saving', done: 'Saved' } : { loading: 'Creating', done: 'Created' }) })
+  if (result && !result.ok) errors.server = errorText(result.error)
+  busy.value = false
 }
 </script>
 
@@ -72,7 +72,7 @@ async function save() {
       <p class="field-error" role="alert">{{ errors.server }}</p>
       <div class="dialog-actions">
         <button class="secondary" type="button" data-close :disabled="busy" @click="emit('update:open', false)">Cancel</button>
-        <button class="primary" type="submit" :aria-disabled="busy || undefined" :aria-busy="busy">{{ client ? 'Save' : 'Create key' }}</button>
+        <button :key="client ? 'save' : 'create'" ref="submit" class="primary" type="submit" :data-widest="client ? 'Saving...\nFailed' : 'Creating...\nFailed'">{{ client ? 'Save' : 'Create key' }}</button>
       </div>
     </form>
   </AppDialog>

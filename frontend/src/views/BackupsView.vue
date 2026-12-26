@@ -11,7 +11,7 @@ import DataTable from '../ui/DataTable.vue'
 import type { Column, RowAction } from '../ui/columns'
 import Icon from '../ui/Icon.vue'
 import { usePicked } from '../ui/usePicked'
-import { press } from '../ui/usePress'
+import { press, pressOnly } from '../ui/usePress'
 import '../dashboard/pages.css'
 
 const KINDS = { daily: 'Daily', manual: 'By hand', restore: 'Before a restore' }
@@ -36,7 +36,7 @@ const file = ref<File>()
 const source = computed(() => file.value ? `“${file.value.name}”` : `the backup of ${when(chosen.value?.at)}`)
 
 const actions = (row: Backup): RowAction[] => [
-  { id: 'download', label: 'Download', icon: 'download', primary: true, run: () => { chosen.value = row; downloading.value = true } },
+  { id: 'download', label: 'Download', icon: 'download', primary: true, run: () => { chosen.value = row; done.value = ''; downloading.value = true } },
   { id: 'restore', label: 'Restore', icon: 'restore', primary: true, run: () => ask(row) },
   { id: 'delete', label: 'Delete', icon: 'trash', danger: true, run: () => askDelete([row]) },
 ]
@@ -102,14 +102,14 @@ async function restore() {
           <template v-if="picked">
             <span class="small muted number" role="status">{{ marked.length }} selected</span>
             <button class="secondary" type="button" data-widest="None" :aria-label="all ? 'Select none' : 'Select all'" @click="toggleAll">{{ all ? 'None' : 'All' }}</button>
-            <button class="error" type="button" aria-haspopup="dialog" :disabled="!marked.length" @click="askDelete(marked)">Delete</button>
+            <button class="error" type="button" aria-haspopup="dialog" :disabled="!marked.length" @click="pressOnly($event.currentTarget as HTMLElement); askDelete(marked)">Delete</button>
           </template>
           <template v-else>
-            <button class="secondary" type="button" :disabled="!data" @click="picker!.click()">Restore file</button>
+            <button class="secondary" type="button" :disabled="!data" @click="press($event.currentTarget as HTMLElement, () => picker!.click(), { done: 'Opened' })">Restore file</button>
             <button ref="makeButton" class="primary" type="button" :disabled="!data" @click="make">Back up now</button>
           </template>
           <button class="icon-button" type="button" :aria-pressed="!!picked" :disabled="!picked && !data?.backups.length" aria-label="Select backups"
-            :title="picked ? 'Stop selecting' : 'Select backups'" @click="picked ? stop() : start()"><Icon name="select" /></button>
+            :title="picked ? 'Stop selecting' : 'Select backups'" @click="pressOnly($event.currentTarget as HTMLElement); picked ? stop() : start()"><Icon name="select" /></button>
           <input ref="picker" type="file" accept=".zip,application/zip" hidden @change="pick">
         </div>
       </header>
@@ -121,7 +121,7 @@ async function restore() {
       <p v-if="!data && !error" class="sr-only" role="status">Loading backups…</p>
     </section>
 
-    <DownloadBackupDialog v-model:open="downloading" :backup="chosen" />
+    <DownloadBackupDialog v-model:open="downloading" :backup="chosen" @saved="done = 'Backup downloaded.'" />
     <ConfirmDialog v-model:open="restoring" title="Restore this backup?" action="Restore" :work="restore">
       Settings, provider keys, client keys and model choices go back to {{ source }}. Later changes to them are lost, and
       an app whose client key is newer stops working. FreeRouter restarts, which cuts off running chats and takes up to

@@ -37,6 +37,13 @@ function test(list: RouteCandidate[], event: Event) {
     if (!await props.tests!.test(list)) throw new Error('Not every test passed')
   }, { lazy: true, tip: 'Passed', failTip: list.length > 1 ? 'Not every route passed' : 'Did not pass' })
 }
+
+async function testFree(route: RouteCandidate, event: Event) {
+  if (props.tests!.testOf(route)?.state === 'waiting') return
+  await press(event.currentTarget as HTMLElement, async () => {
+    if (!await props.tests!.test([route], true)) throw new Error()
+  }, { lazy: true, loading: 'Testing', done: 'Passed' })
+}
 </script>
 
 <template>
@@ -63,7 +70,7 @@ function test(list: RouteCandidate[], event: Event) {
         <div class="routing-route-name"><span class="routing-label">{{ routerLabel(route.router) }}</span><strong>{{ route.model_id }}</strong>
           <span v-if="tests?.testOf(route)" class="route-test" :data-state="tests.testOf(route)!.state" role="status">{{ tests.testOf(route)!.text }}{{ tests.testOf(route)!.needsTier && !route.tier ? ' Set a tier above to use it in Smart.' : '' }}</span>
           <span v-if="tests && route.upstream_id && route.pricing === 'unknown'" class="route-free">
-            <button type="button" class="secondary" :disabled="!route.tier || tests.testOf(route)?.state === 'waiting'" @click="tests.test([route], true)">Test as free</button>
+            <button type="button" class="secondary" :disabled="!route.tier" @click="testFree(route, $event)">Test as free</button>
             <span class="route-test">{{ route.tier ? 'A pass lets Smart use it. If the provider charges for it, you pay.' : 'Set a tier above first.' }}</span>
           </span>
           <span v-if="withdraw && route.upstream_id && route.pricing === 'assumed'" class="route-free">

@@ -4,15 +4,17 @@ import type { Backup } from '../api/api'
 import { errorText, useApi } from '../dashboard/util'
 import AppDialog from '../ui/AppDialog.vue'
 import PasswordField from '../ui/PasswordField.vue'
+import { press } from '../ui/usePress'
 
 const props = defineProps<{ open: boolean; backup?: Backup }>()
-const emit = defineEmits<{ 'update:open': [open: boolean] }>()
+const emit = defineEmits<{ 'update:open': [open: boolean]; saved: [] }>()
 
 const api = useApi()
 const id = useId()
 const password = ref('')
 const error = ref('')
 const busy = ref(false)
+const button = ref<HTMLButtonElement>()
 const field = ref<InstanceType<typeof PasswordField>>()
 watch(() => props.open, async (open) => {
   password.value = error.value = ''
@@ -34,16 +36,17 @@ async function submit() {
   error.value = password.value ? '' : 'Enter the password.'
   if (error.value) return
   busy.value = true
-  try {
-    const { name } = props.backup!
-    saveFile(await api.downloadBackup(name, password.value), `freerouter-backup-${name}.zip`)
+  const { name } = props.backup!
+  const result = await press(button.value!, async () => saveFile(await api.downloadBackup(name, password.value), `freerouter-backup-${name}.zip`),
+    { lazy: true, loading: 'Preparing', done: 'Saved' })
+  busy.value = false
+  if (result?.ok) {
     emit('update:open', false)
-  } catch (caught) {
-    error.value = errorText(caught)
+    emit('saved')
+  } else if (result) {
+    error.value = errorText(result.error)
     await nextTick()
     field.value?.focus()
-  } finally {
-    busy.value = false
   }
 }
 </script>
@@ -60,7 +63,7 @@ async function submit() {
       </div>
       <div class="dialog-actions">
         <button class="secondary" type="button" data-close :disabled="busy" @click="emit('update:open', false)">Cancel</button>
-        <button class="primary" type="submit" :aria-disabled="busy || undefined" :aria-busy="busy">Download</button>
+        <button ref="button" class="primary" type="submit" :data-widest="'Preparing...\nFailed'">Download</button>
       </div>
     </form>
   </AppDialog>

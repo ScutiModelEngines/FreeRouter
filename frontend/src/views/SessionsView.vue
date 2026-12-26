@@ -13,6 +13,7 @@ import PhoneHead from '../shell/PhoneHead.vue'
 import Icon from '../ui/Icon.vue'
 import { narrow } from '../ui/narrow'
 import SelectMenu from '../ui/SelectMenu.vue'
+import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
 
 const api = useApi()
@@ -61,6 +62,12 @@ async function load(cursor?: string) {
     if (controller === own) loading.value = false
   }
 }
+async function loadOrFail(cursor?: string) {
+  await load(cursor)
+  if (error.value) throw new Error(error.value)
+}
+const refresh = (event: MouseEvent) => press(event.currentTarget as HTMLElement, () => loadOrFail(), { lazy: true, tip: 'Refreshed' })
+const more = (event: MouseEvent) => press(event.currentTarget as HTMLElement, () => loadOrFail(next.value!), { lazy: true, loading: 'Loading', done: 'Loaded' })
 watch([label, provider], () => void load(), { immediate: true })
 useProblem(error, async () => { await load(); return !error.value }, () => !!rows.value)
 onUnmounted(() => controller?.abort())
@@ -83,9 +90,7 @@ function deleted(id: string) {
         <h3 class="grow">Recorded sessions</h3>
         <Teleport :to="phoneHead.actions" :disabled="!narrow || !!selected || !phoneHead.actions">
           <RecordSettings />
-          <button class="icon-button" type="button" aria-label="Refresh sessions" title="Refresh sessions" :aria-busy="loading" @click="load()">
-            <span v-if="loading" class="spinner" /><Icon v-else name="refresh" />
-          </button>
+          <button class="icon-button" type="button" aria-label="Refresh sessions" title="Refresh sessions" @click="refresh"><Icon name="refresh" /></button>
         </Teleport>
       </header>
       <div class="filters">
@@ -118,9 +123,7 @@ function deleted(id: string) {
         <div v-else-if="loading" role="status" aria-label="Loading sessions" class="skeletons">
           <div v-for="index in 5" :key="index" class="skeleton" />
         </div>
-        <button v-if="rows && next" class="secondary more" type="button" :aria-busy="loading" :disabled="loading" @click="load(next)">
-          {{ loading ? 'Loading…' : 'Load more' }}
-        </button>
+        <button v-if="rows && next" class="secondary more" type="button" @click="more">Load more</button>
       </div>
     </section>
     <section ref="detail" class="panel detail" aria-label="Session">
