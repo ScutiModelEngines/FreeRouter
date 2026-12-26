@@ -9,12 +9,14 @@ import { useProblem } from '../notifications/problems'
 import { size } from '../sessions/format'
 import DataTable from '../ui/DataTable.vue'
 import type { Column, RowAction } from '../ui/columns'
+import Icon from '../ui/Icon.vue'
+import { usePicked } from '../ui/usePicked'
 import { press } from '../ui/usePress'
 import '../dashboard/pages.css'
 
 const KINDS = { daily: 'Daily', manual: 'By hand', restore: 'Before a restore' }
 const COLUMNS: Column<Backup>[] = [
-  { id: 'at', label: 'Made', width: 170, text: (row) => when(row.at) },
+  { id: 'at', label: 'Made', width: 230, text: (row) => when(row.at) },
   { id: 'kind', label: 'Kind', width: 140, text: (row) => KINDS[row.kind] },
   { id: 'size', label: 'Size', width: 90, text: (row) => size(row.size) },
 ]
@@ -36,6 +38,7 @@ const source = computed(() => file.value ? `“${file.value.name}”` : `the bac
 const actions = (row: Backup): RowAction[] => [
   { id: 'download', label: 'Download', icon: 'download', primary: true, run: () => { chosen.value = row; downloading.value = true } },
   { id: 'restore', label: 'Restore', icon: 'restore', primary: true, run: () => ask(row) },
+  { id: 'delete', label: 'Delete', icon: 'trash', danger: true, run: () => askDelete([row]) },
 ]
 
 function ask(row?: Backup, picked?: File) {
@@ -48,6 +51,23 @@ function pick() {
   const picked = picker.value!.files?.[0]
   picker.value!.value = '' // so the same file can be chosen again
   if (picked) ask(undefined, picked)
+}
+
+const { picked, chosen: marked, all, toggle, toggleAll, start, stop } = usePicked(() => data.value?.backups, (row) => row.name)
+const deleting = ref(false)
+const targets = ref<Backup[]>([])
+/** The server makes the daily one again when it is missing. */
+const today = computed(() => targets.value.some(({ name }) => name === new Date().toISOString().slice(0, 10)))
+function askDelete(rows: Backup[]) {
+  targets.value = rows
+  done.value = ''
+  deleting.value = true
+}
+async function remove() {
+  await api.deleteBackups(targets.value.map((row) => row.name))
+  done.value = targets.value.length > 1 ? `${targets.value.length} backups deleted.` : 'Backup deleted.'
+  stop()
+  void restart()
 }
 
 async function make() {
@@ -79,15 +99,24 @@ async function restore() {
           </p>
         </div>
         <div class="row">
-          <button class="secondary" type="button" :disabled="!data" @click="picker!.click()">Restore a file</button>
-          <button ref="makeButton" class="primary" type="button" :disabled="!data" @click="make">Back up now</button>
+          <template v-if="picked">
+            <span class="small muted number" role="status">{{ marked.length }} selected</span>
+            <button class="secondary" type="button" data-widest="None" :aria-label="all ? 'Select none' : 'Select all'" @click="toggleAll">{{ all ? 'None' : 'All' }}</button>
+            <button class="error" type="button" aria-haspopup="dialog" :disabled="!marked.length" @click="askDelete(marked)">Delete</button>
+          </template>
+          <template v-else>
+            <button class="secondary" type="button" :disabled="!data" @click="picker!.click()">Restore file</button>
+            <button ref="makeButton" class="primary" type="button" :disabled="!data" @click="make">Back up now</button>
+          </template>
+          <button class="icon-button" type="button" :aria-pressed="!!picked" :disabled="!picked && !data?.backups.length" aria-label="Select backups"
+            :title="picked ? 'Stop selecting' : 'Select backups'" @click="picked ? stop() : start()"><Icon name="select" /></button>
           <input ref="picker" type="file" accept=".zip,application/zip" hidden @change="pick">
         </div>
       </header>
       <p class="field-error" role="alert" :hidden="!makeError">{{ makeError }}</p>
       <p class="small positive" role="status" :hidden="!done">{{ done }}</p>
       <p v-if="error && !data" class="muted">Not loaded.</p>
-      <DataTable v-else label="Saved backups" :columns="COLUMNS" :rows="data?.backups" :row-key="(row) => row.name" :actions="actions"
+      <DataTable v-else label="Saved backups" :columns="COLUMNS" :rows="data?.backups" :row-key="(row) => row.name" :actions="actions" :picked="picked" @pick="toggle"
         empty="No backups yet. Press Back up now to make the first one." />
       <p v-if="!data && !error" class="sr-only" role="status">Loading backups…</p>
     </section>
@@ -98,10 +127,14 @@ async function restore() {
       an app whose client key is newer stops working. FreeRouter restarts, which cuts off running chats and takes up to
       half a minute. It saves the state of now first, so you can go back. You stay signed in.
     </ConfirmDialog>
+    <ConfirmDialog v-model:open="deleting" :title="targets.length > 1 ? `Delete ${targets.length} backups?` : 'Delete this backup?'" action="Delete" :work="remove">
+      {{ targets.length > 1 ? 'They are' : `The backup of ${when(targets[0]?.at)} is` }} removed from the server. This cannot be undone.
+      {{ today ? 'FreeRouter makes a new daily backup of today within an hour.' : '' }}
+    </ConfirmDialog>
   </div>
 </template>
 
 <style scoped>
 .intro { flex: 1 1 320px; min-width: 0; }
-.bench-head > .row { flex-wrap: nowrap; }
+.bench-head > .row { flex-wrap: nowrap; white-space: nowrap; }
 </style>

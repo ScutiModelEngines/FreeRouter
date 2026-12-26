@@ -135,8 +135,20 @@ def test_an_unusable_file_changes_nothing(box, tmp_path_factory):
     assert box.http.post("/api/backups/..%2f..%2fx/restore").status_code == 404
 
 
+def test_several_backups_go_at_once_and_nothing_else(box):
+    saved = Backups(box.folder, None)
+    for name in ("2026-01-01", "2026-01-02", "2026-01-03_101010-manual"):
+        saved.make(name)
+    refused = [{"names": []}, {"names": "2026-01-01"}, {"names": [1]}, {"names": ["x"] * 101}, {}]
+    assert [box.http.post("/api/backups/delete", json=body).status_code for body in refused] == [400] * 5
+    names = ["2026-01-01", "2026-01-03_101010-manual", "2025-01-01", "..", "../backups", "", "restore-ready"]
+    assert box.http.post("/api/backups/delete", json={"names": names}).status_code == 204
+    assert [path.name for path in saved.folder.iterdir()] == ["2026-01-02"]
+    assert (box.folder / "settings.db").exists()
+
+
 def test_an_unsigned_caller_gets_nothing(box):
     stranger = box.client()
     assert stranger.get("/api/backups").status_code == 401
-    for path in ("", "/restore", "/2026-01-01/download", "/2026-01-01/restore"):
+    for path in ("", "/delete", "/restore", "/2026-01-01/download", "/2026-01-01/restore"):
         assert stranger.post(f"/api/backups{path}", json={"password": PASSWORD}).status_code == 401

@@ -84,6 +84,7 @@ export function httpTransport(onUnauthorized?: () => void): Transport {
 
     listBackups: (signal) => get('backups', signal),
     makeBackup: () => post('backups'),
+    deleteBackups: (names) => post('backups/delete', { names }),
     downloadBackup: async (name, password) => (await call(`backups/${part(name)}/download`, { method: 'POST', body: { password } }, requestFile)).blob,
     restoreBackup: (name) => post(`backups/${part(name)}/restore`),
     restoreBackupFile: (file) => post('backups/restore', file),

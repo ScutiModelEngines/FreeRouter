@@ -105,6 +105,7 @@ The **Backups** page lists them. There you can:
 
 - **Back up now**. The last 7 backups made by hand or before a restore are kept, beside the daily ones.
 - **Download** one as a ZIP file. It asks for the admin password, because the file opens every saved key.
+- **Delete** one, or several with the select button. Today's daily backup comes back within an hour.
 - **Restore** one from the list, or a downloaded file. FreeRouter checks it, saves the state of now as a backup, restarts by itself and starts with the restored files. Running chats are cut off. The admin password and the sign-in stay as they are.
 
 

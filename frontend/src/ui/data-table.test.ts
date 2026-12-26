@@ -1,9 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
+import { ref } from 'vue'
 import { columnsThatFit } from './columns'
 import type { RowAction } from './columns'
 import DataTable from './DataTable.vue'
 import { narrow } from './narrow'
+import { usePicked } from './usePicked'
 
 HTMLDialogElement.prototype.showModal = function () { this.open = true }
 HTMLDialogElement.prototype.close = function () { this.open = false }
@@ -52,4 +54,33 @@ test('a row shows three actions at most and keeps the others behind the dots', a
   narrow.value = true
   await page.vm.$nextTick()
   expect(icons()).toEqual(['Copy', 'More actions'])
+})
+
+test('while rows are chosen a press ticks the row, and the actions are away', async () => {
+  const page = table(900, () => [{ id: 'edit', label: 'Edit', icon: 'edit', run: () => {} }])
+  await page.setProps({ picked: new Set() })
+  expect(page.find('.row-actions').exists()).toBe(false)
+  const row = page.get('.row-open')
+  expect([row.attributes('role'), row.attributes('aria-checked')]).toEqual(['checkbox', 'false'])
+  await row.trigger('click')
+  expect(page.emitted('pick')).toEqual([[page.props('rows')![0]]])
+  expect(page.find('dialog').exists()).toBe(false)
+  await page.setProps({ picked: new Set(['Report']) })
+  expect(row.attributes('aria-checked')).toBe('true')
+})
+
+test('all rows can be chosen, and a row that is gone no longer counts', () => {
+  const rows = ref(['a', 'b'])
+  const { picked, chosen, all, toggle, toggleAll, start, stop } = usePicked(() => rows.value, (row) => row)
+  start()
+  toggle('a')
+  expect([chosen.value, all.value]).toEqual([['a'], false])
+  toggleAll()
+  expect([chosen.value, all.value]).toEqual([['a', 'b'], true])
+  rows.value = ['b']
+  expect([chosen.value, all.value]).toEqual([['b'], true])
+  toggleAll()
+  expect(chosen.value).toEqual([])
+  stop()
+  expect(picked.value).toBeUndefined()
 })

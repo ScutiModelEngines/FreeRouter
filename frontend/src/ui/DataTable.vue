@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { columnsThatFit, splitActions } from './columns'
 import type { Column, RowAction } from './columns'
 import DetailDialog from './DetailDialog.vue'
+import Icon from './Icon.vue'
 import { narrow } from './narrow'
 import RowActions from './RowActions.vue'
 
@@ -19,12 +20,14 @@ const props = defineProps<{
   actions?: (row: T) => RowAction[]
   /** Takes the place of the details dialog. */
   open?: (row: T) => void
+  /** The keys of the chosen rows. With it a press chooses a row and the actions are away: see usePicked. */
+  picked?: ReadonlySet<string | number>
   rowDraggable?: boolean
   pendingRows?: number
   empty?: string
   visuallyHideHeadings?: boolean
 }>()
-const emit = defineEmits<{ rowDragStart: [row: T, event: DragEvent]; rowDragEnd: [] }>()
+const emit = defineEmits<{ rowDragStart: [row: T, event: DragEvent]; rowDragEnd: []; pick: [row: T] }>()
 /** A slot named after a column draws its value, in the table and in the details. `details` adds to the details. */
 defineSlots<Record<string, (scope: { row: T }) => unknown>>()
 
@@ -40,7 +43,7 @@ onMounted(() => {
 onBeforeUnmount(() => watcher?.disconnect())
 
 const actionRoom = computed(() => {
-  if (!props.actions) return 0
+  if (!props.actions || props.picked) return 0
   const most = Math.max(0, ...(props.rows ?? []).map((row) => {
     const { shown, more } = splitActions(props.actions!(row), narrow.value)
     return shown.length + (more.length ? 1 : 0)
@@ -75,7 +78,7 @@ defineExpose({ toTop: () => { if (root.value) root.value.scrollTop = 0 } })
       <tbody v-if="rows">
         <tr v-for="(row, index) in rows" :key="rowKey(row, index)" :draggable="rowDraggable || undefined"
           @dragstart="rowDraggable && emit('rowDragStart', row, $event)" @dragend="emit('rowDragEnd')">
-          <td><slot name="identity" :row="row"><button class="row-open" type="button" aria-haspopup="dialog" @click="show(row)">{{ name(row) }}</button><div v-if="note" class="muted small">{{ note(row) }}</div></slot></td>
+          <td><slot name="identity" :row="row"><button class="row-open" type="button" :role="picked && 'checkbox'" :aria-checked="picked?.has(rowKey(row, index))" :aria-haspopup="picked ? undefined : 'dialog'" @click="picked ? emit('pick', row) : show(row)"><span v-if="picked" class="row-pick"><Icon name="check" /></span>{{ name(row) }}</button><div v-if="note" class="muted small">{{ note(row) }}</div></slot></td>
           <td v-for="column in rest" :key="column.id"><slot :name="column.id" :row="row">{{ column.text(row) }}</slot></td>
           <td v-if="actionRoom" class="data-actions"><RowActions :actions="actions!(row)" :name="name(row)" /></td>
         </tr>

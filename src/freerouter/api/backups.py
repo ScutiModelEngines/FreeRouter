@@ -1,4 +1,4 @@
-"""/api/backups/*: list, make, download and restore. A download opens every saved key, so it asks for the password."""
+"""/api/backups/*: list, make, delete, download and restore. A download opens every saved key, so it asks for the password."""
 from __future__ import annotations
 
 import asyncio
@@ -18,6 +18,8 @@ from ..backup import Backups
 from ..errors import RouterError
 from ..restore import Restores, pack, unpack
 from ..web_request import NO_STORE, SIGN_IN_BODY, body_fields, read_body, require_ui
+
+MAX_DELETE = 100
 
 log = logging.getLogger("uvicorn.error")
 
@@ -51,6 +53,18 @@ def routes(auth: Auth, backups: Backups, restores: Restores, restart: Callable[[
         await write(backups.save, "manual")
         return Response(status_code=204)
 
+    async def delete(request: Request) -> Response:
+        await changing(request)
+        names = (await body_fields(request, {"names"}, {"names"}, SIGN_IN_BODY))["names"]
+        if not isinstance(names, list) or not 0 < len(names) <= MAX_DELETE or not all(isinstance(name, str) for name in names):
+            raise RouterError(400, f"names must be a list of 1 to {MAX_DELETE} backups.")
+        try:
+            await asyncio.to_thread(backups.delete, names)
+        except OSError as error:
+            log.error("Deleting a backup failed: %s", type(error).__name__)
+            raise RouterError(500, "The backups could not all be deleted.") from None
+        return Response(status_code=204)
+
     async def download(request: Request) -> Response:
         await changing(request)
         body = await body_fields(request, {"password"}, {"password"}, SIGN_IN_BODY)
@@ -73,6 +87,7 @@ def routes(auth: Auth, backups: Backups, restores: Restores, restart: Callable[[
     return [
         Route("/api/backups", list_backups, methods=["GET"]),
         Route("/api/backups", make, methods=["POST"]),
+        Route("/api/backups/delete", delete, methods=["POST"]),
         Route("/api/backups/restore", restore_file, methods=["POST"]),
         Route("/api/backups/{name}/download", download, methods=["POST"]),
         Route("/api/backups/{name}/restore", restore_saved, methods=["POST"]),

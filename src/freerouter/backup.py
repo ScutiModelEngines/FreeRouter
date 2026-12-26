@@ -91,6 +91,15 @@ class Backups:
                  "size": sum(file.stat().st_size for file in path.iterdir())} for path in self._saved()]
         return sorted(rows, key=lambda row: row["at"], reverse=True)
 
+    def delete(self, names: list[str]) -> None:
+        """Blocking. Each one leaves the list whole, before its files go. One that is gone already is fine."""
+        with self._lock:
+            for name in names:
+                if _NAME.fullmatch(name) and (self.folder / name).is_dir():
+                    part = self.new_part()
+                    (self.folder / name).rename(part / name)
+                    shutil.rmtree(part)
+
     def files(self, name: str) -> dict[str, bytes] | None:
         """Blocking. The files of one backup that a restore takes."""
         if not _NAME.fullmatch(name) or not (self.folder / name).is_dir():

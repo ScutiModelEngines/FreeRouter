@@ -223,6 +223,7 @@ export interface Transport {
   /** `boot` changes each time the server starts. */
   listBackups(signal?: AbortSignal): Promise<{ boot: string; backups: Backup[] }>
   makeBackup(): Promise<void>
+  deleteBackups(names: string[]): Promise<void>
   /** A ZIP file that opens every saved key. */
   downloadBackup(name: string, password: string): Promise<Blob>
   /** The server restarts after its answer. */
