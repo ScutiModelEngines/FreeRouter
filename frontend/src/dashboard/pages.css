@@ -1,10 +1,8 @@
 .page.dash { grid-template-columns: minmax(0, 1fr); }
-/* Three or one per row, so the three providers never leave a hole. */
+/* The three providers side by side; on phones one slim row each. */
 .dash-tiles { container-type: inline-size; }
-.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-items: start; }
-@container (min-width: 860px) { .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* The neighbours of the middle card run off both screen edges. */
-.dash-carousel { margin-inline: calc(-1 * var(--page)) calc(var(--sb) - var(--page)); }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+@media (min-width: 768px) { .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dash-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--gap); align-items: start; }
 .dash-panels > *, .dash-grid > * { min-width: 0; align-content: start; }
 .dash td { overflow-wrap: break-word; }

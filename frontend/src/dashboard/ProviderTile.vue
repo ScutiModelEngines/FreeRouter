@@ -55,4 +55,26 @@ dd { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.3; font-varian
 .main dd { font-size: 44px; line-height: 1; letter-spacing: -.03em; }
 dl dd.words { font-size: 20px; line-height: 1.3; letter-spacing: 0; }
 .dash-value { background: #ffffff59; }
+/* `.dash-tiles` is the container: too narrow for three numbers side by side. */
+@media (min-width: 768px) {
+  @container (max-width: 859px) {
+    dl { flex-wrap: wrap; gap: 10px 20px; }
+    .main { flex-basis: 100%; }
+    .tile::after { background: linear-gradient(90deg, var(--shade), color-mix(in srgb, var(--shade) 30%, transparent)); }
+  }
+}
+@media (max-width: 767px) {
+  .tile { grid-template: auto auto / auto auto minmax(0, 1fr); align-items: center; gap: 8px 12px; min-height: 0; padding: 12px 14px; }
+  .tile::after { background: linear-gradient(90deg, var(--shade) 30%, color-mix(in srgb, var(--shade) 55%, transparent)); }
+  .top { display: contents; }
+  .names { grid-area: 1 / 2 / auto / -1; }
+  /* Leaves room for the number in the corner. */
+  .names strong { padding-inline-end: 74px; font-size: min(17px, 4.8vw); }
+  .state { grid-area: 2 / 1 / auto / 3; }
+  dl { grid-area: 2 / 3; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
+  dl > div { flex-direction: row-reverse; align-items: baseline; gap: 4px; }
+  dd { font-size: 14px; }
+  .main { position: absolute; inset: 12px 14px auto auto; flex-direction: column-reverse; align-items: flex-end; gap: 0; margin: 0; }
+  .main dd { font-size: 28px; }
+}
 </style>
