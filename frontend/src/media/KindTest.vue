@@ -114,7 +114,7 @@ async function run() {
 
 <style scoped>
 .answer { align-items: start; }
-.answer pre { width: 100%; padding: 0; background: none; font: inherit; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.answer pre { width: 100%; padding: 0; background: none; font: inherit; font-size: 14px; line-height: 1.6; }
 .answer :is(img, video) { max-width: 100%; max-height: 70vh; border-radius: var(--radius); }
 .answer audio { width: 100%; }
 .waiting { flex: 1; width: 100%; min-height: 80px; border-radius: var(--radius); background: var(--hover); animation: freemodels-pulse 1.2s ease-in-out infinite; }

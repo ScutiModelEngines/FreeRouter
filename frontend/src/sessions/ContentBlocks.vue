@@ -26,5 +26,5 @@ const parts = computed(() => blocks(props.content))
 .text { max-height: 420px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .mine .text { justify-self: end; max-width: min(100%, 80%); padding: 8px 12px; border-radius: var(--radius); background: var(--hover); }
 summary { min-height: 34px; padding: 0 12px; color: var(--muted); }
-details > pre { margin: 0; max-height: 320px; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel); white-space: pre-wrap; overflow-wrap: anywhere; }
+details > pre { margin: 0; max-height: 320px; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel); }
 </style>

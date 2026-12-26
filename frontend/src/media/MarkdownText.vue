@@ -24,7 +24,7 @@ const parts = computed(() => markdownParts(props.text))
 .markdown, .prose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .markdown { line-height: 1.6; overflow-wrap: anywhere; }
 .block { position: relative; }
-pre, .prose :deep(pre) { margin: 0; padding: 10px 14px; background: var(--code-bg); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre, .prose :deep(pre) { margin: 0; padding: 10px 14px; background: var(--code-bg); font-size: 13px; line-height: 1.5; }
 .block pre { min-height: 44px; padding-inline-end: 48px; }
 .prose :deep(:is(p, ul, ol, blockquote, h5, h6)) { margin: 0; }
 .prose :deep(:is(ul, ol)) { padding-inline-start: 24px; }

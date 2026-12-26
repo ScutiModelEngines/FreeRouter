@@ -34,5 +34,5 @@ const examples = computed(() => setups(props.root).filter((setup) => setup.proto
 section { display: grid; gap: 4px; }
 h3 { font-size: 15px; }
 .embed { position: relative; margin-block-start: 4px; }
-pre { padding: 12px 48px 12px 12px; background: var(--surface); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-gutter: auto; }
+pre { padding: 12px 48px 12px 12px; background: var(--surface); line-height: 1.6; scrollbar-gutter: auto; }
 </style>
