@@ -10,9 +10,10 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from ..auth import Auth
-from ..choices import choice_of_public
+from ..choices import AUTO, choice_of_public, public_id
 from ..errors import RouterError
 from ..gateway import Gateway
+from .auto import AutoTier
 from .live import LiveRoutes
 from ..media import Media
 from ..openai import ChatWire, ResponsesWire
@@ -47,6 +48,7 @@ class Serving:
         self._auth = auth
         self._planner = TurnPlanner(registry, pins, live)
         self._relay = Relay(registry, gateway, pins, live, max(float(ping_interval), 0.01))
+        self._auto = AutoTier(self._planner, self._relay)
 
     def routes(self) -> list[Route]:
         return [Route("/v1/messages", self.messages, methods=["POST"]),
@@ -113,6 +115,8 @@ class Serving:
                 trace.body({"model": body.get("model")})  # all that is recorded of a request that cannot be translated
             wire = wire_type(body)
             body = wire.request
+            if isinstance(body, dict) and choice_of_public(body.get("model")) == AUTO:
+                body = {**body, "model": public_id(await self._auto.choice(body, scope))}
             trace.body(body)
             turn = await self._planner.turn(body, scope, trace, wire)
             if body.get("stream") is True:

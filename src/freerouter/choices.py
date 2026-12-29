@@ -5,6 +5,8 @@ from functools import lru_cache
 from .spellings import plain_slug
 
 TIERS = {"light": "Light", "standard": "Standard", "heavy": "Heavy", "extreme": "Extreme"}
+AUTO = "auto"  # picks a tier per prompt with the Light tier, as ClaudeBridge's Auto does
+AUTO_WORDS = {"haiku": "light", "sonnet": "standard", "opus": "heavy"}
 # Maintain current releases independently of router availability. Only exact spellings are aliases.
 NAMED = {
     # DeepSeek points `deepseek-flash` at its newest Flash release: move the two undated names when a newer one is out.
@@ -109,7 +111,7 @@ def order_by_strategy(strategy: str, items: list, stats, prefer=None) -> list:
 
 
 ALIASES = {alias: choice for choice, (_, *aliases) in NAMED.items() for alias in (choice, *aliases)}
-LABELS = {**TIERS, **{choice: value[0] for choice, value in NAMED.items()}}
+LABELS = {**TIERS, AUTO: "Auto", **{choice: value[0] for choice, value in NAMED.items()}}
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 _ACRONYMS = {"gpt", "glm", "llm", "moe", "oss", "vl", "ai"}
 TIER_RANK = {"extreme": 0, "heavy": 1, "standard": 2, "light": 3}
@@ -125,7 +127,7 @@ def choice_of_public(model: object) -> str | None:
     if not isinstance(model, str) or not model.startswith("freemodels-"):
         return None
     choice = model[len("freemodels-"):]
-    if choice in TIERS:
+    if choice in TIERS or choice == AUTO:
         return choice
     return catalog_name_choice(choice) if _SLUG.match(choice) else None  # an old spelling keeps working
 
@@ -145,7 +147,7 @@ def catalog_name_choice(model_id: str) -> str | None:
     known = ALIASES.get(slug)
     if known:
         return known
-    if slug in TIERS or not _SLUG.match(slug) or not re.search(r"[a-z]", slug):
+    if slug in TIERS or slug == AUTO or not _SLUG.match(slug) or not re.search(r"[a-z]", slug):
         return None
     return slug
 

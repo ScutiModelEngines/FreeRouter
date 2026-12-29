@@ -60,7 +60,7 @@ Modules in `src/freerouter/`, a folder for each part of the work:
 - Keep files under about 300 lines.
 
 ## Routing notes
-- Public IDs are `freemodels-light|standard|heavy|extreme` and named models (`choices.py`). Do not rename them.
+- Public IDs are `freemodels-light|standard|heavy|extreme`, `freemodels-auto` (the Light tier picks Light, Standard or Heavy per prompt, as ClaudeBridge's Auto; `serving/auto.py`) and named models (`choices.py`). Do not rename them.
 - `StateFile` keeps the state in memory after the first read.
 - A tool ID without a pin is sent upstream unchanged.
 - A session keeps its last route, for tiers and named models, while that route is within 10% success and 1.5x (or 2 s) first-token time of the best. Providers get a hashed session ID in `x-session-id`.

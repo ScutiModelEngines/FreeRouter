@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import math
 
-from .choices import (DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label,
+from .choices import (AUTO, DEFAULT_PINNED, LABELS, STRATEGY_TEXT, TIER_RANK, choice_label,
                       choice_of_public, order_by_strategy, order_models, public_id, strategy_of)
 from .pinned import PinnedModels
 from .route_names import RouteNames
@@ -57,6 +57,8 @@ def models_from_rows(rows: list[dict], pinned: list[str] | None = None) -> list[
     models = [{"id": public_id(tier), "label": LABELS[tier], "tier": tier, "pinned": False, "group": 0,
                "available": any(row.get("smart_eligible") and row.get("tier") == tier for row in rows)}
               for tier in TIERS]
+    models.append({"id": public_id(AUTO), "label": LABELS[AUTO], "tier": None, "pinned": False, "group": 0,
+                   "available": any(row.get("smart_eligible") and row.get("tier") in TIERS for row in rows)})
     models += [{"id": public_id(choice), "label": choice_label(choice), "tier": item["tier"],
                 "pinned": choice in pinned, "group": 1 if choice in pinned else 2,
                 "available": item["available"]} for choice, item in found.items()]
@@ -104,7 +106,7 @@ def _missing(row: dict) -> str:
 def _state(rows: list[dict], pinned: list[str], sources: list[Source], names: RouteNames) -> dict:
     models = models_from_rows(rows, pinned)
     named = {choice_of_public(model["id"]): {**model, "routes": [], "smart_routes": []}
-             for model in models if choice_of_public(model["id"]) not in TIERS}
+             for model in models if choice_of_public(model["id"]) not in (*TIERS, AUTO)}
     tier_routes: dict[str, list[dict]] = {tier: [] for tier in TIERS}
     for row in rows:
         if row["qualified"]:
@@ -151,7 +153,7 @@ def _state(rows: list[dict], pinned: list[str], sources: list[Source], names: Ro
             "sources": [{"router": name, "available": count[0], "disabled": count[1]}
                         for name, count in sorted(counts.items())],
             "named_models": [named[choice_of_public(model["id"])] for model in models
-                             if choice_of_public(model["id"]) in named],
+                             if choice_of_public(model["id"]) in named],  # AUTO is not in named
             "strategy": SMART_ROUTING_STRATEGY, "named_strategy": SMART_NAMED_STRATEGY,
             "expired_assignments": sum(bool(row["assignment_expired"]) for row in rows),
             "candidates": rows}

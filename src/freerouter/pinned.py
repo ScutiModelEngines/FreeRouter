@@ -8,7 +8,7 @@ from pathlib import Path
 import anyio
 
 from .atomic_file import write_atomic
-from .choices import DEFAULT_PINNED, TIERS, _SLUG, catalog_name_choice
+from .choices import AUTO, DEFAULT_PINNED, TIERS, _SLUG, catalog_name_choice
 from .errors import RouterError
 
 MAX_PINNED = 20
@@ -41,7 +41,7 @@ class PinnedModels:
             return await asyncio.to_thread(self._read_sync)
 
     async def set(self, choice: str, pinned: bool) -> list[str]:
-        if choice in TIERS or not _SLUG.match(choice):
+        if choice in TIERS or choice == AUTO or not _SLUG.match(choice):
             raise ValueError("Only a named model can be pinned.")
         async with self._lock:
             items = await asyncio.to_thread(self._read_sync)

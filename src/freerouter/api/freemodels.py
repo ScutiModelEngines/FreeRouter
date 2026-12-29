@@ -14,7 +14,7 @@ from starlette.routing import Route
 
 from .. import freellmapi_admin, views
 from ..auth import Auth
-from ..choices import LABELS, choice_of_public
+from ..choices import AUTO, LABELS, choice_of_public
 from ..errors import RouterError
 from ..pinned import PinnedModels
 from ..providers import PROVIDER_IDS
@@ -98,14 +98,14 @@ def routes(auth: Auth, registry: Registry, pinned: PinnedModels, sources: Source
         require_ui(request)
         body = await body_fields(request, {"id", "pinned"}, {"id", "pinned"})
         choice = choice_of_public(body["id"])
-        if choice is None or choice in TIERS or not isinstance(body["pinned"], bool):
+        if choice is None or choice in TIERS or choice == AUTO or not isinstance(body["pinned"], bool):
             raise RouterError(400, "Choose a named FreeModels model and true or false.")
         await pinned.set(choice, body["pinned"])
         return JSONResponse(await views.choices(registry, pinned), headers=NO_STORE)
 
     def named_choice(value: object) -> str:
         choice = choice_of_public(value)
-        if choice is None or choice in TIERS:
+        if choice is None or choice in TIERS or choice == AUTO:
             raise RouterError(400, "Choose a named FreeModels model.")
         return choice
 
