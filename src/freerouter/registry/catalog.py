@@ -51,7 +51,8 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
                 rejected.add(model_id)
             aliases[model_id] = alias
             continue
-        exact = upstream is not None and (model_id.startswith(upstream + "/")
+        # OmniRoute IDs start with a short name ("fmd/"), its owner field has the full one: they need not match.
+        exact = upstream is not None and (router == "omniroute" or model_id.startswith(upstream + "/")
                 or _explicit_upstream(row)[1] is not None or _fcc_upstream(router, model_id) is not None)
         catalog_name = None
         if router == "freellmapi" and isinstance(row.get("name"), str) and row["name"].strip():

@@ -132,6 +132,10 @@ def test_catalog_rules_per_provider():
         {"id": name, "owned_by": "free-claude-code"} for name in names]}, set())
     assert [(listed[name].upstream_id, listed[name].exact) for name in names] == [
         ("atlascloud", True), ("groq", True), ("free-claude-code", False)]
+    omni = _parse_catalog("omniroute", {"data": [
+        {"id": name, "owned_by": "freemodel-dev"} for name in ("fmd/gpt-5.5", "auto/best", "my-combo")]}, {"my-combo"})
+    assert [(name, route.upstream_id, route.exact) for name, route in omni.items()] == [
+        ("fmd/gpt-5.5", "freemodel-dev", True)]
 
 
 def test_named_models_and_strategies():
