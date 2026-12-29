@@ -118,10 +118,12 @@ async def test_pins_stay_apart_and_expire(tmp_path):
 def test_live_routes_are_per_scope_and_bounded():
     live = LiveRoutes()
     live.note("a:s", KEY)
-    live.note("a:s", KEY, answered=True, speed=12.5)
+    live.note("a:s", KEY, answered=True, speed=12.5,
+              usage={"input_tokens": 3, "cache_read_input_tokens": 40, "output_tokens": 5})
     live.note("", KEY)
     assert live.view("a:s")["route"]["source"] == "OmniRoute"
     assert live.view("a:s")["answered"][0]["tokens_per_s"] == 12.5
+    assert [live.view("a:s")["answered"][0][key] for key in ("input_tokens", "output_tokens")] == [43, 5]
     assert live.view("b:s") == live.view("") == {"route": None, "answered": []}
     for number in range(MAX_ROUTE_SESSIONS):
         live.note(f"b:{number}", KEY)

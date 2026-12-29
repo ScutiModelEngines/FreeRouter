@@ -203,5 +203,5 @@ class Relay:
         await self._gateway.record_chat(route, True, turn.first_ms, total_ms,
                                         speed if tokens >= MIN_RANKED_TOKENS else None)
         self._live.note(turn.scope, route, answered=True, speed=speed,
-                        public_model=turn.public_model)
+                        public_model=turn.public_model, usage=message.get("usage"))
         _log_success(message)

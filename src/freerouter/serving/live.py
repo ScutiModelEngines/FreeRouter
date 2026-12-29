@@ -18,13 +18,16 @@ class LiveRoutes:
         self._last: dict[tuple[str, str], RouteKey] = {}  # (session, public model): the route that last answered
 
     def note(self, scope: str, route: RouteKey, answered: bool = False, speed: float | None = None,
-             public_model: str | None = None) -> None:
+             public_model: str | None = None, usage: dict | None = None) -> None:
         """Remember the route a session's request is trying now, or that just answered it."""
         if not scope:
             return
         provider = PROVIDERS.get(route.router)
         info = {"source": provider.label if provider else route.router, "router": route.router,
                 "model": route.model_id, "at": time.time(), "answered": answered, "tokens_per_s": speed}
+        if usage:
+            info["input_tokens"] = usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0)
+            info["output_tokens"] = usage.get("output_tokens", 0)
         if answered:
             # Re-inserted so the most recently active session is the last one evicted.
             history = self._answered.pop(scope, None) or deque(maxlen=MAX_ANSWERED)

@@ -14,7 +14,7 @@ FreeRouter speaks the Anthropic and the OpenAI API. Send the client key as `x-ap
 | `POST /v1/messages/count_tokens` | Estimates the tokens of a message |
 | `GET /v1/models` | Lists the models and whether each is ready |
 | `GET /v1/models?kind=image` | Lists one kind that is not chat, or every kind with `?kind=all` |
-| `GET /v1/route?session=<id>` | Shows which provider and model a session is using |
+| `GET /v1/route?session=<id>` | Shows which provider and model a session is using, and the speed and the input and output tokens of its last answers |
 | `GET /health` | Answers `{"status": "ok"}` without a key, also when providers are down |
 
 The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `freemodels-extreme` and the named models on the **Models** page. Send a session ID in `x-claude-code-session-id`, `session-id` (Codex does this itself) or `x-session-id`. It groups the turns under **Sessions**, keeps the session on one route and shows that route in `/v1/route`.
