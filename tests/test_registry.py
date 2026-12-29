@@ -131,7 +131,7 @@ def test_catalog_rules_per_provider():
     listed = _parse_catalog("freeclaudecode", {"data": [
         {"id": name, "owned_by": "free-claude-code"} for name in names]}, set())
     assert [(listed[name].upstream_id, listed[name].exact) for name in names] == [
-        ("atlascloud", True), ("groq", True), ("free-claude-code", False)]
+        ("atlascloud", True), ("groq", True), ("free-claude-code", True)]
     omni = _parse_catalog("omniroute", {"data": [
         {"id": name, "owned_by": "freemodel-dev"} for name in ("fmd/gpt-5.5", "auto/best", "my-combo")]}, {"my-combo"})
     assert [(name, route.upstream_id, route.exact) for name, route in omni.items()] == [
@@ -142,6 +142,8 @@ def test_named_models_and_strategies():
     assert exact_names("omniroute", "gateway/anthropic/claude-opus-5.5:free") == {"claude-opus-5-5"}
     assert exact_names("omniroute", "gateway/anthropic/claude-opus-5") == {"claude-opus-5"}
     assert not exact_names("freellmapi", "claude-opus-5.5")
+    assert not exact_names("freeclaudecode", "claude-opus-5-6")  # a shortcut: another model answers
+    assert exact_names("freeclaudecode", "anthropic/groq/qwen4") == {"qwen4"}
     assert named_tier("googlegemini-4-neon", "google/gemini-4-neon") == "extreme" and "gemini-4-neon" in NAMED
     data = {"steady": (1.0, 900.0, 300.0, 300.0), "quick": (0.8, 200.0, 100.0, 100.0),
             "twin": (0.95, 1000.0, 50.0, 40.0), "slow": (1.0, 9000.0, 10.0, 10.0)}

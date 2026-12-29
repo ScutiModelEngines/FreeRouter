@@ -186,9 +186,9 @@ def named_tier(model_id: str, catalog_name: str | None = None) -> str | None:
 
 
 def exact_names(router: str, model_id: str, catalog_name: str | None = None, *, allow_flat: bool = False) -> set[str]:
-    """The named models a route may answer for; flat FreeLLMAPI aliases need imported route evidence."""
+    """The named models a route may answer for; flat aliases need imported route evidence."""
     model = model_id.casefold()
-    if (router == "freellmapi" and not model.startswith("custom:") and "/" not in model
+    if (router in ("freellmapi", "freeclaudecode") and not model.startswith("custom:") and "/" not in model
             and not allow_flat):
         # Flat catalog names are not evidence of a pinned upstream model.
         return set()

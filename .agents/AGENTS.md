@@ -72,4 +72,4 @@ Modules in `src/freerouter/`, a folder for each part of the work:
 - Pins and live routes are per client key and session.
 - Price never blocks a route, it only orders them: free, unknown price (`assumed`), then `paid` after the free routes of every tier asked for. A paid route never races another one and keeps no tool-call pin while a free route is left. `state["stopped"]` holds the routes the admin stopped.
 - A route without a tier is `light` (`DEFAULT_TIER`).
-- FreeClaudeCode's model list carries no price, and it names itself as owner of every model: the provider is read from the ID (`anthropic/<provider>/<model>`).
+- FreeClaudeCode's model list carries no price, and it names itself as owner of every model: the provider is read from the ID (`anthropic/<provider>/<model>`). Its plain `claude-*` names are shortcuts to the model set in its admin page: they serve tiers, never the named Claude models.
