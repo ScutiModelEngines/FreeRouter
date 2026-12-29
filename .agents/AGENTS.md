@@ -71,5 +71,6 @@ Modules in `src/freerouter/`, a folder for each part of the work:
 - Media: embeddings never switch model; an OmniRoute model answers unasked only with `:free` in its ID (its zero token price hides image, audio and per-request prices), any other only when the user chose it; a priced one is never listed. `/v1/models` stays chat only unless `?kind=` asks, because ClaudeBridge offers every row as a chat model.
 - Pins and live routes are per client key and session.
 - Price never blocks a route, it only orders them: free, unknown price (`assumed`), then `paid` after the free routes of every tier asked for. A paid route never races another one and keeps no tool-call pin while a free route is left. `state["stopped"]` holds the routes the admin stopped.
+- A probe result never clears the cached catalog: results are not in it, and a refetch takes about 3 s for every test.
 - A route without a tier is `light` (`DEFAULT_TIER`).
 - FreeClaudeCode's model list carries no price, and it names itself as owner of every model: the provider is read from the ID (`anthropic/<provider>/<model>`). Its plain `claude-*` names are shortcuts to the model set in its admin page: they serve tiers, never the named Claude models.

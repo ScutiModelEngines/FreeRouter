@@ -21,6 +21,11 @@ from .run import BenchmarkRun
 from .tasks import NEEDED, TASKS, question, right_answers
 
 PROBE_TOOL = "freemodels_probe"
+QUICK_START = 20  # seconds a route gets for its first token when a later try with the full timeout follows
+
+
+class _Silent(TimeoutError):
+    """No first token within QUICK_START."""
 
 
 async def probe_status(registry: Registry, evidence: RouteEvidence, include_disabled: bool = False) -> tuple[bool, float]:
@@ -44,8 +49,9 @@ async def probe_status(registry: Registry, evidence: RouteEvidence, include_disa
 
 
 async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
-                      evidence: RouteEvidence) -> dict | None:
-    """The result row of one route; None when the run has no request left for it."""
+                      evidence: RouteEvidence, *, quick: bool = False) -> dict | None:
+    """The result row of one route; None when the run has no request left for it. `quick` gives up on a silent route
+    without a verdict: the caller must test it again."""
     route = evidence.key
     timeout = run.timeout_seconds
     started = time.monotonic()
@@ -71,10 +77,12 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
                                         benchmark_only=evidence.benchmark_only)
         except Exception:
             pass
-        finally:
-            registry.catalog.invalidate()
 
     async def fail(error: TimeoutError | RouterError) -> dict:
+        if isinstance(error, _Silent):
+            result["timed_out"] = result["requeued"] = True
+            result["error"] = f"No answer within {QUICK_START} seconds. It is tested again with the full timeout."
+            return finish()
         if isinstance(error, TimeoutError):
             result["timed_out"] = True
             result["error"] = "The request timed out."
@@ -97,7 +105,7 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
         try:
             message, captured = await _turn(
                 gateway, evidence, protocol.to_chat(_body_one(), model_id=route.model_id, upstream_tool_ids={}),
-                timeout, public_id)
+                timeout, public_id, quick)
         except (TimeoutError, RouterError) as error:
             return await fail(error)
         first_ms = result["first_ms"] = captured.get("first_ms")
@@ -108,7 +116,13 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
             await record(False)
             return finish()
         result["tool_call"] = True
-        if not (await probe_status(registry, evidence, run.include_disabled))[0]:
+        eligible, retry_at = await probe_status(registry, evidence, run.include_disabled)
+        if retry_at > time.time():  # another test of the same upstream hit a limit
+            result["rate_limited"] = True
+            result["cooldown_until"] = retry_at
+            result["error"] = "Its provider reached a limit during the test."
+            return finish()
+        if not eligible:
             result["error"] = "The route is no longer eligible for the tool result."
             return finish()
         marker = "probe_" + secrets.token_hex(6)
@@ -205,7 +219,7 @@ def _body_two(public_id: str, tool_input: dict, marker: str) -> dict:
 
 
 async def _turn(gateway: Gateway, evidence: RouteEvidence, payload: dict[str, Any],
-                timeout: int, public_id: str) -> tuple[dict, dict]:
+                timeout: int, public_id: str, quick: bool = False) -> tuple[dict, dict]:
     captured: dict[str, Any] = {}
     started = time.monotonic()
 
@@ -215,13 +229,17 @@ async def _turn(gateway: Gateway, evidence: RouteEvidence, payload: dict[str, An
 
     translator = protocol.ChatStream("freemodels-probe", new_tool_id=new_tool_id)
 
-    async def run() -> dict:
+    deadline = asyncio.get_running_loop().time() + timeout
+    quick = quick and QUICK_START < timeout
+
+    async def run(limit: asyncio.Timeout) -> dict:
         response = await gateway.open_chat(evidence, payload, timeout=timeout)
         try:
             async with aclosing(chat_events(response)) as events:
                 async for chunk in events:
                     if "first_ms" not in captured and not says_nothing(chunk):
                         captured["first_ms"] = _elapsed_ms(started)
+                        limit.reschedule(deadline)
                     try:
                         translator.feed(chunk)
                     except RouterError as error:
@@ -237,5 +255,10 @@ async def _turn(gateway: Gateway, evidence: RouteEvidence, payload: dict[str, An
             with anyio.CancelScope(shield=True):
                 await response.aclose()
 
-    message = await asyncio.wait_for(run(), timeout=timeout)
-    return message, captured
+    try:
+        async with asyncio.timeout_at(deadline - timeout + QUICK_START if quick else deadline) as limit:
+            return await run(limit), captured
+    except TimeoutError:
+        if quick and "first_ms" not in captured:
+            raise _Silent from None
+        raise

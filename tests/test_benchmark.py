@@ -10,6 +10,8 @@ from seed import give_tier
 from serving_site import CATALOG, MODEL, SOURCES, Service, sse
 
 from freerouter.benchmark import log as benchmark_log
+from freerouter.benchmark import probe as benchmark_probe
+from freerouter.benchmark import runner as benchmark_runner
 from freerouter.api import benchmark as benchmark_api
 from freerouter.auth import COOKIE
 from freerouter.benchmark.service import Benchmarks
@@ -246,13 +248,69 @@ async def test_a_rate_limit_rests_a_route_without_failing_it(bench):
     bench.answers = dict.fromkeys(MODEL, limited)
     await bench.qualify()
     keys = [item.key for item in await bench.registry.eligible("light")]
-    run_id = await start(bench)
-    async with asyncio.timeout(10):
-        while len((await bench.api.get(f"{BASE}/{run_id}")).json()["results"]) < len(keys):
-            await asyncio.sleep(0.02)
+    state = await finished(bench, await start(bench))  # a long limit does not keep the run open
+    assert state["state"] == "completed" and state["can_continue"] and len(state["results"]) == len(keys)
     assert keys and not await bench.registry.eligible("light")  # they rest
     for key in keys:
         assert [item["passed"] for item in await bench.registry.records.observations(key)] == [True]
+
+
+async def test_a_silent_route_is_tested_again_with_the_full_timeout(bench, monkeypatch):
+    monkeypatch.setattr(benchmark_probe, "QUICK_START", 0.1)
+    slow = []
+
+    async def slow_first_token(request):
+        slow.append(request)
+        await asyncio.sleep(0.4)
+        return passes(request)
+
+    bench.answers = {"omni.invalid": slow_first_token}
+    route = await omni_route(bench)
+    state = await finished(bench, await start(bench, routes=[route]))
+    assert [(row["requeued"], row["timed_out"], row["passed"]) for row in state["results"]] == [
+        (True, True, False), (False, False, True)] and len(slow) == 4
+    assert [item["passed"] for item in await bench.registry.records.observations(RouteKey(**route))] == [True]
+    capped = await finished(bench, await start(bench, routes=[route], max_requests=3))
+    assert [row["passed"] for row in capped["results"]] == [True]  # no requests for a second try: no early end
+
+
+async def test_a_run_fetches_the_model_lists_once(bench, monkeypatch):
+    bench.answers = dict.fromkeys(MODEL, passes)
+    made = (await preview(bench)).json()
+    fetches, fetch = [], bench.registry.catalog._fetch
+
+    async def counted(**options):
+        fetches.append(options)
+        return await fetch(**options)
+    monkeypatch.setattr(bench.registry.catalog, "_fetch", counted)
+    run_id = (await bench.api.post(BASE, json={"preview_id": made["preview_id"]})).json()["id"]
+    assert len((await finished(bench, run_id))["results"]) == 2
+    assert len(fetches) <= 2  # the check at the start, and the first cached read
+
+
+async def test_the_biggest_upstream_goes_first_two_at_a_time_and_one_after_a_limit(monkeypatch):
+    routes = [RouteEvidence(RouteKey("omniroute", name, name[0]), "light", "fp", 0)
+              for name in ("a1", "b1", "b2", "b3", "b4")]
+    run = BenchmarkRun("bench_1", routes, 100, 5, parallel=4, full_sweep=True)
+    begun, active, most = [], [], []
+
+    async def eligible(*_):
+        return True, 0.0
+
+    async def probe(registry, gateway, run, evidence, *, quick):
+        name = evidence.key.model_id
+        begun.append((name, quick))
+        active.append(name)
+        most.append((len(begun), sum(item[0] == "b" for item in active)))
+        await asyncio.sleep(0.01)
+        active.remove(name)
+        return {"router": "omniroute", "model_id": name, "upstream_id": name[0], "requeued": False, "timed_out": False,
+                "rate_limited": name == "b1" and quick}
+    monkeypatch.setattr(benchmark_runner, "probe_status", eligible)
+    monkeypatch.setattr(benchmark_runner, "probe_route", probe)
+    await benchmark_runner._RouteQueue(None, None, run).work_off()
+    assert begun == [("b1", True), ("b2", True), ("a1", True), ("b3", True), ("b4", True), ("b1", False)]
+    assert most[1][1] == 2 and all(count == 1 for order, count in most if order > 3)
 
 
 async def test_a_run_leaves_moved_routes_where_the_admin_put_them(bench, tmp_path):

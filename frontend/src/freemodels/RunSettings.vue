@@ -41,7 +41,7 @@ defineExpose({ read })
     <div class="connections-field">
       <div class="row spread"><label class="connections-label" :for="`${id}-parallel`">Parallel routes</label><output class="number" :for="`${id}-parallel`">{{ parallel }}</output></div>
       <RangeSlider :id="`${id}-parallel`" v-model="parallel" name="parallel" :min="1" :max="16" autocomplete="off" :aria-describedby="`${id}-parallel-hint`" @input="onLimit" />
-      <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. A provider with one account runs one at a time.</span>
+      <span :id="`${id}-parallel-hint`" class="connections-hint small muted">1 to 16. At most two at a time for one provider, one after a rate limit.</span>
     </div>
     <label class="bench-check bench-option">
       <span class="connections-label">Include disabled routes<span class="connections-hint small muted">Their service may refuse them.</span></span>
