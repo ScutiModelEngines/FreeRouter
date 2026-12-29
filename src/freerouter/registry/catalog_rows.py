@@ -19,6 +19,8 @@ _EXPLICIT_UPSTREAM_FIELDS = (
 _POOL_FIELDS = (
     "quota_pool", "quotaPool", "pool_id", "poolId", "quota_group", "quotaGroup", "pool",
 )
+# FreeClaudeCode names itself as the owner of every model; its IDs are <prefix>/<provider>/<model>.
+_FCC_PREFIXES = ("anthropic/", "claude-3-freecc-no-thinking/")
 _NON_CHAT_KINDS = {
     "embedding", "embeddings", "image", "video", "audio", "speech",
     "transcription", "rerank", "music", "moderation",
@@ -195,7 +197,18 @@ def _metadata_upstream(row: dict) -> tuple[bool, str | None]:
     return True, None
 
 
+def _fcc_upstream(router: str, model_id: str) -> str | None:
+    if router == "freeclaudecode":
+        for prefix in _FCC_PREFIXES:
+            provider, _, model = model_id.removeprefix(prefix).partition("/")
+            if model_id.startswith(prefix) and provider and model:
+                return provider
+    return None
+
+
 def _upstream_of(router: str, row: dict, model_id: str) -> tuple[bool, str | None]:
+    if provider := _fcc_upstream(router, model_id):
+        return True, provider
     consistent, explicit = _metadata_upstream(row)
     if not consistent:
         return False, None

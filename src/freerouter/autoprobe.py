@@ -16,7 +16,7 @@ from .settings_db import SettingsDb
 
 INTERVAL = 900.0  # seconds between probes: one route each
 FAILED_AGE = 3600.0
-USER_FREE_AGE = 24 * 3600.0  # a failing route that is free only by the user's word
+USER_FREE_AGE = 24 * 3600.0  # a failing route with an unknown price
 STALE_AGE = 6 * 24 * 3600.0
 TIMEOUT = 120
 BUSY_CHECK = 1.0  # seconds between looks for a manual benchmark during a probe
@@ -105,10 +105,10 @@ class AutoProbe:
     async def _next_route(self) -> RouteEvidence | None:
         routes: dict = {}
         for evidence in await self._registry.eligible(*TIERS, for_probe=True):
-            if not evidence.benchmark_only:
+            if not evidence.benchmark_only and not evidence.paid:
                 routes[evidence.key] = evidence
         now = time.time()
-        due: list[tuple[float, RouteEvidence]] = []
+        due: list[tuple[bool, float, RouteEvidence]] = []
         for key, evidence in routes.items():
             history = await self._registry.records.observations(key)
             last = history[-1] if history else None
@@ -117,11 +117,11 @@ class AutoProbe:
             if now - limited <= FAILED_AGE:
                 continue
             failing = last is not None and not last["passed"]
-            # A route that is free only by the user's word could cost money: tested only to bring it back.
+            # A route with an unknown price could cost money: tested only to bring it back.
             if (failing and now - at > USER_FREE_AGE if evidence.assumed
                     else now - at > STALE_AGE or (failing and now - at > FAILED_AGE)):
-                due.append((max(at, limited), evidence))
-        return min(due, key=lambda item: item[0])[1] if due else None
+                due.append((last is None, max(at, limited), evidence))  # thousands were never tested: they wait
+        return min(due, key=lambda item: item[:2])[2] if due else None
 
     def _enabled(self) -> bool:
         return self._settings.get(_ENABLED) != "0"

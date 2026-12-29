@@ -5,8 +5,7 @@ import { errorText } from '../dashboard/util'
 const POLL_MS = 1000
 const TIMEOUT_S = 60
 
-/** `needsTier`: the route has no tier, so Smart cannot use it yet. */
-export interface RouteTest { state: 'waiting' | 'passed' | 'failed'; text: string; needsTier?: boolean }
+export interface RouteTest { state: 'waiting' | 'passed' | 'failed'; text: string }
 
 const keyOf = ({ router, model_id }: RouteCandidate) => `${router} ${model_id}`
 
@@ -23,7 +22,7 @@ export function useRouteTests(api: Transport, reload: () => Promise<void>) {
       tests.set(keyOf(route), { state: 'failed', text: `Test failed: ${result.error ?? 'no reason given.'}` })
     } else {
       const time = result.total_ms == null ? '' : ` in ${(result.total_ms / 1000).toFixed(1)} s`
-      tests.set(keyOf(route), { state: 'passed', text: `Test passed${time}.`, needsTier: result.benchmark_only })
+      tests.set(keyOf(route), { state: 'passed', text: `Test passed${time}.` })
     }
   }
 
@@ -44,20 +43,13 @@ export function useRouteTests(api: Transport, reload: () => Promise<void>) {
     }
   }
 
-  /**
-   * Resolves to whether every route passed. An assumed-free route may cost money: only those Smart already uses are
-   * tested, unless `free` says that the user knows the routes are free. Smart may then use the ones that pass.
-   */
-  function test(routes: RouteCandidate[], free = false): Promise<boolean> {
+  /** Resolves to whether every route passed. Smart may then use the ones that pass, whatever their price. */
+  function test(routes: RouteCandidate[]): Promise<boolean> {
     const asked = routes.filter((route) => tests.get(keyOf(route))?.state !== 'waiting')
     for (const route of asked) tests.set(keyOf(route), { state: 'waiting', text: 'Testing…' })
     const work = queue.then(async () => {
       try {
-        if (free) await run(asked, { include_assumed: true, allow_assumed_smart: true })
-        else for (const assumed of [false, true]) {
-          const group = asked.filter((route) => !!route.assumed === assumed)
-          if (group.length && !disposed) await run(group, { include_assumed: assumed })
-        }
+        if (asked.length && !disposed) await run(asked, { include_assumed: true })
       } catch (caught) {
         fail(asked, `Not tested: ${errorText(caught)}`)
       }

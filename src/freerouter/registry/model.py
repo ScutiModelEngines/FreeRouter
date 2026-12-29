@@ -13,6 +13,7 @@ from ..sources import Source
 
 
 TIERS: tuple[str, ...] = ("light", "standard", "heavy", "extreme")
+DEFAULT_TIER = "light"  # of a route that nothing gives a tier
 PUBLIC_MODEL_PREFIX = "freemodels-"
 
 OBSERVATION_TTL = 7 * 24 * 3600  # recent local tool round trip / ranking window
@@ -20,7 +21,7 @@ SIBLING_COOLDOWN_CAP = 3600.0  # longest rest one route's limit gives the other 
 _MAX_HISTORY = 100
 OPENROUTER_PRICING_URL = "https://openrouter.ai/api/v1/models"
 PRICING_TTL = 24 * 3600
-NO_EXPIRY = 4102444800.0  # 2100-01-01: the user's opt-in for assumed-free routes has no timer
+NO_EXPIRY = 4102444800.0  # 2100-01-01: an assignment that the user renewed has no timer
 _COMBO_ID = re.compile(r"^(?:combo/|auto$|auto/|auto:|default$)", re.I)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -44,7 +45,8 @@ class RouteEvidence:
     tier: str | None
     connection_fingerprint: str
     free_verified_until: float
-    assumed: bool = False
+    assumed: bool = False  # it may cost money: its price is unknown, or it is paid
+    paid: bool = False  # known to cost money, or its price could not be looked up: used last
     benchmark_only: bool = False
     imported: bool = False
 

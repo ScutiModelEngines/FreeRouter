@@ -1,10 +1,11 @@
 """Slow, silent and endless routes: the second route, the stall limit, the total limit and the steady route."""
 import asyncio
+import time
 
 import httpx
 import pytest
 from seed import give_tier
-from serving_site import MODEL, TOOL, sse
+from serving_site import CATALOG, MODEL, TOOL, sse
 
 from freerouter.choices import order_by_strategy
 
@@ -163,3 +164,24 @@ async def test_heavy_never_races_a_slow_extreme_route(service, quick_hedge):
     service.answers = {"omni.invalid": slow, "free.invalid": lambda _: sse({"content": "heavy"})}
     assert "extreme" in (await service.ask(model="freemodels-extreme")).text
     assert [host for host, _ in service.asked] == ["omni.invalid"]
+
+
+@pytest.mark.parametrize("fails", [True, False])
+async def test_a_paid_route_answers_only_after_the_free_one_failed(recorded, quick_hedge, monkeypatch, fails):
+    async def slow(_):
+        await asyncio.sleep(0.3)
+        return httpx.Response(500, json={}) if fails else sse({"content": "omni"})
+
+    monkeypatch.setitem(CATALOG, "free.invalid", {"id": "beta", "owned_by": "gateway", "free": False})
+    recorded.registry.catalog.invalidate()
+    free, paid = await recorded.registry.eligible("light")
+    assert paid.paid and paid.key.router == "freellmapi"
+    client = recorded.auth.clients.list()[0]["id"]
+    await recorded.pins.put(f"{client}:s1", paid, [("toolu_fm_1", "up_1")], time.time() + 60)
+    recorded.answers = {"omni.invalid": slow, "free.invalid": lambda _: sse({"content": "paid"})}
+    answer = await recorded.ask(messages=[
+        {"role": "user", "content": "x"},
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_fm_1", "name": "look", "input": {}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_fm_1", "content": "r"}]}])
+    assert ("paid" if fails else "omni") in answer.text
+    assert [host for host, _ in recorded.asked] == ["omni.invalid", "free.invalid"][:1 + fails]

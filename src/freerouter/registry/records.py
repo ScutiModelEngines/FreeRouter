@@ -44,15 +44,14 @@ class RouteRecords:
 
         await self._file.change(change)
 
-    async def withdraw_free(self, key: RouteKey) -> bool:
-        """Take back the word of the user that a route without a known price is free. False when there is none."""
-        def change(state: dict) -> bool:
-            if not state["evidence"].get(_key_id(key), {}).get("assumed"):
-                return False
-            state["evidence"] = {name: item for name, item in state["evidence"].items() if name != _key_id(key)}
-            return True
+    async def set_stopped(self, key: RouteKey, stopped: bool) -> None:
+        """Keep one route out of Smart and of tests until the user allows it again."""
+        _validate_key(key)
 
-        return await self._file.change(change)
+        def change(state: dict) -> None:
+            state["stopped"] = [name for name in state["stopped"] if name != _key_id(key)] + [_key_id(key)] * stopped
+
+        await self._file.change(change)
 
     async def renew(self, keys: set[RouteKey]) -> int:
         """Give assignments their tier again with no expiry: the user's word that they are still free."""

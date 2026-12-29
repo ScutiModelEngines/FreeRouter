@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import logging
 import time
 from collections import deque
 
 from ..gateway import Gateway
-from ..registry import NO_EXPIRY, Registry, RouteEvidence
+from ..registry import Registry, RouteEvidence
 from .log import BenchmarkLog
 from .probe import probe_route, probe_status
 from .run import ROUTE_REQUESTS, BenchmarkRun
@@ -89,9 +88,6 @@ class _RouteQueue:
             requeue = (not run.cancelled and executions < BENCHMARK_ROUTE_RETRIES
                        and (result["rate_limited"] or result["timed_out"]))
             run.results.append({**result, "requeued": result["requeued"] or requeue})
-            if result["passed"] and evidence.assumed and run.allow_assumed_smart and not evidence.benchmark_only:
-                await self._registry.records.put_evidence(dataclasses.replace(evidence, free_verified_until=NO_EXPIRY))
-                self._registry.catalog.invalidate()
             if requeue:
                 self._pending.append((evidence, executions + 1))
 

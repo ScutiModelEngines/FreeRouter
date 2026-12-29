@@ -59,7 +59,7 @@ async def test_an_assumed_free_route_leaves_its_tier_while_cooled(tmp_path):
     assert await tier_models(registry, "extreme") == []
 
 
-async def test_a_moved_verified_tier_renews_until_the_price_is_unknown(tmp_path, monkeypatch):
+async def test_a_moved_route_keeps_its_tier_when_its_price_changes(tmp_path, monkeypatch):
     model = "provider/org/plain-model:free"
     row = {"id": model, "owned_by": "provider", "free": True}
     registry = make(tmp_path, [OMNI], {"omni.invalid": [row]})
@@ -68,14 +68,22 @@ async def test_a_moved_verified_tier_renews_until_the_price_is_unknown(tmp_path,
     monkeypatch.setattr(time, "time", lambda: real() + 2 * 24 * 3600)
     assert await tier_models(registry, "light") == [model]
     row.pop("free")
-    assert await tier_models(registry, "light") == []
-    assert [item["assignment_expired"] for item in await registry.list_candidates()] == [True]
-    assert await registry.renew_expired() == 1
     assert await tier_models(registry, "light") == [model]
-    assert [item["assignment_expired"] for item in await registry.list_candidates()] == [False]
-    assert await registry.renew_expired() == 0
-    row["free"] = False  # a paid catalog price still ends it
-    assert await tier_models(registry, "light") == []
+    assert [(item["pricing"], item["assignment_expired"]) for item in await registry.list_candidates()] == [("assumed", False)]
+    row["free"] = False
+    assert await tier_models(registry, "light") == [model]
+    assert [item["pricing"] for item in await registry.list_candidates()] == ["paid"]
+
+
+async def test_paid_routes_follow_the_free_ones_of_every_tier(tmp_path):
+    rows = [{"id": f"provider/org/{name}", "owned_by": "provider", "tier": tier, **price} for name, tier, price in (
+        ("paid", "light", {"free": False}), ("unknown", "light", {}), ("free", "light", {"free": True}),
+        ("heavy", "heavy", {"free": True}))]
+    registry = make(tmp_path, [OMNI], {"omni.invalid": rows})
+    for row in rows:
+        await registry.records.record_probe(RouteKey("omniroute", row["id"], "provider"), passed=True, first_ms=1, total_ms=1)
+    assert [item.key.model_id.rsplit("/", 1)[-1] for item in await registry.eligible("light", "heavy")] == [
+        "free", "unknown", "heavy", "paid"]
 
 
 async def test_an_expired_assignment_of_a_route_that_works_without_it_needs_no_renewal(tmp_path, monkeypatch):
@@ -119,6 +127,11 @@ async def test_a_broken_key_file_is_not_shown_as_no_sources(tmp_path):
 def test_catalog_rules_per_provider():
     fcc = _parse_catalog("freeclaudecode", {"data": [{"id": "groq/some-model"}]}, set())["groq/some-model"]
     assert (fcc.upstream_id, fcc.exact, fcc.free_state) == ("groq", True, None)
+    names = ["anthropic/atlascloud/bytedance/doubao", "claude-3-freecc-no-thinking/groq/some-model", "claude-opus-5-6"]
+    listed = _parse_catalog("freeclaudecode", {"data": [
+        {"id": name, "owned_by": "free-claude-code"} for name in names]}, set())
+    assert [(listed[name].upstream_id, listed[name].exact) for name in names] == [
+        ("atlascloud", True), ("groq", True), ("free-claude-code", False)]
 
 
 def test_named_models_and_strategies():
@@ -267,16 +280,16 @@ async def test_a_tier_passes_over_a_route_that_writes_slowly(tmp_path):
 
 
 def test_the_models_page_ranks_verified_routes_apart_from_assumed_and_cooled_ones():
-    def route(name, first_ms, used, assumed=False, cooled=False):
-        return {"router": "omniroute", "model_id": name, "upstream_id": name, "assumed": assumed, "cooled": cooled,
+    def route(name, first_ms, used, assumed=False, cooled=False, pricing="verified"):
+        return {"router": "omniroute", "model_id": name, "upstream_id": name, "assumed": assumed, "cooled": cooled, "pricing": pricing,
                 "first_token_ms": first_ms, "median_latency_ms": None, "last_used_at": used, "last_success_at": 0,
                 "recent_success_rate": 1.0, "tokens_per_s": 0.0, "score": 0.9}
 
     # Fast routes of the other groups must not push verified ones out of their balanced band.
     routes = [route("slow", 9000, 2), route("slower", 10000, 1),
-              route("assumed", 100, 0, assumed=True), route("cooled", 100, 0, cooled=True)]
+              route("paid", 50, 0, assumed=True, pricing="paid"), route("assumed", 100, 0, assumed=True), route("cooled", 100, 0, cooled=True)]
     assert [item["model_id"] for item in _sorted_routes(routes, "light")] == [
-        "slower", "slow", "assumed", "cooled"]
+        "slower", "slow", "assumed", "paid", "cooled"]
 
 
 def results(*marks, kind="probe", at=0.0):

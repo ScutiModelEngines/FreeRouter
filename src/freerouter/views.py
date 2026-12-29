@@ -12,8 +12,8 @@ from .registry import TIERS, Registry, public_model_id
 from .sources import Source, SourceStore
 
 SMART_ROUTING_STRATEGY = [
-    "Only qualified routes assigned to this tier are used; no paid fallback or different model.",
-    "Verified-free routes rank ahead of assumed-free routes; assumed routes require the Smart opt-in.",
+    "Every route of this tier that passed a test is used, whatever its price. A model without a tier counts as Light.",
+    "Free routes go first, then routes with an unknown price. Paid routes go last, after the free routes of every tier tried.",
     STRATEGY_TEXT["balanced"],
     "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
     "A limit or connection failure before the answer starts moves the request to the next route; when this tier "
@@ -22,7 +22,7 @@ SMART_ROUTING_STRATEGY = [
 ]
 SMART_NAMED_STRATEGY = [
     "Only exact routes for this named model are used across OmniRoute and FreeLLMAPI; no different release or tier is substituted.",
-    "Verified-free routes rank ahead of assumed-free routes; assumed routes require the Smart opt-in.",
+    "Free routes go first, then routes with an unknown price, then paid ones.",
     "Within each pricing group, routes follow this model's own strategy (first line).",
     "Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.",
     "A limit or connection failure before the answer starts moves the request to the next route.",
@@ -76,12 +76,12 @@ def _stats(route: dict) -> tuple:
 
 
 def _sorted_routes(routes: list[dict], choice: str) -> list[dict]:
-    """The same order the router uses: the choice's strategy within verified, then assumed, then cooled routes."""
+    """The same order the router uses: the choice's strategy within free, then unknown price, then paid, then cooled routes."""
     routes = sorted(routes, key=lambda route: (-_stats(route)[0], _stats(route)[1], route["router"],
                                                route["model_id"], route["upstream_id"] or ""))
     groups: dict[tuple, list[dict]] = {}
     for route in routes:
-        groups.setdefault((route["cooled"], route["assumed"]), []).append(route)
+        groups.setdefault((route["cooled"], route["pricing"] == "paid", route["assumed"]), []).append(route)
     return [route for group in sorted(groups)
             for route in order_by_strategy(strategy_of(choice), groups[group], _stats)]
 
@@ -96,12 +96,8 @@ async def state(registry: Registry, pinned: PinnedModels, sources: SourceStore,
 
 def _missing(row: dict) -> str:
     """What keeps an exact, available route out of Smart."""
-    if row["pricing"] == "paid":
-        return "Paid"
-    if row["benchmark_tier"] is None:
-        return "Needs a tier"
-    if row["pricing"] == "unknown":
-        return "Price not confirmed"
+    if row["stopped"]:
+        return "Stopped by you"
     return "Failed its last tests" if row["failing"] else "Needs a passed test"
 
 
@@ -134,7 +130,8 @@ def _state(rows: list[dict], pinned: list[str], sources: list[Source], names: Ro
             status = _missing(row)
         named[choice]["routes"].append({"router": router, "model_id": model_id, "status": status,
                                         "upstream_id": row["upstream_id"], "assumed": row["assumed"],
-                                        "tier": row["benchmark_tier"], "pricing": row["pricing"],
+                                        "tier": row["tier"], "pricing": row["pricing"],
+                                        "stopped": row["stopped"],
                                         "moved": names.is_moved(router, model_id)})
     tiers = tiers_from_rows(rows)
     for tier in tiers:

@@ -78,11 +78,11 @@ async function preview() {
   await press(previewButton.value!, async () => {
     try {
       const answer = await api.previewFreeModelsBenchmark(routes, limits.cap, limits.timeout, {
-        parallel: limits.parallel, include_assumed: limits.assume, allow_assumed_smart: limits.smart, include_disabled: limits.disabled,
+        parallel: limits.parallel, include_assumed: limits.assume, include_disabled: limits.disabled,
         ...(limited ? { routers: sweep } : {}),
       }, own.signal)
       if (own.signal.aborted) return
-      Object.assign(plan, { message: '', view: buildPreview(answer, scope, running.value, limits.smart), previewId: answer.preview_id, eligible: answer.eligible?.length ?? 0 })
+      Object.assign(plan, { message: '', view: buildPreview(answer, scope, running.value), previewId: answer.preview_id, eligible: answer.eligible?.length ?? 0 })
     } catch (failure) {
       if (own.signal.aborted) return
       plan.message = ''

@@ -20,15 +20,13 @@ MAX_PARALLEL = 16
 
 async def _plan(request: Request) -> PlanRequest:
     body = await body_fields(request, {"routes", "routers", "max_requests", "timeout_seconds", "include_assumed",
-                                       "allow_assumed_smart", "include_disabled", "parallel"}, {"timeout_seconds"})
+                                       "include_disabled", "parallel"}, {"timeout_seconds"})
     parallel = body.get("parallel", BENCHMARK_PARALLEL)
     if type(parallel) is not int or not 1 <= parallel <= MAX_PARALLEL:
         raise RouterError(400, f"parallel must be an integer from 1 to {MAX_PARALLEL}.")
     include_assumed = body.get("include_assumed", False)
-    allow_assumed_smart = body.get("allow_assumed_smart", False)
-    if (type(include_assumed) is not bool or type(allow_assumed_smart) is not bool
-            or (allow_assumed_smart and not include_assumed)):
-        raise RouterError(400, "Smart opt-in requires benchmark opt-in for assumed-free routes.")
+    if type(include_assumed) is not bool:
+        raise RouterError(400, "include_assumed must be true or false.")
     include_disabled = body.get("include_disabled", False)
     if type(include_disabled) is not bool:
         raise RouterError(400, "include_disabled must be true or false.")
@@ -57,7 +55,7 @@ async def _plan(request: Request) -> PlanRequest:
             raise RouterError(400, "routers must be a non-empty list of known sources.")
         only_routers = set(only_routers)
     return PlanRequest(parsed_routes, only_routers, max_requests, timeout_seconds, parallel, include_assumed,
-                       allow_assumed_smart, include_disabled)
+                       include_disabled)
 
 
 def routes(auth: Auth, benchmarks: Benchmarks) -> list[Route]:

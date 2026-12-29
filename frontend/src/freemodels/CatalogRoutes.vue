@@ -8,7 +8,7 @@ import { routerLabel, tierLabel } from './constants'
 import type { RouteTests } from './useRouteTests'
 
 /** The routes and merged names of one named model. Without `move` and `tests` the list is read-only. */
-const props = defineProps<{ choice: FreeModel; move?: (what: Movable, to: string | null) => Promise<void>; tests?: RouteTests; withdraw?: (route: RouteCandidate) => Promise<void> }>()
+const props = defineProps<{ choice: FreeModel; move?: (what: Movable, to: string | null) => Promise<void>; tests?: RouteTests; stop?: (route: RouteCandidate, stopped: boolean) => Promise<void> }>()
 const emit = defineEmits<{ choose: [what: Movable]; failed: [text: string] }>()
 const routes = computed<RouteCandidate[]>(() => props.choice.routes ?? [])
 const routeOf = ({ router, model_id }: RouteCandidate): Movable => ({ router, model_id })
@@ -24,13 +24,14 @@ async function undo(what: Movable, event: Event) {
   if (result && !result.ok) emit('failed', errorText(result.error))
 }
 
-async function stopFree(route: RouteCandidate, event: Event) {
+async function toggleStopped(route: RouteCandidate, event: Event) {
   emit('failed', '')
-  const result = await press(event.currentTarget as HTMLElement, () => props.withdraw!(route), { lazy: true, loading: 'Stopping', done: 'Stopped' })
+  const result = await press(event.currentTarget as HTMLElement, () => props.stop!(route, !route.stopped),
+    { lazy: true, loading: 'Saving', done: 'Saved' })
   if (result && !result.ok) emit('failed', errorText(result.error))
 }
 
-const testable = computed(() => routes.value.filter((route) => route.upstream_id))
+const testable = computed(() => routes.value.filter((route) => route.upstream_id && !route.stopped))
 
 function test(list: RouteCandidate[], event: Event) {
   void press(event.currentTarget as HTMLElement, async () => {
@@ -38,11 +39,10 @@ function test(list: RouteCandidate[], event: Event) {
   }, { lazy: true, tip: 'Passed', failTip: list.length > 1 ? 'Not every route passed' : 'Did not pass' })
 }
 
-async function testFree(route: RouteCandidate, event: Event) {
-  if (props.tests!.testOf(route)?.state === 'waiting') return
-  await press(event.currentTarget as HTMLElement, async () => {
-    if (!await props.tests!.test([route], true)) throw new Error()
-  }, { lazy: true, loading: 'Testing', done: 'Passed' })
+function costText(route: RouteCandidate): string {
+  if (route.stopped) return 'You stopped this route. Smart does not use it.'
+  return route.pricing === 'paid' ? 'Paid: the provider charges you. Smart uses it only when no free route is left.'
+    : 'Its price is unknown. If the provider charges for it, you pay.'
 }
 </script>
 
@@ -68,19 +68,15 @@ async function testFree(route: RouteCandidate, event: Event) {
     <ul v-if="routes.length" class="routing-catalog" role="list">
       <li v-for="route in routes" :key="`${route.router} ${route.model_id}`">
         <div class="routing-route-name"><span class="routing-label">{{ routerLabel(route.router) }}</span><strong>{{ route.model_id }}</strong>
-          <span v-if="tests?.testOf(route)" class="route-test" :data-state="tests.testOf(route)!.state" role="status">{{ tests.testOf(route)!.text }}{{ tests.testOf(route)!.needsTier && !route.tier ? ' Set a tier above to use it in Smart.' : '' }}</span>
-          <span v-if="tests && route.upstream_id && route.pricing === 'unknown'" class="route-free">
-            <button type="button" class="secondary" :disabled="!route.tier" @click="testFree(route, $event)">Test as free</button>
-            <span class="route-test">{{ route.tier ? 'A pass lets Smart use it. If the provider charges for it, you pay.' : 'Set a tier above first.' }}</span>
-          </span>
-          <span v-if="withdraw && route.upstream_id && route.pricing === 'assumed'" class="route-free">
-            <button type="button" class="secondary" @click="stopFree(route, $event)">Stop using as free</button>
-            <span class="route-test">Its price is unknown. Smart uses it because you said it is free.</span>
+          <span v-if="tests?.testOf(route)" class="route-test" :data-state="tests.testOf(route)!.state" role="status">{{ tests.testOf(route)!.text }}</span>
+          <span v-if="stop && route.upstream_id && (route.stopped || route.assumed)" class="route-cost">
+            <button :key="String(!!route.stopped)" type="button" class="secondary" @click="toggleStopped(route, $event)">{{ route.stopped ? 'Use again' : 'Stop using' }}</button>
+            <span class="route-test">{{ costText(route) }}</span>
           </span>
         </div>
         <span class="routing-label">{{ route.moved ? `Moved here · ${route.status}` : route.status }}</span>
         <span v-if="move" class="catalog-actions">
-          <button v-if="tests && route.upstream_id" type="button" class="icon-button" :aria-label="`Test this route: ${route.model_id}`" title="Test this route" @click="test([route], $event)"><Icon name="benchmark" /></button>
+          <button v-if="tests && route.upstream_id && !route.stopped" type="button" class="icon-button" :aria-label="`Test this route: ${route.model_id}`" title="Test this route" @click="test([route], $event)"><Icon name="benchmark" /></button>
           <button v-if="route.moved" type="button" class="icon-button" :aria-label="`Undo the move: ${route.model_id}`" title="Undo the move" @click="undo(routeOf(route), $event)"><Icon name="retry" /></button>
           <button type="button" class="icon-button" :aria-label="`Move to another model: ${route.model_id}`" title="Move to another model" aria-haspopup="dialog" @click="choose(routeOf(route), $event)"><Icon name="move" /></button>
         </span>
@@ -96,7 +92,7 @@ async function testFree(route: RouteCandidate, event: Event) {
 .routing-route-name { flex: 1; }
 .routing-catalog li > .routing-label { flex: 0 1 auto; text-align: end; }
 .catalog-actions { display: flex; flex: none; }
-.route-free { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; }
+.route-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; }
 .route-test { color: var(--muted); font-size: 12px; }
 .route-test[data-state=passed] { color: var(--positive); }
 .route-test[data-state=failed] { color: var(--error); }

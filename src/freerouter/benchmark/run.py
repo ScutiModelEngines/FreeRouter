@@ -9,7 +9,7 @@ from ..registry import RouteEvidence, RouteKey
 
 BENCHMARK_PARALLEL = 4
 ROUTE_REQUESTS = 3  # the most one test of a route sends: tool call, tool result, tasks
-_PLAN_FIELDS = ("timeout_seconds", "allow_assumed_smart", "full_sweep", "include_disabled")
+_PLAN_FIELDS = ("timeout_seconds", "full_sweep", "include_disabled")
 _SAVED_FIELDS = ("id", "state", "attempted", "max_requests", "parallel", "started_at", "finished_at", "paused_s",
                  "results")
 
@@ -21,7 +21,6 @@ class BenchmarkRun:
     max_requests: int
     timeout_seconds: int
     parallel: int = BENCHMARK_PARALLEL
-    allow_assumed_smart: bool = False
     full_sweep: bool = False
     include_disabled: bool = False
     started_at: float = field(default_factory=time.time)

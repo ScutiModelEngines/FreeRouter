@@ -182,10 +182,7 @@ export function fakeTransport(): Transport {
       const model = find(named.find((item) => item.id === id), 'Choose a named FreeModels model.')
       if (!ownTiers.has(id)) ownTiers.set(id, model.tier)
       Object.assign(model, { chosen_tier: tier, tier: tier ?? ownTiers.get(id) })
-      for (const route of model.routes ?? []) {
-        route.tier = model.tier
-        if (route.pricing === 'unknown') route.status = tier ? 'Price not confirmed' : 'Needs a tier'
-      }
+      for (const route of model.routes ?? []) route.tier = model.tier
       return choices()
     },
     async putFreeModelsEvidence(evidence) {
@@ -193,9 +190,9 @@ export function fakeTransport(): Transport {
       Object.assign(row, { tier: evidence.tier, free_verified: true, free_verified_until: evidence.free_verified_until, assignment_expired: false })
       return copy(row)
     },
-    async withdrawFreeModelsRoute({ router, model_id }) {
+    async stopFreeModelsRoute({ router, model_id }, stopped) {
       const route = find(named.flatMap((model) => model.routes ?? []).find((item) => item.router === router && item.model_id === model_id), 'The route was not found.')
-      Object.assign(route, { pricing: 'unknown', assumed: false, status: 'Price not confirmed' })
+      Object.assign(route, { stopped, status: stopped ? 'Stopped by you' : 'Needs a passed test' })
     },
     async renewFreeModelsEvidence() {
       const rows = candidates.filter((row) => row.assignment_expired)
@@ -209,14 +206,11 @@ export function fakeTransport(): Transport {
       const all = asked.filter((route) => !off(route))
       const eligible = maxRequests === null ? all : all.slice(0, Math.floor(maxRequests / 3))
       const preview = `demo-benchmark-${++count}`
-      if (options?.allow_assumed_smart) for (const model of named) for (const route of model.routes ?? []) {
-        if (route.pricing === 'unknown' && eligible.some((item) => item.router === route.router && item.model_id === route.model_id)) Object.assign(route, { pricing: 'assumed', assumed: true, status: 'Ready' })
-      }
       previews.set(preview, copy(eligible.map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id }))))
       return {
         preview_id: preview,
         eligible: copy(previews.get(preview)!),
-        excluded: [{ router: 'omniroute', model_id: 'demo/delta', upstream_id: 'demo', reason: 'Route is paid.' },
+        excluded: [{ router: 'omniroute', model_id: 'demo/delta', upstream_id: 'demo', reason: 'You stopped this route.' },
           ...asked.filter(off).map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id, reason: 'Disabled in its service.' }))],
         coverage: [...tiers.map(({ id, label, available }) => ({ id, label, reasons: [], status: available ? 'Ready' : 'No eligible route' })), ...copy(demo.coverage)],
         full_sweep: maxRequests === null,

@@ -16,7 +16,7 @@ from .request_facts import estimate_tokens, has_images, tool_ids
 from .wire import Wire
 
 FAILOVER_ROUTES = 16  # routes tried per request before the error reaches the client; limits fail fast, timeouts take 10-30 s
-# Verified-free assignments moved from ClaudeBridge renew themselves; assumed-free ones (and ones whose price is no longer verified) do not.
+# Only routes without an exact ID still depend on an assignment that can expire.
 EXPIRED_HINT = (" Some tier assignments have expired;"
                 " give those routes a tier again on FreeRouter's Models page.")
 
@@ -88,8 +88,10 @@ class TurnPlanner:
             limits = {}
         eligible.sort(key=lambda item: limits.get(window_name(item.key), size + 1) <= size)
         # The pinned route goes first; when it is cooled or no longer eligible the turn moves to the next route.
+        # A paid one waits for the free routes, or one fallback would bill the whole tool loop.
+        free_left = any(not item.paid for item in eligible)
         if pinned_to is not None:
-            eligible.sort(key=lambda item: not (item.key == pinned_to[0]
+            eligible.sort(key=lambda item: not (item.key == pinned_to[0] and not (item.paid and free_left)
                                                 and item.connection_fingerprint == pinned_to[1]))
         if not eligible:
             message = f"The {choice_label(tier)} FreeModels tier is unavailable; no eligible route was found."

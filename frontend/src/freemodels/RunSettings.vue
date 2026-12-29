@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import RangeSlider from '../ui/RangeSlider.vue'
 
 const emit = defineEmits<{ changed: [message: string] }>()
 
 const id = useId()
-const pricing = reactive({ assume: false, smart: false })
+const costly = ref(true)
 const disabled = ref(false)
 /** The last place of the slider means no cap. A route takes up to 3 requests. */
 const NO_CAP = 204
@@ -18,14 +18,9 @@ function onLimit() {
   emit('changed', 'Settings changed. Preview again before starting.')
 }
 
-function onPricing() {
-  if (!pricing.assume) pricing.smart = false
-  emit('changed', 'Pricing options changed. Preview again.')
-}
-
 const read = () => ({
   cap: cap.value === NO_CAP ? null : cap.value, timeout: timeout.value, parallel: parallel.value,
-  assume: pricing.assume, smart: pricing.smart, disabled: disabled.value,
+  assume: costly.value, disabled: disabled.value,
 })
 
 defineExpose({ read })
@@ -53,12 +48,8 @@ defineExpose({ read })
       <input v-model="disabled" type="checkbox" role="switch" @change="onLimit" />
     </label>
     <label class="bench-check bench-option">
-      <span class="connections-label">Test assumed-free routes<span class="connections-hint small muted">May incur charges.</span></span>
-      <input v-model="pricing.assume" type="checkbox" role="switch" @change="onPricing" />
-    </label>
-    <label class="bench-check bench-option" :title="pricing.assume ? undefined : 'Turn on Test assumed-free routes first'">
-      <span class="connections-label">Allow them in Smart<span class="connections-hint small muted">Assumed-free routes that pass. May incur charges.</span></span>
-      <input v-model="pricing.smart" type="checkbox" role="switch" :disabled="!pricing.assume" @change="onPricing" />
+      <span class="connections-label">Test routes that can cost money<span class="connections-hint small muted">Paid or unknown price. The provider may charge you.</span></span>
+      <input v-model="costly" type="checkbox" role="switch" @change="onLimit" />
     </label>
   </div>
 </template>

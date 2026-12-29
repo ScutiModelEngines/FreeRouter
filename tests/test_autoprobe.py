@@ -1,11 +1,12 @@
 """Automatic probes: only due routes, inside the daily budget."""
 import asyncio
+import dataclasses
 
 import httpx
 from seed import give_tier
 
 from freerouter import autoprobe
-from freerouter.registry import Registry
+from freerouter.registry import Registry, RouteKey
 from freerouter.settings_db import SettingsDb
 from freerouter.sources import Source
 
@@ -53,8 +54,8 @@ async def test_only_a_failed_verified_route_is_probed_until_the_budget_ends(tmp_
     assert await probes.run_once() is None
 
 
-async def test_a_route_free_by_the_users_word_is_probed_only_to_bring_it_back(tmp_path, monkeypatch):
-    registry = Registry(tmp_path, lambda: SOURCES, httpx.MockTransport(upstream))
+async def test_a_route_with_an_unknown_price_is_probed_only_to_bring_it_back(tmp_path, monkeypatch):
+    registry = Registry(tmp_path, lambda: SOURCES[1:], httpx.MockTransport(upstream))
     await give_tier(registry, "freellmapi", ASSUMED, assumed=True)
     probed = []
 
@@ -72,6 +73,13 @@ async def test_a_route_free_by_the_users_word_is_probed_only_to_bring_it_back(tm
     assert await probes.run_once() is None  # once a day is enough
     monkeypatch.setattr(autoprobe, "USER_FREE_AGE", -1)
     assert await probes.run_once() and probed == [ASSUMED]
+    eligible = registry.eligible
+
+    async def paid(*tiers, **options):
+        return [dataclasses.replace(item, paid=True) for item in await eligible(*tiers, **options)]
+
+    monkeypatch.setattr(registry, "eligible", paid)
+    assert await probes.run_once() is None  # a paid one never
 
 
 async def test_a_manual_benchmark_stops_a_running_probe(tmp_path, monkeypatch):
@@ -115,3 +123,14 @@ async def test_a_limited_route_is_not_probed_again_at_once(tmp_path, monkeypatch
     assert await probes.run_once() and await probes.run_once() is None
     monkeypatch.setattr(autoprobe, "FAILED_AGE", -1)  # an hour later
     assert await probes.run_once() and probed == [VERIFIED] * 2
+
+
+async def test_a_failed_route_is_probed_before_one_that_was_never_tested(tmp_path, monkeypatch):
+    names = ["provider/org/new:free", VERIFIED]
+    registry = Registry(tmp_path, lambda: SOURCES[:1], httpx.MockTransport(lambda request: httpx.Response(200, json=(
+        {"combos": [], "total": 0} if request.url.path == "/api/combos"
+        else {"data": [{"id": name, "owned_by": "provider", "free": True} for name in names]}))))
+    await registry.records.record_probe(RouteKey("omniroute", VERIFIED, "provider"), passed=False, first_ms=None, total_ms=1)
+    monkeypatch.setattr(autoprobe, "FAILED_AGE", -1)
+    probes = autoprobe.AutoProbe(registry, None, SettingsDb(tmp_path), lambda: False)
+    assert (await probes._next_route()).key.model_id == VERIFIED

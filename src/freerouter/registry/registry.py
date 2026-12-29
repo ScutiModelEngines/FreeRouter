@@ -14,7 +14,7 @@ from ..route_names import RouteNames
 from ..sources import Source
 from .discovery import Catalog
 from .history import first_token_median, rank_key, recent_stats, score, speed_median
-from .judge import RouteJudge, imported_tier
+from .judge import RouteJudge
 from .labels import RouteLabels
 from .model import PRICING_TTL, TIERS, RouteEvidence, RouteKey, _Discovery, _key_id
 from .prices import PublicPrices
@@ -84,23 +84,18 @@ class Registry:
             history = self.labels.added_to(evaluated["history"], key)
             _, success_rate, median_latency = recent_stats(history, now)
             fingerprint = discovery.fingerprints.get(route.router)
-            if (include_assumed and not approval and evaluated["assumed_allowed"]
-                    and route.available and key and fingerprint):
-                approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL, assumed=True)
-            if (not approval and route.direct and (route.exact or route.router == "freellmapi")
-                    and (route.available or include_disabled) and key and fingerprint and not evaluated["lookup_pending"]
-                    and evaluated["pricing"] != "paid"):
-                # A callable catalog ID is enough for measurement, not for selecting it in Smart.
+            if (not approval and include_disabled and not route.available and not evaluated["stopped"]
+                    and route.direct and (route.exact or route.router == "freellmapi") and key and fingerprint):
                 known_free = route.free_state == "yes" or evaluated["pricing"] == "verified"
                 if known_free or include_assumed:
                     approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL,
-                                             assumed=not known_free, benchmark_only=True)
+                                             assumed=not known_free,
+                                             paid=evaluated["pricing"] == "paid", benchmark_only=True)
             if approval and not evaluated["cooled"] and (include_assumed or not approval.assumed):
                 approvals[approval.key] = approval
             rows.append({
                 "router": route.router, "model_id": route.model_id, "upstream_id": route.upstream_id,
-                "tier": evaluated["tier"] or (imported_tier(state, key) if key else None),
-                "benchmark_tier": evaluated["tier"], "exact": route.exact, "direct": route.direct,
+                "tier": evaluated["tier"], "stopped": evaluated["stopped"], "exact": route.exact, "direct": route.direct,
                 "catalog_name": route.catalog_name, "imported": smart_imported,
                 "choice": self.names.shown(route.router, route.model_id, route.catalog_name),
                 "names": sorted(self.names.exact(route.router, route.model_id, route.catalog_name,
@@ -110,7 +105,7 @@ class Registry:
                 "failing": evaluated["failing"], "score": score(history, now),
                 "pricing": evaluated["pricing"],
                 "pricing_source": evaluated["pricing_source"], "pricing_checked_at": evaluated["pricing_checked_at"],
-                "pricing_lookup_pending": evaluated["lookup_pending"], "cooled": evaluated["cooled"],
+                "cooled": evaluated["cooled"],
                 "assignment_expired": evaluated["assignment_expired"],
                 "cooldown_until": evaluated["cooldown_until"], "assumed": bool(approval and approval.assumed),
                 "recent_success_rate": success_rate,
@@ -164,7 +159,7 @@ class Registry:
             history = self.labels.added_to(evaluated["history"], approval.key)
             rank = rank_key(approval.key, history, now)
             for tier in fitting:
-                found[tier].append(((approval.assumed, rank), approval))
+                found[tier].append((rank, approval))
             stats[approval.key] = self.use.stats(approval.key, history, now)
             first = stats[approval.key][1]
             if math.isfinite(first):
@@ -172,10 +167,11 @@ class Registry:
         ordered: list[RouteEvidence] = []
         for tier, routes in found.items():
             routes.sort(key=lambda item: item[0])  # a stable base order for ties
-            for assumed in (False, True):  # verified-free routes stay ahead of assumed ones
+            for cost in ((False, False), (True, False), (True, True)):  # free, unknown price, paid
                 ordered += order_by_strategy(
-                    strategy_of(tier), [value for _, value in routes if value.assumed is assumed],
+                    strategy_of(tier), [value for _, value in routes if (value.assumed, value.paid) == cost],
                     lambda item: stats[item.key], prefer=lambda item: item.key == prefer)
+        ordered.sort(key=lambda item: item.paid)  # after the free routes of every tier asked for
         return ordered
 
     async def chosen_tier(self, key: RouteKey) -> str | None:

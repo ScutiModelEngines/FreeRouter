@@ -48,20 +48,21 @@ async def validate_routes(registry: Registry, routes: list[dict] | None, *, incl
                 reason = "Exact upstream route not established."
             elif not row["available"] and not include_disabled:
                 reason = "Route is unavailable."
-            elif row["pricing"] == "paid":
-                reason = "Route is paid."
+            elif row["stopped"]:
+                reason = "You stopped this route."
             elif row["cooled"]:
                 reason = "Route is in cooldown."
             elif key in probe_map:
                 approval = probe_map[key]
-                eligible.append({**identity, "pricing": "assumed" if approval.assumed else "verified",
+                eligible.append({**identity, "pricing": ("paid" if row["pricing"] == "paid"
+                                                         else "assumed" if approval.assumed else "verified"),
                                  "benchmark_only": approval.benchmark_only,
                                  "pricing_source": row["pricing_source"],
                                  "pricing_checked_at": row["pricing_checked_at"]})
                 selected[key] = approval
                 continue
-            elif row["pricing_lookup_pending"]:
-                reason = "Official pricing lookup unavailable; preview again later."
+            elif row["pricing"] == "paid":
+                reason = "Route is paid."
             else:
                 reason = "Pricing unverified."
         excluded.append({**identity, "reason": reason})
@@ -69,16 +70,16 @@ async def validate_routes(registry: Registry, routes: list[dict] | None, *, incl
 
 
 def routing_plan(rows: list[dict], eligible: list[dict], excluded: list[dict], *,
-                 limit: int, automatic: bool, allow_assumed_smart: bool) -> tuple[list[dict], list[dict]]:
+                 limit: int, automatic: bool) -> tuple[list[dict], list[dict]]:
     """(the routes to test, what that does for each tier and named model)."""
     def identity(row: dict) -> tuple:
         return row["router"], row["model_id"], row["upstream_id"]
 
-    choices = {identity(row): {row["benchmark_tier"], *row["names"]} & LABELS.keys() for row in rows}
+    choices = {identity(row): {row["tier"], *row["names"]} & LABELS.keys() for row in rows}
     ready = {choice for row in rows if row["smart_eligible"] for choice in choices[identity(row)]}
 
     def can_prepare(row: dict) -> bool:
-        return not row["benchmark_only"] and (row["pricing"] != "assumed" or allow_assumed_smart)
+        return not row["benchmark_only"]
 
     remaining = eligible.copy()
     scheduled = []

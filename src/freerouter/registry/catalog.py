@@ -1,8 +1,8 @@
 """A provider's model list as routes."""
 from __future__ import annotations
 
-from .catalog_rows import (_alias_targets, _catalog_free_state, _explicit_upstream, _metadata_upstream,
-                           _normalise_routes_payload, _not_a_chat_model, _pool_of, _row_available, _service_tier,
+from .catalog_rows import (_alias_targets, _catalog_free_state, _explicit_upstream, _fcc_upstream,
+                           _metadata_upstream, _normalise_routes_payload, _not_a_chat_model, _pool_of, _row_available, _service_tier,
                            _upstream_of)
 from .model import _CatalogRoute, _COMBO_ID, _valid_key_value
 
@@ -52,7 +52,7 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
             aliases[model_id] = alias
             continue
         exact = upstream is not None and (model_id.startswith(upstream + "/")
-                or _explicit_upstream(row)[1] is not None)
+                or _explicit_upstream(row)[1] is not None or _fcc_upstream(router, model_id) is not None)
         catalog_name = None
         if router == "freellmapi" and isinstance(row.get("name"), str) and row["name"].strip():
             catalog_name = row["name"].strip()

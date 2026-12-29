@@ -169,6 +169,8 @@ class RouteRace:
             return None
         if turn.tiers[:1] == TIERS[-1:] and remaining[0].tier != run.evidence.tier:
             return None  # the lower tier only follows a failure, it never races the top one
+        if remaining[0].paid:
+            return None  # it only follows a failure: a race would cost money
         at = run.started + self._gateway.hedge_delay(run.evidence.key)
         return max(0.0, at - time.monotonic()) if deadline - at >= MIN_START else None
 

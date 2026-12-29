@@ -5,7 +5,7 @@ from ..choices import named_tier
 from ..providers import PROVIDER_IDS
 from ..route_names import RouteNames
 from .history import still_works
-from .model import OPENROUTER_PRICING_URL, PRICING_TTL, TIERS, RouteEvidence, RouteKey, _CatalogRoute, _key_id
+from .model import DEFAULT_TIER, OPENROUTER_PRICING_URL, PRICING_TTL, TIERS, RouteEvidence, RouteKey, _CatalogRoute, _key_id
 from .prices import PublicPrices
 
 
@@ -67,30 +67,31 @@ class RouteJudge:
         public_price = self._prices.get(public_id) if public_current else None
         price = route.free_state or public_price
         lookup_pending = bool(public_id and route.free_state is None and not public_current)
-        # An imported free-verified tier assignment renews while the price lookup still says free; an assumed-free one
-        # has no timer (the user's opt-in), and ends only when the route turns paid, disabled or changes connection.
+        # An imported free-verified tier assignment renews while the price lookup still says free. Without
+        # that the route stays in use as one that may cost money.
         renewed = bool(expired and evidence is not None and evidence.get("imported") and not evidence["assumed"]
                        and price == "yes")
         manual = bool(evidence is not None and fingerprint_ok and (not expired or renewed) and not contradicted)
         if price == "no" or not route.available or not fingerprint or key is None:
             manual = False
-        tier = preferred_tier or service_tier or (evidence["tier"] if manual else None)
-        verified = price != "no" and (manual and not evidence["assumed"] or route.exact and price == "yes")
-        assumed_allowed = bool(route.exact and not lookup_pending and price is None and tier)
-        imported_assumed = bool(manual and evidence and evidence.get("imported") and route.direct
-                                and not lookup_pending and price is None and tier)
+        tier = (preferred_tier or service_tier or (evidence["tier"] if evidence and fingerprint_ok else None)
+                or (imported_tier(state, key) if key else None) or DEFAULT_TIER)
+        # A direct FreeLLMAPI name can be called as it is, so it may serve a tier.
+        callable_id = route.direct and (route.exact or route.router == "freellmapi")
+        verified = price != "no" and (manual and not evidence["assumed"] or callable_id and price == "yes")
+        stopped = key_id is not None and key_id in state["stopped"]
         approval = None
-        if route.available and fingerprint and key and tier:
-            imported = bool(evidence and evidence.get("imported"))
+        if route.available and fingerprint and key and not stopped:
+            imported = bool(manual and evidence.get("imported"))
             if manual and not evidence["assumed"]:
                 until = now + PRICING_TTL if renewed else evidence["free_verified_until"]
                 approval = RouteEvidence(key, tier, fingerprint, until, imported=imported)
-            if route.exact and price == "yes":
+            if callable_id and price == "yes":
                 until = now + PRICING_TTL if route.free_state == "yes" else self._prices.checked_at + PRICING_TTL
-                approval = RouteEvidence(key, tier, fingerprint, until)
-            if manual and evidence["assumed"] and (assumed_allowed or imported_assumed):
-                approval = RouteEvidence(key, tier, fingerprint, evidence["free_verified_until"],
-                                         assumed=True, imported=imported)
+                approval = RouteEvidence(key, tier, fingerprint, until, imported=imported)
+            if approval is None and (callable_id or imported and route.direct):
+                approval = RouteEvidence(key, tier, fingerprint, now + PRICING_TTL, assumed=True,
+                                         paid=price == "no" or lookup_pending, imported=imported)
         # Only a route that does not work without the lapsed assignment needs a renewal.
         assignment_expired = bool(evidence is not None and expired and not renewed and fingerprint_ok
                                   and not contradicted and route.available and price != "no" and approval is None)
@@ -110,6 +111,6 @@ class RouteJudge:
             "pricing": "paid" if price == "no" else "verified" if verified else "assumed" if approval else "unknown",
             "pricing_source": OPENROUTER_PRICING_URL if public_current and public_id and route.free_state is None else None,
             "pricing_checked_at": self._prices.checked_at if public_current and public_id and route.free_state is None else None,
-            "lookup_pending": lookup_pending, "assumed_allowed": assumed_allowed,
+            "stopped": stopped,
             "assignment_expired": assignment_expired,
         }

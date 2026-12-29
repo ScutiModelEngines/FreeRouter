@@ -5,7 +5,7 @@ from .model import TIERS, _key_fields, _MAX_HISTORY, _number
 
 
 def _empty_state() -> dict:
-    return {"version": 1, "evidence": {}, "local": {}, "imported": {}, "cooldowns": {}, "windows": {}}
+    return {"version": 1, "evidence": {}, "local": {}, "imported": {}, "cooldowns": {}, "windows": {}, "stopped": []}
 
 
 def _normalise_state(raw: object) -> dict:
@@ -79,6 +79,9 @@ def _normalise_state(raw: object) -> dict:
             number = _number(until, non_negative=False)
             if number is not None:
                 state["cooldowns"][scope] = float(number)
+    stopped = raw.get("stopped")
+    if isinstance(stopped, list):
+        state["stopped"] = [key_id for key_id in stopped if isinstance(key_id, str) and _key_fields(key_id)]
     windows = raw.get("windows")
     if isinstance(windows, dict):
         for name, tokens in windows.items():

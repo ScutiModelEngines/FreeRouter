@@ -29,7 +29,6 @@ class PlanRequest:
     timeout_seconds: int
     parallel: int
     include_assumed: bool
-    allow_assumed_smart: bool
     include_disabled: bool
 
 
@@ -89,7 +88,7 @@ class Benchmarks:
         eligible_count = len(eligible)
         limit = eligible_count if full_sweep else plan.max_requests // ROUTE_REQUESTS
         eligible, coverage = routing_plan(rows, eligible, excluded, limit=limit,
-                                          automatic=automatic, allow_assumed_smart=plan.allow_assumed_smart)
+                                          automatic=automatic)
         request_ceiling = len(eligible) * (SWEEP_REQUESTS if full_sweep else ROUTE_REQUESTS)
         deferred = eligible_count - len(eligible)
         identities = [{key: row[key] for key in ROUTE_FIELDS} for row in eligible]
@@ -98,8 +97,7 @@ class Benchmarks:
         preview_id = self._previews.store("benchmark", {
             "routes": identities, "evidence": selected, "max_requests": request_ceiling,
             "timeout_seconds": plan.timeout_seconds, "parallel": plan.parallel, "automatic": automatic,
-            "include_assumed": plan.include_assumed, "include_disabled": plan.include_disabled, "full_sweep": full_sweep,
-            "allow_assumed_smart": plan.allow_assumed_smart})
+            "include_assumed": plan.include_assumed, "include_disabled": plan.include_disabled, "full_sweep": full_sweep})
         return {"preview_id": preview_id, "eligible": eligible, "excluded": excluded, "deferred": deferred,
                 "coverage": coverage, "full_sweep": full_sweep, "parallel": plan.parallel,
                 "max_generation_requests": request_ceiling}
@@ -122,7 +120,7 @@ class Benchmarks:
             raise RouterError(409, "A FreeModels benchmark is already running.")
         run_id = "bench_" + secrets.token_hex(8)
         run = BenchmarkRun(
-            id=run_id, routes=list(selected.values()), allow_assumed_smart=preview["allow_assumed_smart"],
+            id=run_id, routes=list(selected.values()),
             max_requests=preview["max_requests"], timeout_seconds=preview["timeout_seconds"],
             parallel=preview["parallel"], full_sweep=preview["full_sweep"],
             include_disabled=preview["include_disabled"])

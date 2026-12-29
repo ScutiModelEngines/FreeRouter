@@ -45,7 +45,10 @@ export interface RouteCandidate {
   pricing_source?: string | null;
   pricing_checked_at?: number | null;
   benchmark_only?: boolean;
+  /** It may cost money: its price is unknown, or `pricing` is paid. */
   assumed?: boolean;
+  /** The user keeps it out of Smart. */
+  stopped?: boolean;
   recent_success_rate?: number | null;
   median_latency_ms?: number | null;
   first_token_ms?: number | null;

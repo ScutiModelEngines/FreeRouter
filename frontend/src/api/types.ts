@@ -55,7 +55,7 @@ export interface FreeModels extends FreeModelsChoices {
 export interface RouteEvidence { router: string; model_id: string; upstream_id: string; tier: string; free_verified_until: number }
 
 export type BenchmarkRoute = Pick<RouteCandidate, 'router' | 'model_id' | 'upstream_id'>
-export interface BenchmarkOptions { include_assumed?: boolean; allow_assumed_smart?: boolean; include_disabled?: boolean; parallel?: number; routers?: string[] }
+export interface BenchmarkOptions { include_assumed?: boolean; include_disabled?: boolean; parallel?: number; routers?: string[] }
 export interface BenchmarkCoverage { id: string; label: string; status: string; reasons: string[]; scheduled?: number; deferred?: number }
 export interface BenchmarkPreview {
   preview_id: string
@@ -258,8 +258,8 @@ export interface Transport {
   /** `tier` null lets the providers and tests decide again. */
   putFreeModelsTier(id: string, tier: string | null): Promise<FreeModelsChoices>
   putFreeModelsEvidence(evidence: RouteEvidence): Promise<RouteCandidate>
-  /** Undoes "Test as free". */
-  withdrawFreeModelsRoute(route: BenchmarkRoute): Promise<void>
+  /** Keeps one route out of Smart and tests, or allows it again. */
+  stopFreeModelsRoute(route: BenchmarkRoute, stopped: boolean): Promise<void>
   renewFreeModelsEvidence(): Promise<{ renewed: number }>
   /** `maxRequests` null tests every route (full sweep). */
   previewFreeModelsBenchmark(routes: BenchmarkRoute[], maxRequests: number | null, timeoutSeconds: number, options?: BenchmarkOptions, signal?: AbortSignal): Promise<BenchmarkPreview>

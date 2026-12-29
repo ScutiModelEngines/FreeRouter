@@ -83,7 +83,7 @@ async def test_preview_calls_no_model_and_checks_its_limits(bench):
     assert {row["model_id"] for row in made["eligible"]} == set(MODEL.values())
     assert made["max_generation_requests"] == 12 and not bench.asked
     for bad in ({"parallel": 17}, {"parallel": True}, {"max_requests": 2}, {"timeout_seconds": 0},
-                {"routers": ["nobody"]}, {"include_assumed": False, "allow_assumed_smart": True}):
+                {"routers": ["nobody"]}, {"include_assumed": 1}):
         assert (await preview(bench, **bad)).status_code == 400, bad
 
 
@@ -109,7 +109,7 @@ async def test_active_benchmark_is_discoverable_without_its_id(bench):
 async def test_run_passes_one_route_and_fails_the_other(bench):
     bench.answers = {"omni.invalid": passes, "free.invalid": lambda _: sse({"content": "no tool"})}
     state = await finished(bench, await start(bench))
-    assert state["state"] == "completed" and state["attempted"] == 3
+    assert state["state"] == "completed" and state["attempted"] == 4
     result = {row["router"]: row for row in state["results"]}
     assert result["omniroute"]["passed"] and result["omniroute"]["tool_result"]
     assert not result["freellmapi"]["passed"] and "tool call" in result["freellmapi"]["error"]
@@ -143,7 +143,7 @@ async def test_a_disabled_route_is_tested_only_when_asked_and_never_joins_smart(
     left_out = (await preview(bench)).json()
     assert [row["router"] for row in left_out["eligible"]] == ["omniroute"]
     assert left_out["excluded"][0]["reason"] == "Disabled in its service."
-    state = await finished(bench, await start(bench, include_disabled=True, allow_assumed_smart=True))
+    state = await finished(bench, await start(bench, include_disabled=True))
     assert {row["router"]: row["passed"] for row in state["results"]} == {"omniroute": True, "freellmapi": True}
     row = next(row for row in await bench.registry.list_candidates() if row["router"] == "freellmapi")
     assert not row["smart_eligible"] and not row["qualified"]
@@ -180,7 +180,7 @@ async def test_a_cancelled_run_continues_with_the_routes_it_still_misses(bench, 
     state = await finished(bench, run_id)
     assert state["state"] == "completed" and not state["can_continue"]
     assert [row["router"] for row in state["results"]] == ["omniroute", "freellmapi"]
-    assert all(row["passed"] for row in state["results"]) and len(bench.asked) - asked == 2
+    assert all(row["passed"] for row in state["results"]) and len(bench.asked) - asked == 3
     assert (await bench.api.post(f"{BASE}/{run_id}/continue")).status_code == 409
     assert (await bench.api.post(f"{BASE}/nope/continue")).status_code == 404
 
@@ -270,7 +270,7 @@ async def test_a_run_leaves_moved_routes_where_the_admin_put_them(bench, tmp_pat
     assert [before[MODEL[host]][0] for host in ("omni.invalid", "free.invalid")] == ["gemini-4-neon", "qwen4"]
     # One model passes and its Smart evidence is saved again, the other fails.
     bench.answers = {"omni.invalid": passes, "free.invalid": lambda _: httpx.Response(500, json={})}
-    done = await finished(bench, await start(bench, allow_assumed_smart=True))
+    done = await finished(bench, await start(bench))
     assert sorted(row["passed"] for row in done["results"]) == [False, True]
     assert await places() == before
     assert (tmp_path / "freemodels_names.json").read_bytes() == saved
@@ -283,33 +283,36 @@ async def omni_route(bench):
     return {"router": "omniroute", "model_id": model, "upstream_id": upstream}
 
 
-async def test_a_pass_from_before_the_admin_chose_a_tier_counts(bench):
+async def test_a_pass_without_a_tier_counts_as_light_and_in_a_tier_chosen_later(bench):
     registry, names = bench.registry, bench.registry.names
     own = names.shown("omniroute", MODEL["omni.invalid"], None)
     bench.answers = {"omni.invalid": passes}
     await finished(bench, await start(bench, routes=[await omni_route(bench)]))
-    assert not any(row["smart_eligible"] for row in await registry.list_candidates())
+    assert [item.key.model_id for item in await registry.eligible("light")] == [MODEL["omni.invalid"]]  # the default
     await names.set_tier(own, "heavy")
     assert [item.key.model_id for item in await registry.eligible("heavy")] == [MODEL["omni.invalid"]]
     await names.set_tier(own, None)
     assert not await registry.eligible("heavy")
 
 
-async def test_an_unknown_price_needs_the_word_of_the_admin_and_a_pass(bench, monkeypatch):
-    monkeypatch.delitem(CATALOG["omni.invalid"], "free")
+@pytest.mark.parametrize("free, reason", [(None, "Pricing unverified."), (False, "Route is paid.")])
+async def test_a_route_that_may_cost_money_needs_only_a_pass_and_can_be_stopped(bench, monkeypatch, free, reason):
+    monkeypatch.setitem(CATALOG["omni.invalid"], "free", free)
     registry, route = bench.registry, await omni_route(bench)
     await registry.names.set_tier(registry.names.shown("omniroute", route["model_id"], None), "heavy")
     bench.answers = {"omni.invalid": passes}
     refused = (await preview(bench, routes=[route], include_assumed=False)).json()
-    assert not refused["eligible"] and refused["excluded"][0]["reason"] == "Pricing unverified."
+    assert not refused["eligible"] and refused["excluded"][0]["reason"] == reason
+    assert not await registry.eligible("heavy")  # not tested yet
     await finished(bench, await start(bench, routes=[route]))
-    assert not await registry.eligible("heavy")  # tested, but not let into Smart
-    await finished(bench, await start(bench, routes=[route], allow_assumed_smart=True))
-    assert [item.key.model_id for item in await registry.eligible("heavy")] == [route["model_id"]]
+    [item] = await registry.eligible("heavy")
+    assert (item.key.model_id, item.assumed, item.paid) == (route["model_id"], True, free is False)
     key = RouteKey(**route)
-    assert await registry.records.withdraw_free(key) and not await registry.records.withdraw_free(key)
-    registry.catalog.invalidate()
+    await registry.records.set_stopped(key, True)
     assert not await registry.eligible("heavy")
+    assert (await preview(bench, routes=[route])).json()["excluded"][0]["reason"] == "You stopped this route."
+    await registry.records.set_stopped(key, False)
+    assert len(await registry.eligible("heavy")) == 1
 
 
 def test_answers_to_the_tasks_are_read_leniently_and_the_last_one_counts():

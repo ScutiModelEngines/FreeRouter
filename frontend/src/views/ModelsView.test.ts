@@ -143,7 +143,7 @@ test('the test button of a route runs a benchmark of that route and says what ca
   expect(page.get('.route-test').text()).toBe('Testing…')
   await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Test passed in 1.3 s.'))
   const route = { router: 'freellmapi', model_id: 'demo/alpha-70b', upstream_id: 'demo' }
-  expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: false })
+  expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: true })
 })
 
 test('a route that may not be tested says why', async () => {
@@ -157,24 +157,18 @@ test('a route that may not be tested says why', async () => {
   await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Not tested: Route is paid.'))
 })
 
-test('a route with an unknown price is tested as free only after a tier and the word of the user', async () => {
+test('a route that costs money says so, and can be stopped and used again', async () => {
   const api = fakeTransport()
-  const previewFreeModelsBenchmark = vi.fn(api.previewFreeModelsBenchmark)
-  const withdrawFreeModelsRoute = vi.fn(api.withdrawFreeModelsRoute)
-  const { getFreeModels, putFreeModelsTier, startFreeModelsBenchmark, getFreeModelsBenchmark } = api
-  const { page } = await open('/models', { getFreeModels, putFreeModelsTier, previewFreeModelsBenchmark, startFreeModelsBenchmark, getFreeModelsBenchmark, withdrawFreeModelsRoute })
+  const stopFreeModelsRoute = vi.fn(api.stopFreeModelsRoute)
+  const { page } = await open('/models', { getFreeModels: api.getFreeModels, stopFreeModelsRoute })
   await page.findAll('.row-open').find((item) => item.text() === 'Demo Beta')!.trigger('click')
-  const button = () => page.get<HTMLButtonElement>('.route-free button')
-  expect(button().element.disabled).toBe(true)
-  await page.get('.tier-field').findAll('.menu button').find((item) => item.text() === 'Heavy')!.trigger('click')
-  await vi.waitFor(() => expect(button().element.disabled).toBe(false))
-  await button().trigger('click')
-  await vi.waitFor(() => expect(page.get('.route-test').text()).toBe('Test passed in 1.3 s.'))
+  const button = () => page.get('.route-cost button')
+  expect(page.get('.route-cost').text()).toContain('Paid: the provider charges you.')
   const route = { router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo' }
-  expect(previewFreeModelsBenchmark).toHaveBeenCalledExactlyOnceWith([route], null, 60, { include_assumed: true, allow_assumed_smart: true })
-
-  await vi.waitFor(() => expect(button().text()).toBe('Stop using as free'))
   await button().trigger('click')
-  await vi.waitFor(() => expect(button().text()).toBe('Test as free'))
-  expect(withdrawFreeModelsRoute).toHaveBeenCalledExactlyOnceWith(route)
+  await vi.waitFor(() => expect(button().text()).toBe('Use again'))
+  expect(stopFreeModelsRoute).toHaveBeenLastCalledWith(route, true)
+  await button().trigger('click')
+  await vi.waitFor(() => expect(button().text()).toBe('Stop using'))
+  expect(stopFreeModelsRoute).toHaveBeenLastCalledWith(route, false)
 })

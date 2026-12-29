@@ -45,7 +45,7 @@ const countText = computed(() => candidates.value.length
   ? `${visible.value.length} of ${candidates.value.length} routes · ${props.selected.size} selected` : waiting.value ? 'Loading routes…' : '')
 
 function detail(row: RouteCandidate): string {
-  const pricing = ({ paid: 'paid', assumed: 'assumed free, may incur charges' } as Record<string, string>)[row.pricing ?? '']
+  const pricing = ({ paid: 'paid', assumed: 'unknown price, may cost money' } as Record<string, string>)[row.pricing ?? '']
     ?? (row.free_verified ? 'free verified' : 'pricing unverified')
   return [
     row.available === false ? 'disabled' : '',

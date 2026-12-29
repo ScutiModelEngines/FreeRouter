@@ -20,8 +20,8 @@ export const connections: Connection[] = [
 ]
 
 export const strategy = [
-  'Only qualified routes assigned to this tier are used; no paid fallback or different model.',
-  'Verified-free routes rank ahead of assumed-free routes; assumed routes require the Smart opt-in.',
+  'Every route of this tier that passed a test is used, whatever its price. A model without a tier counts as Light.',
+  'Free routes go first, then routes with an unknown price. Paid routes go last, after the free routes of every tier tried.',
   'Cooled or unavailable routes are skipped. Active tool turns stay pinned to their route.',
 ]
 
@@ -67,9 +67,9 @@ export const named: FreeModel[] = [
     routes: [{ router: 'freellmapi', model_id: 'demo/alpha-70b', upstream_id: 'demo', tier: 'standard', pricing: 'verified', status: 'Ready' }],
   },
   {
-    id: 'freemodels-demo-beta', label: 'Demo Beta', tier: null, available: false, pinned: false, group: 2,
+    id: 'freemodels-demo-beta', label: 'Demo Beta', tier: 'light', available: false, pinned: false, group: 2,
     strategy: ['Fastest reliable route first.'], smart_routes: [],
-    routes: [{ router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: null, pricing: 'unknown', status: 'Needs a tier' }],
+    routes: [{ router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: 'light', pricing: 'paid', assumed: true, status: 'Needs a passed test' }],
   },
 ]
 
