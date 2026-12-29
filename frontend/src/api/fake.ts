@@ -39,7 +39,7 @@ export function fakeTransport(): Transport {
   const choices = (): FreeModelsChoices => copy({
     tiers: tiers.map(({ routes: _, ...tier }) => tier),
     models: [
-      ...tiers.map(({ routes: _, ...tier }) => ({ ...tier, tier: tier.id.slice('freemodels-'.length), pinned: false, group: 0 })),
+      ...tiers.map(({ routes: _, ...tier }) => ({ ...tier, tier: tier.id, pinned: false, group: 0 })),
       ...named.map(({ routes: _, smart_routes: __, strategy: ___, ...model }) => model),
     ],
   })

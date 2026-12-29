@@ -1,7 +1,7 @@
 """Which routes a benchmark may test, and in what order."""
 from __future__ import annotations
 
-from ..choices import LABELS
+from ..choices import LABELS, public_id
 from ..providers import PROVIDER_IDS
 from ..registry import TIERS, Registry, RouteEvidence, RouteKey
 from ..registry.model import _COMBO_ID, _valid_key_value
@@ -138,6 +138,6 @@ def routing_plan(rows: list[dict], eligible: list[dict], excluded: list[dict], *
             status = "Not listed in available catalogs"
         else:
             status = "No matching route in available catalogs"
-        coverage.append({"id": f"freemodels-{choice}", "label": label, "status": status,
+        coverage.append({"id": public_id(choice), "label": label, "status": status,
                          "scheduled": planned_count, "deferred": deferred_count, "reasons": reasons})
     return scheduled, coverage

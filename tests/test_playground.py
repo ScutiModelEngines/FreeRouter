@@ -15,7 +15,7 @@ from freerouter.serving.live import LiveRoutes
 from freerouter.pinned import PinnedModels
 from freerouter.serving.service import Serving
 
-BODY = {"model": "freemodels-light", "messages": [{"role": "user", "content": "hi"}]}
+BODY = {"model": "light", "messages": [{"role": "user", "content": "hi"}]}
 UI = {"x-freerouter-ui": "1"}
 
 

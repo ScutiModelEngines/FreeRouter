@@ -17,14 +17,14 @@ FreeRouter speaks the Anthropic and the OpenAI API. Send the client key as `x-ap
 | `GET /v1/route?session=<id>` | Shows which provider and model a session is using, and the speed and the input and output tokens of its last answers |
 | `GET /health` | Answers `{"status": "ok"}` without a key, also when providers are down |
 
-The models are `freemodels-light`, `freemodels-standard`, `freemodels-heavy`, `freemodels-extreme`, `freemodels-auto` and the named models on the **Models** page. `freemodels-auto` asks the Light tier to pick Light, Standard or Heavy for each new prompt (never Extreme, Standard if it gets no answer), as Auto does in ClaudeBridge; a tool turn keeps the tier picked for its prompt. Send a session ID in `x-claude-code-session-id`, `session-id` (Codex does this itself) or `x-session-id`. It groups the turns under **Sessions**, keeps the session on one route and shows that route in `/v1/route`.
+The models are `auto`, `light`, `standard`, `heavy`, `extreme` and the named models on the **Models** page, whose IDs start with `freerouter-`. The old `freemodels-` IDs (`freemodels-light`, `freemodels-qwen4`) still work. `auto` asks the Light tier to pick Light, Standard or Heavy for each new prompt (never Extreme, Standard if it gets no answer), as Auto does in ClaudeBridge; a tool turn keeps the tier picked for its prompt. Send a session ID in `x-claude-code-session-id`, `session-id` (Codex does this itself) or `x-session-id`. It groups the turns under **Sessions**, keeps the session on one route and shows that route in `/v1/route`.
 
 ### OpenAI apps
 
 Routing, failover, images, tool calls and session records are the same for both APIs. For Codex, put the client key in the environment variable `FREEROUTER_KEY` and add this to `~/.codex/config.toml`:
 
 ```toml
-model = "freemodels-heavy"
+model = "heavy"
 model_provider = "freerouter"
 
 [model_providers.freerouter]
@@ -47,15 +47,15 @@ These calls have the same addresses as in LocalRouter and take the same client k
 
 | Call | Model | Must have |
 |---|---|---|
-| `POST /v1/embeddings` | `freemodels-embedding` | `input` |
-| `POST /v1/rerank` | `freemodels-rerank` | `query`, `documents` |
-| `POST /v1/audio/speech` | `freemodels-speech` | `input` |
-| `POST /v1/audio/transcriptions` | `freemodels-transcription` | an uploaded `file` |
-| `POST /v1/images/generations` | `freemodels-image` | `prompt` |
-| `POST /v1/videos/generations` | `freemodels-video` | `prompt` |
-| `POST /v1/systemone` | `freemodels-decision` | `state`, `questions` |
-| `POST /v1/ocr` | `freemodels-ocr` | an uploaded `file`, or a `document` |
-| `POST /v1/search` | `freemodels-search` | `query` |
+| `POST /v1/embeddings` | `freerouter-embedding` | `input` |
+| `POST /v1/rerank` | `freerouter-rerank` | `query`, `documents` |
+| `POST /v1/audio/speech` | `freerouter-speech` | `input` |
+| `POST /v1/audio/transcriptions` | `freerouter-transcription` | an uploaded `file` |
+| `POST /v1/images/generations` | `freerouter-image` | `prompt` |
+| `POST /v1/videos/generations` | `freerouter-video` | `prompt` |
+| `POST /v1/systemone` | `freerouter-decision` | `state`, `questions` |
+| `POST /v1/ocr` | `freerouter-ocr` | an uploaded `file`, or a `document` |
+| `POST /v1/search` | `freerouter-search` | `query` |
 
 - The **Media** page shows which model answers each kind. You can choose the model there.
 - The **Playground** page has a chat that shows which route answered. It also sends a test to each kind and shows the answer: text, image, sound or video. Both use your quota, and nothing of them is saved or counted in Analysis.

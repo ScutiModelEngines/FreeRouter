@@ -24,7 +24,7 @@ async def test_answer_and_live_route_belong_to_the_client(service, caplog):
     caplog.set_level("DEBUG")
     service.answers["omni.invalid"] = lambda _: sse({"content": "SECRET-ANSWER"})
     answer = (await service.ask()).json()
-    assert answer["content"][0]["text"] == "SECRET-ANSWER" and answer["model"] == "freemodels-light"
+    assert answer["content"][0]["text"] == "SECRET-ANSWER" and answer["model"] == "light"
     live = await service.route()
     assert live["route"]["model"] == MODEL["omni.invalid"] and len(live["answered"]) == 1
     assert await service.route(key=1) == {"route": None, "answered": []}
@@ -232,9 +232,9 @@ async def test_a_disconnect_waits_until_the_provider_stream_is_closed():
 
 async def test_models_and_token_count(service):
     rows = (await service.client.get("/v1/models", headers=service.headers())).json()["data"]
-    light = next(row for row in rows if row["id"] == "freemodels-light")
+    light = next(row for row in rows if row["id"] == "light")
     assert light["available"] is True and light["type"] == "model" and set(light) == {"type", "object", "created", "owned_by", "id", "display_name", "available", "tier", "group", "pinned"}
-    body = {"model": "freemodels-light", "messages": [{"role": "user", "content": "x" * 400}]}
+    body = {"model": "light", "messages": [{"role": "user", "content": "x" * 400}]}
     count = await service.client.post("/v1/messages/count_tokens", json=body, headers=service.headers())
     assert count.json()["input_tokens"] >= 100
     assert (await service.ask(model="gpt-x")).status_code == 400

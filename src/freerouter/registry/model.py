@@ -14,7 +14,6 @@ from ..sources import Source
 
 TIERS: tuple[str, ...] = ("light", "standard", "heavy", "extreme")
 DEFAULT_TIER = "light"  # of a route that nothing gives a tier
-PUBLIC_MODEL_PREFIX = "freemodels-"
 
 OBSERVATION_TTL = 7 * 24 * 3600  # recent local tool round trip / ranking window
 SIBLING_COOLDOWN_CAP = 3600.0  # longest rest one route's limit gives the other routes of its upstream
@@ -29,7 +28,7 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 def public_model_id(tier: str) -> str:
     if tier not in TIERS:
         raise ValueError("Unknown FreeModels tier.")
-    return PUBLIC_MODEL_PREFIX + tier
+    return tier
 
 
 @dataclass(frozen=True)

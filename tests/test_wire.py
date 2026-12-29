@@ -63,7 +63,7 @@ def test_old_tool_ids_thinking_and_documents_no_longer_fail_a_request():
 
 def tool_input(raw: str, size: int) -> dict:
     """The input after the stream, sent in fragments of `size`; both forms of the answer must agree."""
-    stream = ChatStream("freemodels-standard", new_tool_id=lambda _: "toolu_1")
+    stream = ChatStream("standard", new_tool_id=lambda _: "toolu_1")
     events = []
     for start in range(0, len(raw), size):
         call = {"index": 0, "function": {"arguments": raw[start:start + size]}}

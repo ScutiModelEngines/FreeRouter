@@ -79,7 +79,7 @@ test('a route or a whole model moves to another named model, and back', async ()
   expect(picker().element.open).toBe(true)
   expect(picker().findAll('.option')).toHaveLength(1) // not the model it is in
   await pick('Demo Beta')
-  expect(moveFreeModels).toHaveBeenLastCalledWith({ router: 'freellmapi', model_id: 'demo/alpha-70b' }, 'freemodels-demo-beta')
+  expect(moveFreeModels).toHaveBeenLastCalledWith({ router: 'freellmapi', model_id: 'demo/alpha-70b' }, 'freerouter-demo-beta')
   expect(picker().element.open).toBe(false)
   expect(routing().text()).toContain('Not listed in available catalogs.')
 
@@ -91,7 +91,7 @@ test('a route or a whole model moves to another named model, and back', async ()
 
   await press('Move all routes of Demo Beta')
   await pick('Demo Alpha')
-  expect(moveFreeModels).toHaveBeenLastCalledWith({ id: 'freemodels-demo-beta' }, 'freemodels-demo-alpha')
+  expect(moveFreeModels).toHaveBeenLastCalledWith({ id: 'freerouter-demo-beta' }, 'freerouter-demo-alpha')
   expect(routing().element).toHaveProperty('open', false) // the model is gone
   await row('Demo Alpha')!.trigger('click')
   await press('Undo the merge: Demo Beta')
@@ -118,7 +118,7 @@ test('the tier of a named model is set by hand, and a refused change goes back',
 
   expect(field().find('[aria-label="Tier: Automatic"]').exists()).toBe(true)
   await pick('Extreme')
-  expect(putFreeModelsTier).toHaveBeenLastCalledWith('freemodels-demo-alpha', 'extreme')
+  expect(putFreeModelsTier).toHaveBeenLastCalledWith('freerouter-demo-alpha', 'extreme')
   expect(field().find('[aria-label="Tier: Extreme"]').exists()).toBe(true)
 
   putFreeModelsTier.mockRejectedValueOnce(new Error('No connection.'))
@@ -127,7 +127,7 @@ test('the tier of a named model is set by hand, and a refused change goes back',
   expect(field().find('[aria-label="Tier: Extreme"]').exists()).toBe(true)
 
   await pick('Automatic')
-  expect(putFreeModelsTier).toHaveBeenLastCalledWith('freemodels-demo-alpha', null)
+  expect(putFreeModelsTier).toHaveBeenLastCalledWith('freerouter-demo-alpha', null)
   expect(field().find('[aria-label="Tier: Automatic"]').exists()).toBe(true)
 })
 

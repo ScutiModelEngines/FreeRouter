@@ -36,7 +36,7 @@ export function fakeMedia(): Pick<Transport, 'getMedia' | 'getMediaModels' | 'pu
     const current = pick ?? (one ? undefined : models.find((model) => model.free))
     const state = !current ? 'choose' : id === 'video' ? 'resting' : 'ready'
     return {
-      id, label, path, model: `freemodels-${id}`, state, one_model: one, options: models.length, free: models.filter((model) => model.free).length,
+      id, label, path, model: `freerouter-${id}`, state, one_model: one, options: models.length, free: models.filter((model) => model.free).length,
       chosen: pick ?? null, current: current ?? null, resting_until: state === 'resting' ? now + 1500 : null, last: last.get(id) ?? null,
     }
   }

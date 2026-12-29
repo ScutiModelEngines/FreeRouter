@@ -4,7 +4,7 @@ import { transportKey } from '../api/api'
 import type { FreeModel } from '../api/api'
 import NamedModels from './NamedModels.vue'
 
-const model = { id: 'freemodels-a', label: 'A', tier: null, pinned: false, available: true } as unknown as FreeModel
+const model = { id: 'freerouter-a', label: 'A', tier: null, pinned: false, available: true } as unknown as FreeModel
 
 test('dragging a model onto the pinned panel pins it at once and undoes a failed pin', async () => {
   let fail: (error: Error) => void = () => {}
@@ -18,7 +18,7 @@ test('dragging a model onto the pinned panel pins it at once and undoes a failed
   await other.find('tr[draggable=true]').trigger('dragstart')
   expect(other.attributes('data-drop')).toBeUndefined()
   await pinned.trigger('drop')
-  expect(put).toHaveBeenCalledWith('freemodels-a', true)
+  expect(put).toHaveBeenCalledWith('freerouter-a', true)
   expect(pinned.find('.row-open').exists()).toBe(true)
   fail(new Error('no'))
   await flushPromises()

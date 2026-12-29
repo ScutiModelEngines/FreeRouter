@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-from ..choices import choice_of_public, order_by_strategy, strategy_of
+from ..choices import choice_of_public, order_by_strategy, public_id, strategy_of
 from ..route_names import RouteNames
 from ..sources import Source
 from .discovery import Catalog
@@ -127,7 +127,7 @@ class Registry:
                        prefer: RouteKey | None = None) -> list[RouteEvidence]:
         """Routes of each tier or named model in turn, best first. ``prefer`` leads while it is in a tier's
         balanced band."""
-        tiers = tuple(tier for tier in tiers if choice_of_public(f"freemodels-{tier}") is not None
+        tiers = tuple(tier for tier in tiers if choice_of_public(public_id(tier)) is not None
                       and (tier in TIERS or not for_probe))
         if not tiers:
             return []

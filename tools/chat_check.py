@@ -114,11 +114,11 @@ def text_of(content: list[dict]) -> str:
 
 def check(router: Router, tier: str) -> None:
     models = {row["id"]: row for row in router.json("/v1/models")["data"]}
-    ready = [name for name in TIERS if models.get(f"freemodels-{name}", {}).get("available")]
+    ready = [name for name in TIERS if models.get(name, {}).get("available")]
     print(f"Tiers ready: {', '.join(ready) or 'none'}")
     if tier not in ready:
         raise Failed(f"The {tier} tier has no ready route. Pick another with --tier, or run a benchmark.")
-    base = {"model": f"freemodels-{tier}", "max_tokens": 1024}
+    base = {"model": tier, "max_tokens": 1024}
 
     def step(name: str, run) -> list[dict]:
         started = time.monotonic()

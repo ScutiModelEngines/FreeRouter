@@ -78,7 +78,7 @@ class Service:
         return {"authorization": f"Bearer {self.keys[key]}", "x-claude-code-session-id": session}
 
     async def ask(self, key=0, session="s1", messages=None, **fields):
-        body = {"model": "freemodels-light", "max_tokens": 50, "tools": [TOOL],
+        body = {"model": "light", "max_tokens": 50, "tools": [TOOL],
                 "messages": messages or [{"role": "user", "content": "SECRET-PROMPT"}], **fields}
         return await self.client.post("/v1/messages", json=body, headers=self.headers(key, session))
 

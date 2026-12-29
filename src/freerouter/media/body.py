@@ -82,7 +82,7 @@ async def read(request: Request, kind: Kind) -> Body:
         if not isinstance(fields, dict):
             raise RouterError(400, "The request body must be a JSON object.", final=True)
         body = Body(fields)
-    if body.fields.pop("model", None) not in (None, "", AUTO, kind.id, kind.public_id):
+    if body.fields.pop("model", None) not in (None, "", AUTO, kind.id, kind.public_id, kind.legacy_id):
         raise RouterError(400, f'Unknown model. Use "{kind.public_id}" for this address.', final=True)
     for name in kind.required:
         if name != "file" and not body.fields.get(name):

@@ -16,7 +16,7 @@ function answer(body: string, status = 200) {
     },
   }), { status }))
   const parts: string[] = [], progress = vi.fn()
-  return { parts, progress, done: httpTransport().chat('freemodels-light', question, (part) => parts.push(part), progress) }
+  return { parts, progress, done: httpTransport().chat('light', question, (part) => parts.push(part), progress) }
 }
 afterEach(() => vi.unstubAllGlobals())
 

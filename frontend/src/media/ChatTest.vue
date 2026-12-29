@@ -18,7 +18,7 @@ const picked = ref('')
 const model = computed({
   get: () => {
     const first = groups.value[0]?.models ?? []
-    return picked.value || (first.find((item) => item.id === 'freemodels-light') ?? first[0])?.id || '' // Light has the most routes
+    return picked.value || (first.find((item) => item.id === 'light') ?? first[0])?.id || '' // Light has the most routes
   },
   set: (value) => { picked.value = value },
 })

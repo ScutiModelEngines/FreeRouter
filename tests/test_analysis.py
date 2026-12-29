@@ -22,7 +22,7 @@ def tried(router, outcome, ms=100.0, model="m"):
     return Attempt(router, model, "p", outcome, ms)
 
 
-def turn(at, attempts, status=200, first=None, usage=None, client="c1", model="freemodels-light"):
+def turn(at, attempts, status=200, first=None, usage=None, client="c1", model="light"):
     return TurnRecord(client, f"s{at}", at, model, None, {"content": [], "usage": usage} if usage else None, status,
                       None if status == 200 else "failed", attempts, None, first, 900.0)
 

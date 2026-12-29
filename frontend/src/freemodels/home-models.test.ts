@@ -9,7 +9,7 @@ afterEach(() => { portrait.value = false })
 const model = (id: string, more: Partial<FreeModel> = {}) => ({ id, label: id, tier: null, available: true, pinned: true, routes: [], ...more }) as unknown as FreeModel
 
 const named = [model('loose', { pinned: false }), ...[1, 2, 3, 4, 5].map((n) => model(`pin ${n}`))]
-const data = { tiers: [model('freemodels-light')], named_models: named } as unknown as FreeModels
+const data = { tiers: [model('light')], named_models: named } as unknown as FreeModels
 const show = () => mount(HomeModels, { props: { data, loading: false }, global: { stubs: { RouterLink: true } } })
 const titles = (box: Pick<ReturnType<typeof show>, 'findAll'>) => box.findAll('.model-card .title strong').map((title) => title.text())
 

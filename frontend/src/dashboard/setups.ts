@@ -6,13 +6,13 @@ const TIERS = { light: 'Light', standard: 'Standard', heavy: 'Heavy', extreme: '
 function openCode(npm: string, root: string) {
   return {
     $schema: 'https://opencode.ai/config.json',
-    model: 'freerouter/freemodels-heavy',
+    model: 'freerouter/heavy',
     provider: {
       freerouter: {
         npm,
         name: 'FreeRouter',
         options: { baseURL: `${root}/v1`, apiKey: KEY },
-        models: Object.fromEntries(Object.entries(TIERS).map(([id, name]) => [`freemodels-${id}`, { name }])),
+        models: Object.fromEntries(Object.entries(TIERS).map(([id, name]) => [id, { name }])),
       },
     },
   }
@@ -26,10 +26,10 @@ export function setups(root: string): Setup[] {
       env: {
         ANTHROPIC_BASE_URL: root,
         ANTHROPIC_AUTH_TOKEN: KEY,
-        ANTHROPIC_MODEL: 'freemodels-heavy',
-        ANTHROPIC_DEFAULT_OPUS_MODEL: 'freemodels-extreme',
-        ANTHROPIC_DEFAULT_SONNET_MODEL: 'freemodels-heavy',
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: 'freemodels-light',
+        ANTHROPIC_MODEL: 'heavy',
+        ANTHROPIC_DEFAULT_OPUS_MODEL: 'extreme',
+        ANTHROPIC_DEFAULT_SONNET_MODEL: 'heavy',
+        ANTHROPIC_DEFAULT_HAIKU_MODEL: 'light',
       },
     }),
     make('OpenAI Chat Completions', 'OpenCode: opencode.json', openCode('@ai-sdk/openai-compatible', root)),

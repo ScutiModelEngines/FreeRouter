@@ -148,10 +148,10 @@ async def test_extreme_moves_down_to_heavy_only_when_its_own_routes_fail(service
     await split_tiers(service)
     service.answers = {"omni.invalid": lambda _: sse({"content": "extreme"}),
                        "free.invalid": lambda _: sse({"content": "heavy"})}
-    assert "extreme" in (await service.ask(model="freemodels-extreme")).text and len(service.asked) == 1
+    assert "extreme" in (await service.ask(model="extreme")).text and len(service.asked) == 1
     service.answers["omni.invalid"] = lambda _: httpx.Response(429, headers={"retry-after": "300"}, json={})
     for _ in range(2):  # the second request meets a tier whose routes all rest
-        assert "heavy" in (await service.ask(model="freemodels-extreme")).text
+        assert "heavy" in (await service.ask(model="extreme")).text
     assert [host for host, _ in service.asked[1:]] == ["omni.invalid", "free.invalid", "free.invalid"]
 
 
@@ -162,7 +162,7 @@ async def test_heavy_never_races_a_slow_extreme_route(service, quick_hedge):
         await asyncio.sleep(0.4)
         return sse({"content": "extreme"})
     service.answers = {"omni.invalid": slow, "free.invalid": lambda _: sse({"content": "heavy"})}
-    assert "extreme" in (await service.ask(model="freemodels-extreme")).text
+    assert "extreme" in (await service.ask(model="extreme")).text
     assert [host for host, _ in service.asked] == ["omni.invalid"]
 
 

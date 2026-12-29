@@ -42,7 +42,7 @@ export function fakeAnalysis(range: AnalysisRange, full = false): AnalysisData {
       answered, failed, stopped,
       hours: Array.from({ length: 7 }, (_, day) => Array.from({ length: 24 }, (_, hour) =>
         Math.round(Math.max(0, Math.sin((hour - 7) / 5)) * (day > 4 ? 9 : 24) + noise(day * 24 + hour) * 4))),
-      models: ['freemodels-standard', 'freemodels-light', 'freemodels-heavy', 'freemodels-extreme', 'demo-named'].map((name, index) => {
+      models: ['standard', 'light', 'heavy', 'extreme', 'freerouter-demo-named'].map((name, index) => {
         const share = Math.round(requests / (index + 2))
         return { name, answered: share, failed: Math.round(share * .06), stopped: Math.round(share * .02) }
       }),

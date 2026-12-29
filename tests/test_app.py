@@ -127,14 +127,14 @@ def test_one_chat_from_a_saved_connection_and_no_secret_in_the_log(site):
     source = Source("omniroute", "https://omni.invalid", "mock-secret")
     asyncio.run(give_tier(Registry(site.folder / "data", lambda: [source], httpx.MockTransport(site.upstream)),
                           "omniroute", MODEL["omni.invalid"]))
-    body = {"model": "freemodels-light", "max_tokens": 9, "messages": [{"role": "user", "content": "hidden-prompt"}],
+    body = {"model": "light", "max_tokens": 9, "messages": [{"role": "user", "content": "hidden-prompt"}],
             "tools": [TOOL]}
     assert site.post("/v1/messages", json=body).status_code == 401
     answer = site.post("/v1/messages", json=body, headers={"x-api-key": key, "x-claude-code-session-id": "s1"})
     assert answer.json()["content"] == [{"type": "text", "text": "hello-answer"}]
     bearer = {"authorization": f"Bearer {key}"}
     assert site.get("/v1/route?session=s1", headers=bearer).json()["route"]["model"] == MODEL["omni.invalid"]
-    light = next(row for row in site.get("/v1/models", headers=bearer).json()["data"] if row["id"] == "freemodels-light")
+    light = next(row for row in site.get("/v1/models", headers=bearer).json()["data"] if row["id"] == "light")
     assert light["available"]
     site.upstream.answers["omni.invalid"] = lambda _: httpx.Response(500, text="mock-secret hidden-prompt")
     assert site.post("/v1/messages", json=body, headers=bearer).status_code >= 500

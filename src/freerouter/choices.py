@@ -7,6 +7,8 @@ from .spellings import plain_slug
 TIERS = {"light": "Light", "standard": "Standard", "heavy": "Heavy", "extreme": "Extreme"}
 AUTO = "auto"  # picks a tier per prompt with the Light tier, as ClaudeBridge's Auto does
 AUTO_WORDS = {"haiku": "light", "sonnet": "standard", "opus": "heavy"}
+NAMED_PREFIX = "freerouter-"  # named models; tiers and auto have no prefix
+LEGACY_PREFIX = "freemodels-"  # ids before the rename, still accepted
 # Maintain current releases independently of router availability. Only exact spellings are aliases.
 NAMED = {
     # DeepSeek points `deepseek-flash` at its newest Flash release: move the two undated names when a newer one is out.
@@ -119,17 +121,22 @@ DEFAULT_PINNED = tuple(NAMED)
 
 
 def public_id(choice: str) -> str:
-    return f"freemodels-{choice}"
+    return choice if choice in TIERS or choice == AUTO else NAMED_PREFIX + choice
 
 
 def choice_of_public(model: object) -> str | None:
-    """The tier or named-model slug a public model id selects, if it is well formed."""
-    if not isinstance(model, str) or not model.startswith("freemodels-"):
+    """The tier, auto or named-model slug a public model id selects, old spellings included."""
+    if not isinstance(model, str):
         return None
-    choice = model[len("freemodels-"):]
-    if choice in TIERS or choice == AUTO:
-        return choice
-    return catalog_name_choice(choice) if _SLUG.match(choice) else None  # an old spelling keeps working
+    if model in TIERS or model == AUTO:
+        return model
+    for prefix in (NAMED_PREFIX, LEGACY_PREFIX):
+        if model.startswith(prefix):
+            choice = model[len(prefix):]
+            if choice in TIERS or choice == AUTO:
+                return choice
+            return catalog_name_choice(choice) if _SLUG.match(choice) else None  # an old spelling keeps working
+    return None
 
 
 @lru_cache(maxsize=65536)

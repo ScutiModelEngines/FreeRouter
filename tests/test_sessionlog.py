@@ -14,7 +14,7 @@ from freerouter.settings_db import SecretKeyError, SettingsDb
 KEY = "sk-" + "a1B2" * 8
 
 
-def turn(session="s1", at=1.0, messages=("hello",), text="answer", model="freemodels-light"):
+def turn(session="s1", at=1.0, messages=("hello",), text="answer", model="light"):
     request = {"model": model, "system": "be brief", "tools": [{"name": "look"}],
                "messages": [{"role": "user", "content": item} for item in messages]}
     return TurnRecord("client", session, at, model, request, {"content": [{"type": "text", "text": text}]},
@@ -35,7 +35,7 @@ def test_a_session_keeps_each_message_once_and_gives_the_new_ones(tmp_path):
     store.add(turn())
     store.add(turn(at=2.0, messages=("hello", "again")))
     row, = store.list()["sessions"]
-    assert row["turns"] == 2 and row["errors"] == 0 and row["models"] == ["freemodels-light"]
+    assert row["turns"] == 2 and row["errors"] == 0 and row["models"] == ["light"]
     first, second = store.get(row["id"])["items"]
     assert [message["content"] for message in second["new_messages"]] == ["again"]
     assert first["tools"] == ["look"] and first["system"] == "be brief" and first["reported_model"] == "real-model"

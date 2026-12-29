@@ -69,7 +69,7 @@ def models(site):
 def test_a_failed_route_moves_to_the_next_free_one_and_rests(site):
     site.providers.answers = {"free": httpx.Response(429, headers={"retry-after": "600"}),
                               "omni": httpx.Response(200, json={"data": [{"b64_json": "x"}]})}
-    answer = site.post("/v1/images/generations", json={"prompt": "a cat", "model": "freemodels-image"})
+    answer = site.post("/v1/images/generations", json={"prompt": "a cat", "model": "freerouter-image"})
     assert answer.json()["data"][0]["b64_json"] == "x" and answer.headers["x-freerouter-provider"] == "omniroute"
     site.post("/v1/images/generations", json={"prompt": "a cat"})
     # The paid and the unknown-price model are never tried; the limited route is left alone.
@@ -145,7 +145,7 @@ def test_search_asks_omniroute_first_and_answers_in_one_form(site):
     ("/v1/search", {"query": "x", "max_results": 11}, "max_results"),
     ("/v1/search", {"query": "x", "topic": "sport"}, "topic"),
     ("/v1/images/generations", {}, "prompt is required"),
-    ("/v1/images/generations", {"prompt": "x", "model": "gpt-image"}, 'Use "freemodels-image"'),
+    ("/v1/images/generations", {"prompt": "x", "model": "gpt-image"}, 'Use "freerouter-image"'),
     ("/v1/videos/generations", [], "JSON object"),
 ])
 def test_bad_requests_never_reach_a_provider(site, path, body, message):
@@ -181,7 +181,7 @@ def test_requests_are_counted_but_their_content_is_not_kept(site):
             if rows := db.execute("SELECT model, failed FROM turn_stats").fetchall():
                 break
             time.sleep(0.05)
-        assert rows == [("freemodels-image", 0)]
+        assert rows == [("freerouter-image", 0)]
         assert not db.execute("SELECT 1 FROM turns").fetchall() and not db.execute("SELECT 1 FROM sessions").fetchall()
     assert not any(b"very private" in path.read_bytes() for path in site.folder.glob("sessions.db*"))
 

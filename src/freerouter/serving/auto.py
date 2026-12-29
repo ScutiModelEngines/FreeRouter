@@ -1,4 +1,4 @@
-"""Picks the tier of a `freemodels-auto` request with the Light tier, as ClaudeBridge's Auto does."""
+"""Picks the tier of an `auto` request with the Light tier, as ClaudeBridge's Auto does."""
 from __future__ import annotations
 
 import asyncio

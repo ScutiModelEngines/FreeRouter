@@ -51,23 +51,23 @@ export const candidates: RouteCandidate[] = [
 export const tiers: FreeModel[] = ['Light', 'Standard', 'Heavy', 'Extreme'].map((label) => {
   const tier = label.toLowerCase()
   const routes = candidates.filter((row) => row.tier === tier && row.qualified)
-  return { id: `freemodels-${tier}`, label, available: routes.some((row) => row.smart_eligible), routes }
+  return { id: tier, label, available: routes.some((row) => row.smart_eligible), routes }
 })
 
 export const coverage: BenchmarkCoverage[] = [
   ['Demo Alpha', 'Ready'], ['Demo Beta', 'Test scheduled'],
   ['Demo Gamma', 'Found in catalog; exact model not verified'], ['Demo Delta', 'Found in catalog; exact model not verified'],
   ['Demo Epsilon', 'Not listed in available catalogs'],
-].map(([label, status]) => ({ id: `freemodels-${label.toLowerCase().replace(' ', '-')}`, label, status, reasons: [] }))
+].map(([label, status]) => ({ id: `freerouter-${label.toLowerCase().replace(' ', '-')}`, label, status, reasons: [] }))
 
 export const named: FreeModel[] = [
   {
-    id: 'freemodels-demo-alpha', label: 'Demo Alpha', tier: 'standard', available: true, pinned: true, group: 1,
+    id: 'freerouter-demo-alpha', label: 'Demo Alpha', tier: 'standard', available: true, pinned: true, group: 1,
     strategy: ['Fastest reliable route first.'], smart_routes: [candidates[0]],
     routes: [{ router: 'freellmapi', model_id: 'demo/alpha-70b', upstream_id: 'demo', tier: 'standard', pricing: 'verified', status: 'Ready' }],
   },
   {
-    id: 'freemodels-demo-beta', label: 'Demo Beta', tier: 'light', available: false, pinned: false, group: 2,
+    id: 'freerouter-demo-beta', label: 'Demo Beta', tier: 'light', available: false, pinned: false, group: 2,
     strategy: ['Fastest reliable route first.'], smart_routes: [],
     routes: [{ router: 'omniroute', model_id: 'demo/beta-mini', upstream_id: 'demo', tier: 'light', pricing: 'paid', assumed: true, status: 'Needs a passed test' }],
   },

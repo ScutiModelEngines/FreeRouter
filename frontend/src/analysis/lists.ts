@@ -17,7 +17,10 @@ export async function loadNames(api: Transport, signal: AbortSignal): Promise<Na
 }
 
 const TIERS = ['light', 'standard', 'heavy', 'extreme']
-const requestIcon = (name: string) => TIERS.some((tier) => name === `freemodels-${tier}`) ? name.replace('freemodels-', 't-') : 'models'
+const requestIcon = (name: string) => {
+  const tier = name.replace(/^freemodels-/, '')
+  return TIERS.some((item) => item === tier) ? `t-${tier}` : 'models'
+}
 
 function requests(item: ResultCounts, name: string, icon: string): Bar {
   const value = item.answered + item.failed + item.stopped

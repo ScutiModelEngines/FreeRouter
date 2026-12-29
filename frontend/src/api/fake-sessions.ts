@@ -9,7 +9,7 @@ export function fakeRecords(): Records {
   const now = Math.floor(Date.now() / 1000)
   const copy = <T>(value: T): T => structuredClone(value)
   const turn = (id: string, at: number, fields: Partial<SessionTurn> = {}): SessionTurn => ({
-    id, at, public_model: 'freemodels-standard', status: 200, error: null,
+    id, at, public_model: 'standard', status: 200, error: null,
     attempts: [{ router: 'freellmapi', model_id: 'demo/alpha', upstream_id: 'demo', outcome: 'answered', ms: 1300 }],
     reported_model: 'alpha-1', first_ms: 420, total_ms: 1300, usage: { input_tokens: 812, output_tokens: 96 },
     label: null, note: null, system: 'You are a coding assistant.', tools: ['Read', 'Bash'],

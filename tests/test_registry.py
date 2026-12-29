@@ -5,7 +5,7 @@ import httpx
 import pytest
 from seed import give_tier
 
-from freerouter.choices import NAMED, catalog_name_choice, choice_of_public, exact_names, named_tier, order_by_strategy
+from freerouter.choices import NAMED, catalog_name_choice, choice_of_public, exact_names, named_tier, order_by_strategy, public_id
 from freerouter.pinned import PinnedModels
 from freerouter.registry import SIBLING_COOLDOWN_CAP, Registry, RouteKey
 from freerouter.registry.catalog import _parse_catalog
@@ -153,6 +153,12 @@ def test_named_models_and_strategies():
     assert order("balanced")[:2] == ["twin", "steady"]
 
 
+def test_new_ids_and_old_ones_select_the_same_choice():
+    assert public_id("light") == "light" and public_id("qwen4") == "freerouter-qwen4"
+    assert choice_of_public("light") == "light" and choice_of_public("freemodels-light") == "light"
+    assert choice_of_public("freerouter-qwen4") == "qwen4" == choice_of_public("freemodels-qwen4")
+
+
 @pytest.mark.parametrize("spelling, choice", [
     ("deepseek/deepseek-v4.1-flash-261214", "deepseek-v4-1-flash-1214"),
     ("deepseek-v4p1-flash-1214", "deepseek-v4-1-flash-1214"),
@@ -180,9 +186,9 @@ def test_named_models_and_strategies():
     ("freepik-mystic", "freepik-mystic"),
 ])
 def test_spellings_of_one_release_share_a_name(spelling, choice):
-    assert catalog_name_choice(spelling) == choice == choice_of_public(f"freemodels-{choice}")
+    assert catalog_name_choice(spelling) == choice == choice_of_public(f"freerouter-{choice}") == choice_of_public(f"freemodels-{choice}")
     slug = spelling.rsplit("/", 1)[-1].replace(".", "-")
-    assert choice_of_public(f"freemodels-{slug}") == choice
+    assert choice_of_public(f"freerouter-{slug}") == choice and choice_of_public(f"freemodels-{slug}") == choice
 
 
 async def test_a_pin_under_an_old_spelling_moves(tmp_path):

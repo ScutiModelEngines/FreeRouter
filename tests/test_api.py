@@ -193,9 +193,9 @@ async def test_models_page_shows_a_ready_route(site):
     await give_tier(site.registry, "omniroute", GEMINI)
     state = (await site.client.get("/api/freemodels")).json()
     ready = {tier["id"]: [route["model_id"] for route in tier["routes"]] for tier in state["tiers"] if tier["routes"]}
-    assert ready == {"freemodels-extreme": [GEMINI]}
+    assert ready == {"extreme": [GEMINI]}
     assert state["sources"] == [{"router": "omniroute", "available": 1, "disabled": 0}]
-    named = next(model for model in state["named_models"] if model["id"] == "freemodels-gemini-4-neon")
+    named = next(model for model in state["named_models"] if model["id"] == "freerouter-gemini-4-neon")
     assert named["routes"][0]["status"] == "Ready" and named["strategy"]
     overview_data = (await site.client.get("/api/overview")).json()
     assert overview_data["recent"]["success_rate"] == 1 and overview_data["routes"]["qualified"] == 1
@@ -224,7 +224,7 @@ async def test_the_admin_sets_the_tier_of_a_named_model(site):
     await site.sign_in()
     await site.client.put("/api/connections/omniroute", json={"url": "http://omniroute:20128", "key": "mock-key"})
     await give_tier(site.registry, "omniroute", GEMINI)
-    own, moved = "freemodels-gemini-4-neon", "freemodels-qwen4"
+    own, moved = "freerouter-gemini-4-neon", "freerouter-qwen4"
 
     async def put(model, tier):
         return (await site.client.put("/api/freemodels/tier", json={"id": model, "tier": tier})).status_code
@@ -248,14 +248,14 @@ async def test_the_admin_sets_the_tier_of_a_named_model(site):
     assert await serving() == ["standard"]
     assert await put(own, None) == 200
     assert await serving() == before and (await shown(own))[1] is None
-    assert [await put(own, "best"), await put("freemodels-light", "heavy")] == [400, 400]
+    assert [await put(own, "best"), await put("light", "heavy")] == [400, 400]
 
 
 async def test_a_route_and_a_whole_model_can_move(site):
     await site.sign_in()
     await site.client.put("/api/connections/omniroute", json={"url": "http://omniroute:20128", "key": "mock-key"})
     await give_tier(site.registry, "omniroute", GEMINI)
-    route, own = {"router": "omniroute", "model_id": GEMINI}, "freemodels-gemini-4-neon"
+    route, own = {"router": "omniroute", "model_id": GEMINI}, "freerouter-gemini-4-neon"
 
     async def move(**body):
         answer = await site.client.put("/api/freemodels/name", json=body)
@@ -267,34 +267,34 @@ async def test_a_route_and_a_whole_model_can_move(site):
         return [[model["id"][11:] for model in named if model[kind]] for kind in ("routes", "smart_routes")]
 
     assert await where() == [["gemini-4-neon"], ["gemini-4-neon"]]
-    assert await move(**route, to="freemodels-qwen4") == 200
+    assert await move(**route, to="freerouter-qwen4") == 200
     assert await where() == [["qwen4"], ["qwen4"]]
     assert len(await site.registry.eligible("qwen4")) == 1 and not await site.registry.eligible("gemini-4-neon")
     assert RouteNames(site.folder).is_moved("omniroute", GEMINI)  # saved
     assert await move(**route, to=None) == 200
     assert await where() == [["gemini-4-neon"], ["gemini-4-neon"]]
 
-    assert await move(id=own, to="freemodels-qwen4") == 200
-    assert await move(id="freemodels-qwen4", to="freemodels-qwen4-max") == 200  # both move on
+    assert await move(id=own, to="freerouter-qwen4") == 200
+    assert await move(id="freerouter-qwen4", to="freerouter-qwen4-max") == 200  # both move on
     assert await where() == [["qwen4-max"], ["qwen4-max"]]
     assert site.registry.names.resolve("gemini-4-neon") == "qwen4-max"
     models = (await site.client.get("/api/freemodels")).json()["models"]
-    assert [model["pinned"] for model in models if model["id"] == "freemodels-qwen4-max"] == [True]
+    assert [model["pinned"] for model in models if model["id"] == "freerouter-qwen4-max"] == [True]
     assert own not in [model["id"] for model in models]
     assert await move(id=own, to=None) == 200
     assert await where() == [["gemini-4-neon"], ["gemini-4-neon"]]
 
-    assert [await move(id=own, to=own), await move(id=own, to="freemodels-light"), await move(to=own),
+    assert [await move(id=own, to=own), await move(id=own, to="light"), await move(to=own),
             await move(**{**route, "router": "nobody"}, to=own)] == [400] * 4
 
 
 async def test_pins_and_the_freellmapi_switch(site):
     await site.sign_in()
-    pin = {"id": "freemodels-gemini-4-neon", "pinned": True}
+    pin = {"id": "freerouter-gemini-4-neon", "pinned": True}
     models = (await site.client.put("/api/freemodels/pinned", json=pin)).json()["models"]
     assert next(model for model in models if model["id"] == pin["id"])["pinned"] is True
-    assert (await site.client.put("/api/freemodels/pinned", json={**pin, "id": "freemodels-light"})).status_code == 400
-    replies = [await site.client.put("/api/freemodels/pinned", json={**pin, "id": f"freemodels-extra-{i}"}) for i in range(20)]
+    assert (await site.client.put("/api/freemodels/pinned", json={**pin, "id": "light"})).status_code == 400
+    replies = [await site.client.put("/api/freemodels/pinned", json={**pin, "id": f"freerouter-extra-{i}"}) for i in range(20)]
     assert replies[0].status_code == 200 and replies[-1].status_code == 400
     models = (await site.client.put("/api/freemodels/pinned", json={**pin, "pinned": True})).json()["models"]
     assert sum(model["pinned"] for model in models) == 20

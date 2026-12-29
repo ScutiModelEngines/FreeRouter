@@ -36,17 +36,17 @@ async def service(tmp_path):
 
 async def chat(service, messages=None, **fields):
     return await service.client.post("/v1/chat/completions", headers=service.headers(), json={
-        "model": "freemodels-light", "messages": messages or [{"role": "user", "content": "hi"}], **fields})
+        "model": "light", "messages": messages or [{"role": "user", "content": "hi"}], **fields})
 
 
 async def respond(service, items="hi", **fields):
     return await service.client.post("/v1/responses", headers=service.headers(), json={
-        "model": "freemodels-light", "input": items, **fields})
+        "model": "light", "input": items, **fields})
 
 
 async def test_chat_answers_whole_and_streamed(service):
     whole = (await chat(service)).json()
-    assert whole["object"] == "chat.completion" and whole["model"] == "freemodels-light"
+    assert whole["object"] == "chat.completion" and whole["model"] == "light"
     assert whole["choices"][0]["message"]["content"] == "hello" and whole["choices"][0]["finish_reason"] == "stop"
     assert whole["usage"]["total_tokens"] == 5
     chunks, done = frames(await chat(service, stream=True, stream_options={"include_usage": True}))
@@ -168,7 +168,7 @@ def test_a_long_tool_name_fits_and_keeps_its_origin():
     ("responses", {"input": "x", "model": "gpt-5"})])
 async def test_a_bad_request_gets_an_openai_error(service, path, fields):
     answer = await service.client.post(f"/v1/{path}", headers=service.headers(),
-                                       json={"model": "freemodels-light", **fields})
+                                       json={"model": "light", **fields})
     assert answer.status_code == 400 and answer.json()["error"]["type"] == "invalid_request_error"
     assert "type" not in answer.json() and not service.asked
 
@@ -193,7 +193,7 @@ async def test_failures_use_the_openai_shape(service):
 async def test_session_headers_and_model_list(service):
     for header in ("session-id", "x-session-id"):
         headers = {"authorization": f"Bearer {service.keys[0]}", header: header}
-        await service.client.post("/v1/responses", headers=headers, json={"model": "freemodels-light", "input": "x"})
+        await service.client.post("/v1/responses", headers=headers, json={"model": "light", "input": "x"})
         assert (await service.route(session=header))["route"]["model"] == MODEL["omni.invalid"]
     models = (await service.client.get("/v1/models", headers=service.headers())).json()
     assert models["object"] == "list" and {row["object"] for row in models["data"]} == {"model"}

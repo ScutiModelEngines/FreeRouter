@@ -29,6 +29,10 @@ class Kind:
 
     @property
     def public_id(self) -> str:
+        return f"freerouter-{self.id}"
+
+    @property
+    def legacy_id(self) -> str:
         return f"freemodels-{self.id}"
 
 
