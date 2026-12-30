@@ -8,7 +8,8 @@ services:
     restart: unless-stopped
     stop_grace_period: 20s
     ports:
-      - "${SERVICE_BIND:-0.0.0.0}:${SERVICE_PORT:-29659}:29659"
+      # Docker publishes on both IPv4 and IPv6 when no host address is specified.
+      - "${SERVICE_BIND:-}${SERVICE_BIND:+:}${SERVICE_PORT:-29659}:29659"
     extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       TZ: ${TZ:-Asia/Manila}  # reset times in messages

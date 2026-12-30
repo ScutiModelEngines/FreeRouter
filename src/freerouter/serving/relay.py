@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse, Response
 from ..errors import RouterError
 from ..gateway import Gateway
 from .hedge import RouteRace, log_failure
-from ..limits import cooldown_until, is_exhaustion, rate_error
+from ..limits import is_exhaustion, provider_limit
 from .live import LiveRoutes
 from .pins import PinStore
 from ..protocol import ChatStream
@@ -175,7 +175,7 @@ class Relay:
     @staticmethod
     def _stream_error(route: RouteKey, error: RouterError, chunk: dict, response: httpx.Response) -> RouterError:
         if is_exhaustion(error.status, chunk):
-            limit = rate_error(route.router, cooldown_until(response.headers, chunk, time.time()))
+            limit = provider_limit(route.router, response.headers, chunk)
             limit.answered = response  # type: ignore[attr-defined]
             return limit
         return error

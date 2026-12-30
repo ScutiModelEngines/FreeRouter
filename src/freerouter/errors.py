@@ -17,6 +17,7 @@ class RouterError(Exception):
     """A failure that goes back to the app. `final` tells it not to retry."""
 
     openai = False  # set for a request in an OpenAI format
+    account_quota = False
 
     def __init__(self, status: int, message: str, retry_after: str | None = None, final: bool = False) -> None:
         super().__init__(message)

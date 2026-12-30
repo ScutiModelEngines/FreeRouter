@@ -1,7 +1,6 @@
 """Reads an answer up to its first real chunk, so a provider that fails inside a 200 answer can still be replaced."""
 from __future__ import annotations
 
-import time
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 
@@ -9,7 +8,7 @@ import anyio
 import httpx
 
 from .errors import RouterError
-from .limits import cooldown_until, error_code_strings, is_exhaustion, rate_error
+from .limits import error_code_strings, is_exhaustion, provider_limit
 from .streaming import chat_events
 
 
@@ -25,7 +24,7 @@ def says_nothing(chunk: dict) -> bool:
 
 def _failure(router: str, chunk: dict, headers: httpx.Headers) -> RouterError:
     if is_exhaustion(502, chunk):
-        return rate_error(router, cooldown_until(headers, chunk, time.time()))
+        return provider_limit(router, headers, chunk)
     if "context_length_exceeded" in error_code_strings(chunk):
         error = RouterError(400, "prompt is too long: The selected FreeModels route rejected the context.", final=True)
         error.route_rejected = error.context_limit = True  # type: ignore[attr-defined]

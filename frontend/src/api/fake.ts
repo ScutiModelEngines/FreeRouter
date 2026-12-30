@@ -214,7 +214,7 @@ export function fakeTransport(): Transport {
           ...asked.filter(off).map(({ router, model_id, upstream_id }) => ({ router, model_id, upstream_id, reason: 'Disabled in its service.' }))],
         coverage: [...tiers.map(({ id, label, available }) => ({ id, label, reasons: [], status: available ? 'Ready' : 'No eligible route' })), ...copy(demo.coverage)],
         full_sweep: maxRequests === null,
-        parallel: options?.parallel ?? 4,
+        parallel: options?.parallel ?? 16,
         deferred: all.length - eligible.length,
         max_generation_requests: eligible.length * (maxRequests === null ? 6 : 3),
       }
@@ -227,7 +227,7 @@ export function fakeTransport(): Transport {
       const results: BenchmarkResult[] = []
       runs.set(id, {
         left: [...routes], results,
-        snapshot: { id, state: 'running', attempted: 0, max_requests: routes.length * 3, parallel: 4, planned_routes: routes.length, started_at: Math.floor(Date.now() / 1000), finished_at: null, resume_at: null, results },
+        snapshot: { id, state: 'running', attempted: 0, max_requests: routes.length * 3, parallel: 16, planned_routes: routes.length, started_at: Math.floor(Date.now() / 1000), finished_at: null, resume_at: null, results },
       })
       return { id }
     },

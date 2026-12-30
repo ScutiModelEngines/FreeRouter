@@ -104,7 +104,7 @@ class RouteRecords:
 
         await self._file.change(change)
 
-    async def cooldown(self, key: RouteKey, *, until: float) -> None:
+    async def cooldown(self, key: RouteKey, *, until: float, account_quota: bool = False) -> None:
         _validate_key(key)
         until_value = _number(until, non_negative=False)
         if until_value is None:
@@ -121,6 +121,11 @@ class RouteRecords:
         windows = {scope: float(until_value),
                    f"upstream:{key.router}:{key.upstream_id.casefold()}": min(
                        float(until_value), time.time() + SIBLING_COOLDOWN_CAP)}
+
+        if account_quota and key.router == "freellmapi":
+            windows = {scope: float(until_value)}
+            if route and route.upstream_id == key.upstream_id and route.account_id:
+                windows[f"account:{key.router}:{route.account_id}"] = float(until_value)
 
         def change(state: dict) -> None:
             cooldowns = state["cooldowns"]

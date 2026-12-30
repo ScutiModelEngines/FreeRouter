@@ -30,6 +30,8 @@ export interface BenchmarkSnapshot {
   parallel?: number;
   planned_routes?: number | null;
   results?: readonly BenchmarkResult[];
+  /** With a `since` poll: the index in all results where this tail starts. */
+  results_from?: number;
 }
 
 export interface RouteCandidate {

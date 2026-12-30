@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 
 from ..registry import RouteEvidence, RouteKey
 
-BENCHMARK_PARALLEL = 4
+BENCHMARK_PARALLEL = 16
 ROUTE_REQUESTS = 3  # the most one test of a route sends: tool call, tool result, tasks
 _PLAN_FIELDS = ("timeout_seconds", "full_sweep", "include_disabled")
 _SAVED_FIELDS = ("id", "state", "attempted", "max_requests", "parallel", "started_at", "finished_at", "paused_s",
@@ -33,12 +33,17 @@ class BenchmarkRun:
     task: asyncio.Task | None = None
     cancelled: bool = False
 
-    def snapshot(self) -> dict:
-        return {"id": self.id, "state": self.state, "attempted": self.attempted,
-                "max_requests": self.max_requests, "planned_routes": len(self.routes),
-                "parallel": self.parallel, "started_at": self.started_at, "finished_at": self.finished_at,
-                "paused_s": self.paused_s, "can_continue": self.can_continue(),
-                "resume_at": self.resume_at, "results": [dict(item) for item in self.results]}
+    def snapshot(self, since: int = 0) -> dict:
+        """With `since`, only the results appended after that index, and where they start."""
+        start = min(since, len(self.results)) if since > 0 else 0
+        snapshot = {"id": self.id, "state": self.state, "attempted": self.attempted,
+                    "max_requests": self.max_requests, "planned_routes": len(self.routes),
+                    "parallel": self.parallel, "started_at": self.started_at, "finished_at": self.finished_at,
+                    "paused_s": self.paused_s, "can_continue": self.can_continue(),
+                    "resume_at": self.resume_at, "results": [dict(item) for item in self.results[start:]]}
+        if since > 0:
+            snapshot["results_from"] = start
+        return snapshot
 
     def remaining(self) -> list[RouteEvidence]:
         """Routes without a final result: never tested, stopped halfway or only rate limited."""

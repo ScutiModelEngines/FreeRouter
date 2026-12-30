@@ -41,17 +41,17 @@ class Benchmarks:
         self._history = history
         self._runs: dict[str, BenchmarkRun] = {}
 
-    async def get(self, run_id: str) -> dict:
+    async def get(self, run_id: str, since: int = 0) -> dict:
         run = self._runs.get(run_id)
-        snapshot = run.snapshot() if run else await asyncio.to_thread(self._history.get, run_id)
+        snapshot = run.snapshot(since) if run else await asyncio.to_thread(self._history.get, run_id)
         if snapshot is None:
             raise RouterError(404, "Unknown benchmark.")
         snapshot.pop("plan", None)
         return snapshot
 
-    def active(self) -> dict | None:
+    def active(self, since: int = 0) -> dict | None:
         run = self._active_run()
-        return run.snapshot() if run else None
+        return run.snapshot(since) if run else None
 
     async def past(self) -> list[dict]:
         return await asyncio.to_thread(self._history.list)

@@ -172,8 +172,33 @@ def error_code_strings(data: object) -> list[str]:
     return parts
 
 
+def _account_quota(data: object) -> bool:
+    if not isinstance(data, dict):
+        return False
+    markers = ("monthly quota reached", "monthly quota exceeded", "insufficient wallet balance",
+               "account does not have enough credit", "insufficient account balance",
+               "insufficient_credits", "insufficient_balance", "monthly_quota_exceeded")
+    for node in (data, data.get("error"), data.get("detail")):
+        values = (node.get("message"), node.get("code"), node.get("type")) if isinstance(node, dict) else (node,)
+        for value in values:
+            if isinstance(value, str) and any(marker in value.casefold() for marker in markers):
+                return True
+    return False
+
+
+def provider_limit(router: str, headers: Any, data: object) -> RouterError:
+    now = time.time()
+    if router != "freellmapi" or not _account_quota(data):
+        return rate_error(router, cooldown_until(headers, data, now))
+    resets = _header_until(headers, now) + _body_until(data, now)
+    until = max((value for value in resets if now < value <= now + 32 * 86400), default=now + 86400)
+    error = rate_error(router, until)
+    error.account_quota = True
+    return error
+
+
 def is_exhaustion(status: int, data: object) -> bool:
-    if status in (402, 429):
+    if status in (402, 429) or _account_quota(data):
         return True
     markers = ("quota", "rate_limit", "rate limit", "ratelimit", "insufficient", "usage_limit",
                "limit_reached", "exhaust", "credit", "too many requests")

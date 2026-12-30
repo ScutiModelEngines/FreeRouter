@@ -84,6 +84,7 @@ async def test_preview_calls_no_model_and_checks_its_limits(bench):
     made = (await preview(bench)).json()
     assert {row["model_id"] for row in made["eligible"]} == set(MODEL.values())
     assert made["max_generation_requests"] == 12 and not bench.asked
+    assert made["parallel"] == 16
     for bad in ({"parallel": 17}, {"parallel": True}, {"max_requests": 2}, {"timeout_seconds": 0},
                 {"routers": ["nobody"]}, {"include_assumed": 1}):
         assert (await preview(bench, **bad)).status_code == 400, bad
@@ -104,6 +105,9 @@ async def test_active_benchmark_is_discoverable_without_its_id(bench):
     live = response.json()
     assert response.headers["cache-control"] == "no-store"
     assert (live["id"], live["state"], live["planned_routes"]) == (run_id, "running", 2)
+    assert (await bench.api.get(active, params={"since": "0"})).json()["results"] == []
+    assert (await bench.api.get(active, params={"since": "not-a-number"})).status_code == 400
+    assert (await bench.api.get(active, params={"since": "-1"})).status_code == 400
     await bench.api.delete(f"{BASE}/{run_id}")
     assert (await bench.api.get(active)).json() is None
 
@@ -196,6 +200,17 @@ def test_a_finished_run_continues_only_with_routes_that_stayed_untested():
     assert not run.can_continue()
 
 
+def test_a_snapshot_from_an_index_holds_only_newer_results():
+    routes = [RouteEvidence(RouteKey("omniroute", name, "up"), "light", "fp", 0) for name in ("a", "b")]
+    rows = [{"router": "omniroute", "model_id": name, "passed": True} for name in ("a", "b")]
+    run = BenchmarkRun("bench_1", routes, 8, 5, results=[dict(row) for row in rows])
+    assert run.snapshot()["results"] == rows and "results_from" not in run.snapshot()
+    tail = run.snapshot(1)
+    assert tail["results_from"] == 1 and tail["results"] == rows[1:]
+    beyond = run.snapshot(5)
+    assert beyond["results_from"] == 2 and beyond["results"] == []
+
+
 def test_the_history_offers_continue_for_runs_saved_before_the_list_knew_it(tmp_path):
     log = BenchmarkLog(tmp_path)
     log.save({"id": "bench_1", "state": "cancelled", "started_at": 1, "finished_at": 1, "attempted": 0,
@@ -241,6 +256,25 @@ async def test_the_first_token_time_skips_the_empty_opening_chunk(bench):
     await bench.qualify()
     results = (await finished(bench, await start(bench)))["results"]
     assert results and all(row["passed"] and row["first_ms"] >= 150 for row in results)
+
+
+@pytest.mark.parametrize("message, reset", [
+    ("Monthly quota reached (100%)", 20 * 86400),
+    ("Insufficient wallet balance", None),
+    ("This account does not have enough credit for this model", None),
+])
+async def test_account_exhaustion_is_not_retried_or_scored(bench, message, reset):
+    def exhausted(request):
+        return httpx.Response(503, json={"error": {"message": message, "retry_after": reset}})
+
+    bench.answers = {"free.invalid": exhausted, "omni.invalid": passes}
+    await bench.qualify()
+    state = await finished(bench, await start(bench))
+    row, = [item for item in state["results"] if item["router"] == "freellmapi"]
+    assert row["rate_limited"] and not row["requeued"] and row["attempts"] == 1
+    assert row["cooldown_until"] - state["started_at"] == pytest.approx(reset or 86400, abs=10)
+    key = RouteKey(row["router"], row["model_id"], row["upstream_id"])
+    assert [item["passed"] for item in await bench.registry.records.observations(key)] == [True]
 
 
 async def test_a_rate_limit_rests_a_route_without_failing_it(bench):

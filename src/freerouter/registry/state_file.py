@@ -26,7 +26,7 @@ class StateFile:
         return _normalise_state(raw)
 
     def _write(self, state: dict) -> dict:
-        state = _normalise_state(state)
+        # Loaded state is normalised once, and every change keeps its shape: skip the full scan on each write.
         write_atomic(self.path, json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode())
         return state
 

@@ -39,6 +39,22 @@ async def tier_models(registry, tier):
     return [item.key.model_id for item in await registry.eligible(tier)]
 
 
+@pytest.mark.parametrize("hard, expected", [(True, {"a", "b"}), (False, {"a"})])
+async def test_freellmapi_account_quota_skips_only_matching_routes(tmp_path, hard, expected):
+    registry = make(tmp_path, [FREE], {"free.invalid": [
+        {"id": name, "owned_by": "custom", "free": True, "metadata": {"keyLabel": label}}
+        for name, label in (("a", "one"), ("b", "one"), ("c", "two"), ("d", ""))]})
+    key = RouteKey("freellmapi", "a", "custom")
+    until = time.time() + 86400
+    await registry.records.cooldown(key, until=until, account_quota=hard)
+    rows, approvals = await registry.benchmark_candidates(include_assumed=True)
+    assert {row["model_id"] for row in rows if row["cooled"]} == expected
+    assert {route.model_id for route in approvals} == set("abcd") - expected
+    assert all(row["cooldown_until"] == until for row in rows if row["cooled"])
+    await registry.records.wake("freellmapi")
+    assert len((await registry.benchmark_candidates(include_assumed=True))[1]) == 4
+
+
 async def test_a_named_model_keeps_its_own_tier(tmp_path):
     registry = make(tmp_path, [OMNI], {"omni.invalid": [
         {"id": GEMINI, "owned_by": "provider", "free": True, "tier": "light"}]})

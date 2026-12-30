@@ -14,7 +14,7 @@ import httpx
 from .accounts import Accounts
 from .answer_start import started_answer
 from .errors import RouterError
-from .limits import cooldown_until, error_code_strings, is_exhaustion, rate_error
+from .limits import error_code_strings, is_exhaustion, provider_limit
 from .registry import Registry, RouteEvidence, RouteKey, connection_fingerprint
 from .registry.model import _base_url
 from .sources import Source
@@ -116,7 +116,7 @@ class Gateway:
                 raise RouterError(502, f"The {label} connection redirects. Set the final URL.", final=True)
             data = parse_json(await read_limited(response))
             if is_exhaustion(response.status_code, data):
-                raise rate_error(label, cooldown_until(response.headers, data, time.time()))
+                raise provider_limit(label, response.headers, data)
             if response.status_code in (401, 403):
                 refused = RouterError(response.status_code, f"The {label} connection refused the request.", final=True)
                 refused.key_refused = True  # type: ignore[attr-defined]
@@ -166,16 +166,19 @@ class Gateway:
             if until is None:
                 return
         if until is not None:
-            await self._apply_cooldown(route, until)
+            await self._apply_cooldown(route, until, account_quota=getattr(error, "account_quota", False))
         elif error.status == 502 or (rest_rejected and getattr(error, "route_rejected", False)
                                      and not getattr(error, "context_limit", False)):
             await self._apply_cooldown(route, time.time() + TRANSIENT_COOLDOWN)
         elif error.status in (401, 403):
             await self.record_chat(route, False, None, elapsed)
 
-    async def _apply_cooldown(self, route: RouteKey, until: float) -> None:
+    async def _apply_cooldown(self, route: RouteKey, until: float, *, account_quota: bool = False) -> None:
         try:
-            await self._registry.records.cooldown(route, until=until)
+            if account_quota:
+                await self._registry.records.cooldown(route, until=until, account_quota=True)
+            else:
+                await self._registry.records.cooldown(route, until=until)
         except (OSError, ValueError):
             pass
 

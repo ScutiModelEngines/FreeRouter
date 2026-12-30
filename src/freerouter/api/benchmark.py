@@ -58,6 +58,19 @@ async def _plan(request: Request) -> PlanRequest:
                        include_disabled)
 
 
+def _since(request: Request) -> int:
+    raw = request.query_params.get("since")
+    if raw is None:
+        return 0
+    try:
+        value = int(raw)
+    except ValueError:
+        raise RouterError(400, "since must be a non-negative integer.") from None
+    if value < 0:
+        raise RouterError(400, "since must be a non-negative integer.")
+    return value
+
+
 def routes(auth: Auth, benchmarks: Benchmarks) -> list[Route]:
     async def preview(request: Request) -> Response:
         await auth.require_admin(request)
@@ -72,11 +85,11 @@ def routes(auth: Auth, benchmarks: Benchmarks) -> list[Route]:
 
     async def get(request: Request) -> Response:
         await auth.require_admin(request)
-        return JSONResponse(await benchmarks.get(request.path_params["id"]), headers=NO_STORE)
+        return JSONResponse(await benchmarks.get(request.path_params["id"], _since(request)), headers=NO_STORE)
 
     async def active(request: Request) -> Response:
         await auth.require_admin(request)
-        return JSONResponse(benchmarks.active(), headers=NO_STORE)
+        return JSONResponse(benchmarks.active(_since(request)), headers=NO_STORE)
 
     async def history(request: Request) -> Response:
         await auth.require_admin(request)

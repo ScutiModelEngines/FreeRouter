@@ -12,7 +12,7 @@ const NO_CAP = 204
 const cap = ref(NO_CAP)
 const capText = computed(() => cap.value === NO_CAP ? 'All' : String(cap.value))
 const timeout = ref(60)
-const parallel = ref(4)
+const parallel = ref(16)
 
 function onLimit() {
   emit('changed', 'Settings changed. Preview again before starting.')

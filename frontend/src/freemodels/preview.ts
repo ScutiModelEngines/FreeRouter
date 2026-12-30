@@ -26,7 +26,7 @@ export function buildPreview(answer: BenchmarkPreview, scope: string, running: b
       + (answer.deferred ? ` · ${answer.deferred} deferred by the request cap` : ''),
     notes: [
       scope,
-      `Up to ${answer.parallel ?? 4} routes run in parallel. Rate-limited or timed-out routes move to the end and retry once.`,
+      `Up to ${answer.parallel ?? 16} routes run in parallel. Rate-limited or timed-out routes move to the end and retry once.`,
       'The preview sent no generation requests and did not check remaining quota.',
       running ? 'A run is already active.' : '',
     ].filter(Boolean),

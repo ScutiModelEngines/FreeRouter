@@ -1,6 +1,7 @@
 """Reading one row of a provider's model list: availability, tier, price, upstream, quota pool and aliases."""
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 from functools import lru_cache
@@ -215,6 +216,18 @@ def _upstream_of(router: str, row: dict, model_id: str) -> tuple[bool, str | Non
     if explicit is not None:
         return True, explicit
     return True, _derived_upstream(router, row, model_id)
+
+
+def _account_id(row: dict) -> str | None:
+    for fields in (("keyId", "key_id", "accountId", "account_id"), ("keyLabel",)):
+        values = {str(value).strip() for node in (row, _meta(row)) for field in fields
+                  if type(value := node.get(field)) in (str, int) and str(value).strip()}
+        if values:
+            if len(values) != 1:
+                return None
+            identity = fields[0] + ":" + values.pop()
+            return hashlib.sha256(identity.encode()).hexdigest()
+    return None
 
 
 def _pool_of(row: dict) -> str | None:

@@ -1,7 +1,7 @@
 """A provider's model list as routes."""
 from __future__ import annotations
 
-from .catalog_rows import (_alias_targets, _catalog_free_state, _explicit_upstream,
+from .catalog_rows import (_account_id, _alias_targets, _catalog_free_state, _explicit_upstream,
                            _metadata_upstream, _normalise_routes_payload, _not_a_chat_model, _pool_of, _row_available, _service_tier,
                            _upstream_of)
 from .model import _CatalogRoute, _COMBO_ID, _valid_key_value
@@ -59,7 +59,7 @@ def _parse_catalog(router: str, payload: object, combo_names: set[str]) -> dict[
         if router == "freellmapi" and isinstance(row.get("name"), str) and row["name"].strip():
             catalog_name = row["name"].strip()
         route = _CatalogRoute(router, model_id, upstream, tier, available, free_state, pool, exact,
-                              catalog_name=catalog_name)
+                              catalog_name=catalog_name, account_id=_account_id(row) if router == "freellmapi" else None)
         existing = direct.get(model_id)
         if existing is not None:
             if existing != route:
@@ -124,6 +124,7 @@ def _resolve_aliases(router: str, direct: dict[str, _CatalogRoute], aliases: dic
                 info["tier"] if info["tier"] is not None else target_route.tier,
                 info["available"] and target_route.available, alias_free,
                 target_route.quota_pool or info["pool"], direct=False,
+                account_id=target_route.account_id,
             )
             existing = resolved_aliases.get(alias_id)
             if existing is not None and existing != route:

@@ -101,6 +101,9 @@ class _RouteQueue:
                 result = None
             if result is None:
                 continue
+            if result.get("account_quota"):
+                run.results.append(result)
+                continue
             if result["rate_limited"]:
                 self._limited.add(connection)
             requeue = (not run.cancelled and executions < BENCHMARK_ROUTE_RETRIES

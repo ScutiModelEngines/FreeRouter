@@ -14,7 +14,7 @@ from ..answer_start import says_nothing
 from ..choices import LABELS
 from ..errors import RouterError
 from ..gateway import Gateway
-from ..limits import cooldown_until, is_exhaustion, rate_error
+from ..limits import is_exhaustion, provider_limit
 from ..registry import Registry, RouteEvidence
 from ..streaming import chat_events
 from .run import BenchmarkRun
@@ -31,21 +31,11 @@ class _Silent(TimeoutError):
 async def probe_status(registry: Registry, evidence: RouteEvidence, include_disabled: bool = False) -> tuple[bool, float]:
     """(still eligible, when a cooled route may be tried again or 0)."""
     try:
-        # cached: a fresh catalog fetch of every router (~3 s) before each of the run's thousands of probes made it crawl
-        rows, approvals = await registry.benchmark_candidates(
-            include_assumed=evidence.assumed, include_disabled=include_disabled, cached=True)
+        # One route at a time: rebuilding every candidate row (~9,000 routes) for each probe made long runs crawl.
+        return await registry.route_status(evidence, include_assumed=evidence.assumed,
+                                           include_disabled=include_disabled)
     except Exception:
         return False, 0.0
-    item = approvals.get(evidence.key)
-    if (item and item.tier == evidence.tier and item.assumed == evidence.assumed
-            and item.benchmark_only == evidence.benchmark_only
-            and item.connection_fingerprint == evidence.connection_fingerprint):
-        return True, 0.0
-    for row in rows:
-        if (row["router"] == evidence.key.router and row["model_id"] == evidence.key.model_id
-                and row["upstream_id"] == evidence.key.upstream_id and row["cooled"]):
-            return False, float(row.get("cooldown_until") or 0.0)
-    return False, 0.0
 
 
 async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
@@ -90,6 +80,7 @@ async def probe_route(registry: Registry, gateway: Gateway, run: BenchmarkRun,
             result["error"] = error.message
             if error.status == 429:
                 result["rate_limited"] = True
+                result["account_quota"] = error.account_quota
                 result["cooldown_until"] = getattr(error, "cooldown_until", None)
                 await gateway.record_failure(route, error, None)  # only rests the route: a limit says nothing about it
                 return finish()
@@ -244,8 +235,7 @@ async def _turn(gateway: Gateway, evidence: RouteEvidence, payload: dict[str, An
                         translator.feed(chunk)
                     except RouterError as error:
                         if is_exhaustion(error.status, chunk):
-                            limit = rate_error(evidence.key.router,
-                                               cooldown_until(response.headers, chunk, time.time()))
+                            limit = provider_limit(evidence.key.router, response.headers, chunk)
                             limit.answered = response  # type: ignore[attr-defined]
                             raise limit from None
                         raise error from None

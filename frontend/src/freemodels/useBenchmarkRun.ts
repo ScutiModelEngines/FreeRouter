@@ -25,6 +25,13 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
   }
 
   function apply(next: BenchmarkSnapshot) {
+    const prev = snapshot.value
+    if (next.results_from !== undefined && next.results_from > 0 && prev && prev.id === next.id) {
+      const before = prev.results ?? []
+      if (before.length >= next.results_from) {
+        next = { ...next, results: [...before.slice(0, next.results_from), ...(next.results ?? [])] }
+      }
+    }
     snapshot.value = next
     if (next.state === 'running') sawRunning = true
     else if (sawRunning) {
@@ -42,7 +49,8 @@ export function useBenchmarkRun(api: Transport, onFinished: () => void) {
       if (own.signal.aborted) return
       if (active?.id) remember(active.id)
       lookupId = runId.value
-      const next = active ?? (lookupId ? await api.getFreeModelsBenchmark(lookupId, own.signal) : null)
+      const since = lookupId && snapshot.value?.id === lookupId ? snapshot.value.results?.length ?? 0 : 0
+      const next = active ?? (lookupId ? await api.getFreeModelsBenchmark(lookupId, own.signal, since) : null)
       if (own.signal.aborted) return
       error.value = ''
       if (next) apply(next)

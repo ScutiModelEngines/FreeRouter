@@ -73,6 +73,7 @@ class _CatalogRoute:
     exact: bool = False
     direct: bool = True
     catalog_name: str | None = None
+    account_id: str | None = None
 
     @property
     def public_price_id(self) -> str | None:

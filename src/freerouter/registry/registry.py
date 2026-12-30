@@ -71,6 +71,37 @@ class Registry:
         return await asyncio.to_thread(self._candidates, discovery, await self.state_file.snapshot(),
                                        include_assumed, include_disabled)
 
+    async def route_status(self, evidence: RouteEvidence, *, include_assumed: bool,
+                           include_disabled: bool) -> tuple[bool, float]:
+        """Whether one route may still be tested; if not, when it may be tried again when it is cooling."""
+        discovery = await self.catalog.discover(include_unavailable=include_disabled, cached=True)
+        route = discovery.route(evidence.key.router, evidence.key.model_id)
+        if route is None or route.upstream_id != evidence.key.upstream_id:
+            return False, 0.0
+        state = await self.state_file.snapshot()
+        now = time.time()
+        evaluated = self._judge.evaluate(state, discovery.fingerprints, route, now)
+        approval = self._candidate_approval(route, evidence.key, discovery.fingerprints.get(route.router),
+                                            evaluated, now, include_assumed, include_disabled)
+        if approval and not evaluated["cooled"] and (include_assumed or not approval.assumed):
+            if (approval.tier == evidence.tier and approval.assumed == evidence.assumed
+                    and approval.benchmark_only == evidence.benchmark_only
+                    and approval.connection_fingerprint == evidence.connection_fingerprint):
+                return True, 0.0
+        return (False, float(evaluated["cooldown_until"] or 0.0)) if evaluated["cooled"] else (False, 0.0)
+
+    def _candidate_approval(self, route, key: RouteKey | None, fingerprint: str | None, evaluated: dict,
+                            now: float, include_assumed: bool, include_disabled: bool) -> RouteEvidence | None:
+        approval = evaluated["approval"]
+        if (not approval and include_disabled and not route.available and not evaluated["stopped"]
+                and route.direct and (route.exact or route.router == "freellmapi") and key and fingerprint):
+            known_free = route.free_state == "yes" or evaluated["pricing"] == "verified"
+            if known_free or include_assumed:
+                approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL,
+                                         assumed=not known_free,
+                                         paid=evaluated["pricing"] == "paid", benchmark_only=True)
+        return approval
+
     def _candidates(self, discovery: _Discovery, state: dict, include_assumed: bool,
                     include_disabled: bool) -> tuple[list[dict], dict[RouteKey, RouteEvidence]]:
         now = time.time()
@@ -78,19 +109,13 @@ class Registry:
         approvals: dict[RouteKey, RouteEvidence] = {}
         for route in discovery.routes.values():
             evaluated = self._judge.evaluate(state, discovery.fingerprints, route, now)
-            approval = evaluated["approval"]
-            smart_imported = bool(approval and approval.imported)
+            smart_imported = bool(evaluated["approval"] and evaluated["approval"].imported)
             key = RouteKey(route.router, route.model_id, route.upstream_id) if route.upstream_id else None
             history = self.labels.added_to(evaluated["history"], key)
             _, success_rate, median_latency = recent_stats(history, now)
             fingerprint = discovery.fingerprints.get(route.router)
-            if (not approval and include_disabled and not route.available and not evaluated["stopped"]
-                    and route.direct and (route.exact or route.router == "freellmapi") and key and fingerprint):
-                known_free = route.free_state == "yes" or evaluated["pricing"] == "verified"
-                if known_free or include_assumed:
-                    approval = RouteEvidence(key, evaluated["tier"], fingerprint, now + PRICING_TTL,
-                                             assumed=not known_free,
-                                             paid=evaluated["pricing"] == "paid", benchmark_only=True)
+            approval = self._candidate_approval(route, key, fingerprint, evaluated, now,
+                                                include_assumed, include_disabled)
             if approval and not evaluated["cooled"] and (include_assumed or not approval.assumed):
                 approvals[approval.key] = approval
             rows.append({

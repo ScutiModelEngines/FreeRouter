@@ -23,7 +23,9 @@ def _cooldown_until(state: dict, route: _CatalogRoute) -> float:
         upstream_until = max((state["cooldowns"].get(f"upstream:{name}:{upstream}", 0.0)
                               for name in PROVIDER_IDS
                               if name != route.router or route.router == "omniroute"), default=0.0)
-    return max(router_until, route_until, pool_until, upstream_until)
+    account_until = (state["cooldowns"].get(f"account:{route.router}:{route.account_id}", 0.0)
+                     if route.account_id else 0.0)
+    return max(router_until, route_until, pool_until, upstream_until, account_until)
 
 
 def imported_tier(state: dict, key: RouteKey) -> str | None:
